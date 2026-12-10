@@ -12,6 +12,7 @@ from app.models._mixins import CreatedAt, Timestamps, UUIDPk
 
 if TYPE_CHECKING:
     from app.models.person import Person
+    from app.models.task import Step, Task
 
 
 class Pin(UUIDPk, CreatedAt, Base):
@@ -35,6 +36,10 @@ class Pin(UUIDPk, CreatedAt, Base):
         ForeignKey("steps.id", ondelete="CASCADE"), index=True
     )
     position: Mapped[int] = mapped_column(default=0, server_default="0")
+
+    # Read-only navigation to the target (the FKs above own the data).
+    task: Mapped["Task | None"] = relationship(viewonly=True)
+    step: Mapped["Step | None"] = relationship(viewonly=True)
 
 
 # The same task (or step) can be pinned at most once per day.
