@@ -1,0 +1,657 @@
+"use client";
+
+import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  EllipsisVertical,
+  GripVertical,
+  ListTodo,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useReducedMotion } from "motion/react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useShell } from "@/components/shell/shell-context";
+import { EmptyState } from "@/components/states";
+import { TaskCard } from "@/components/task-card";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import {
+  useCreateDepartment,
+  useDeleteDepartment,
+  useRenameDepartment,
+  useReorderDepartments,
+} from "@/features/spaces/api";
+import { useBoardDrop, useCreateTask } from "@/features/tasks/api";
+import type { Department, Task } from "@/lib/api";
+import {
+  applyLayout,
+  buildColumns,
+  departmentOf,
+  findColumn,
+  layoutOf,
+  moveInLayout,
+  type Column,
+  type Layout,
+} from "@/lib/board";
+import { haptic } from "@/lib/haptics";
+import { cn } from "@/lib/utils";
+
+function SortableTask({
+  task,
+  today,
+  onOpen,
+}: {
+  task: Task;
+  today?: string;
+  onOpen: (id: string) => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(isDragging && "opacity-40")}
+    >
+      <TaskCard
+        task={task}
+        today={today}
+        onOpen={() => onOpen(task.id)}
+        dragHandle={
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag ${task.title}`}
+            className="relative z-10 -my-1 -ml-2 grid w-12 shrink-0 cursor-grab touch-none place-items-center self-stretch rounded-md text-faint hover:text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing lg:w-8"
+          >
+            <GripVertical className="size-4" aria-hidden />
+          </button>
+        }
+      />
+    </div>
+  );
+}
+
+function AddTaskInline({
+  spaceId,
+  departmentId,
+}: {
+  spaceId: string;
+  departmentId: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const create = useCreateTask();
+  if (!open) {
+    return (
+      <Button
+        variant="ghost"
+        className="justify-start text-muted-text"
+        onClick={() => setOpen(true)}
+      >
+        <Plus /> Add task
+      </Button>
+    );
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const value = title.trim();
+        if (!value) return;
+        // Stay open for the next one (Enter, Enter, Enter...).
+        create.mutate({
+          space_id: spaceId,
+          department_id: departmentId,
+          title: value,
+        });
+        setTitle("");
+      }}
+    >
+      <Input
+        autoFocus
+        value={title}
+        maxLength={200}
+        onChange={(e) => setTitle(e.target.value)}
+        onBlur={() => !title.trim() && setOpen(false)}
+        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        placeholder="Task title, then Enter"
+        aria-label="New task title"
+      />
+    </form>
+  );
+}
+
+function ColumnMenu({
+  department,
+  isFirst,
+  isLast,
+  onRename,
+  onMove,
+  onDelete,
+}: {
+  department: Department;
+  isFirst: boolean;
+  isLast: boolean;
+  onRename: () => void;
+  onMove: (delta: -1 | 1) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`${department.name} options`}
+        >
+          <EllipsisVertical />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onRename}>
+          <Pencil /> Rename
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={isFirst} onSelect={() => onMove(-1)}>
+          <ArrowLeft /> Move earlier
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={isLast} onSelect={() => onMove(1)}>
+          <ArrowRight /> Move later
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+          <Trash2 /> Delete department
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function BoardColumn({
+  column,
+  ids,
+  tasksById,
+  spaceId,
+  today,
+  onOpen,
+  menu,
+  renaming,
+  onRenamed,
+  only,
+}: {
+  column: Column;
+  ids: string[];
+  tasksById: Map<string, Task>;
+  spaceId: string;
+  today?: string;
+  onOpen: (id: string) => void;
+  menu?: React.ReactNode;
+  renaming: boolean;
+  onRenamed: (name: string | null) => void;
+  /** No departments at all: the group is just "Tasks". */
+  only?: boolean;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.key });
+  const [collapsed, setCollapsed] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const name = column.department?.name ?? (only ? "Tasks" : "No department");
+  const bodyId = `col-${column.key}`;
+  return (
+    <section
+      aria-label={name}
+      className="flex flex-col rounded-card bg-surface-sunken/70 p-2 lg:max-h-[calc(100dvh-14rem)] lg:w-[300px] lg:shrink-0"
+    >
+      <header className="flex min-h-11 items-center gap-1 pl-2">
+        <button
+          type="button"
+          onClick={() => setCollapsed((c) => !c)}
+          aria-expanded={!collapsed}
+          aria-controls={bodyId}
+          className="-ml-2 grid size-12 place-items-center rounded-md text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
+        >
+          <ChevronDown
+            className={cn(
+              "size-4 transition-transform",
+              collapsed && "-rotate-90",
+            )}
+            aria-hidden
+          />
+          <span className="sr-only">
+            {collapsed ? "Expand" : "Collapse"} {name}
+          </span>
+        </button>
+        {renaming && column.department ? (
+          <RenameInput initial={name} onDone={onRenamed} />
+        ) : (
+          <h3
+            className={cn(
+              "min-w-0 flex-1 truncate font-semibold",
+              !column.department && !only && "text-muted-text",
+            )}
+          >
+            {name}
+          </h3>
+        )}
+        <span className="rounded-full bg-surface px-2 text-micro font-medium text-muted-text tabular-nums">
+          {ids.length}
+        </span>
+        {menu}
+      </header>
+      <div
+        id={bodyId}
+        ref={setNodeRef}
+        className={cn(
+          "flex min-h-16 flex-col gap-2 overflow-y-auto rounded-lg p-1 transition-colors",
+          isOver && "bg-primary-soft/60",
+          collapsed && "hidden lg:flex",
+        )}
+      >
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          {ids.map((id) => {
+            const task = tasksById.get(id);
+            return task ? (
+              <SortableTask
+                key={id}
+                task={task}
+                today={today}
+                onOpen={onOpen}
+              />
+            ) : null;
+          })}
+        </SortableContext>
+        {ids.length === 0 && (
+          <p className="px-2 py-3 text-center text-meta text-faint">
+            <span className="lg:hidden">No tasks yet</span>
+            <span className="hidden lg:inline">Drop tasks here</span>
+          </p>
+        )}
+        <AddTaskInline
+          spaceId={spaceId}
+          departmentId={column.department?.id ?? null}
+        />
+        {column.done.length > 0 && (
+          <div className="mt-1 flex flex-col gap-2">
+            <Button
+              variant="ghost"
+              className="justify-start text-muted-text"
+              aria-expanded={showDone}
+              onClick={() => setShowDone((s) => !s)}
+            >
+              <ChevronDown
+                className={cn(
+                  "transition-transform",
+                  !showDone && "-rotate-90",
+                )}
+              />
+              Done · {column.done.length}
+            </Button>
+            {showDone &&
+              column.done.map((t) => (
+                <TaskCard
+                  key={t.id}
+                  task={t}
+                  today={today}
+                  onOpen={() => onOpen(t.id)}
+                />
+              ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RenameInput({
+  initial,
+  onDone,
+}: {
+  initial: string;
+  onDone: (name: string | null) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <Input
+      autoFocus
+      value={value}
+      maxLength={60}
+      aria-label="Department name"
+      className="h-12 flex-1 lg:h-9"
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() =>
+        onDone(value.trim() && value.trim() !== initial ? value.trim() : null)
+      }
+      onKeyDown={(e) => {
+        if (e.key === "Enter")
+          onDone(
+            value.trim() && value.trim() !== initial ? value.trim() : null,
+          );
+        if (e.key === "Escape") onDone(null);
+      }}
+    />
+  );
+}
+
+function AddDepartment({ spaceId }: { spaceId: string }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const create = useCreateDepartment(spaceId);
+  return (
+    <div className="lg:w-[300px] lg:shrink-0">
+      {open ? (
+        <form
+          className="rounded-card bg-surface-sunken/70 p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            create.mutate(name.trim(), {
+              onSuccess: () => {
+                setName("");
+                setOpen(false);
+              },
+            });
+          }}
+        >
+          <Input
+            autoFocus
+            value={name}
+            maxLength={60}
+            placeholder="Department name"
+            aria-label="Department name"
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            onBlur={() => !name.trim() && setOpen(false)}
+          />
+        </form>
+      ) : (
+        <Button
+          variant="outline"
+          className="w-full border-dashed md:h-11"
+          onClick={() => setOpen(true)}
+        >
+          <Plus /> Department
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Departments as Kanban columns (desktop) or collapsible sections (phone). */
+export function Board({
+  spaceId,
+  departments,
+  tasks,
+  today,
+  onOpen,
+}: {
+  spaceId: string;
+  departments: Department[];
+  tasks: Task[];
+  today?: string;
+  onOpen: (taskId: string) => void;
+}) {
+  const columns = useMemo(
+    () => buildColumns(tasks, departments),
+    [tasks, departments],
+  );
+  const tasksById = useMemo(
+    () => new Map(tasks.map((t) => [t.id, t])),
+    [tasks],
+  );
+  const serverLayout = useMemo(() => layoutOf(columns), [columns]);
+  const [dragLayout, setDragLayout] = useState<Layout | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [fromColumn, setFromColumn] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Department | null>(null);
+  const layout = dragLayout ?? serverLayout;
+
+  const drop = useBoardDrop(spaceId);
+  const rename = useRenameDepartment(spaceId);
+  const remove = useDeleteDepartment();
+  const reorderDepartments = useReorderDepartments(spaceId);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Phone: a short press on the handle starts the drag, so scrolling still works.
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 180, tolerance: 8 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const onDragStart = ({ active }: DragStartEvent) => {
+    haptic(8);
+    setActiveId(String(active.id));
+    setFromColumn(findColumn(serverLayout, String(active.id)) ?? null);
+    setDragLayout(serverLayout);
+  };
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return;
+    setDragLayout((l) =>
+      moveInLayout(l ?? serverLayout, String(active.id), String(over.id)),
+    );
+  };
+  const reset = () => {
+    setActiveId(null);
+    setFromColumn(null);
+    setDragLayout(null);
+  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    const id = String(active.id);
+    // Let go outside every column: cancel, even if it crossed one on the way.
+    const final =
+      over && dragLayout ? moveInLayout(dragLayout, id, String(over.id)) : null;
+    const to = final ? findColumn(final, id) : undefined;
+    if (final && to && fromColumn) {
+      const unchanged =
+        to === fromColumn && final[to].join() === serverLayout[to].join();
+      if (!unchanged) {
+        const target = departmentOf(to);
+        drop({
+          taskId: id,
+          fromDepartment: departmentOf(fromColumn),
+          toDepartment: target,
+          // Only ids the server has in that group (a task whose department was
+          // just deleted may sit in "No department" before the refetch).
+          ids: final[to].filter(
+            (t) => t === id || tasksById.get(t)?.department_id === target,
+          ),
+          optimistic: applyLayout(tasks, final),
+        });
+      }
+    }
+    reset();
+  };
+
+  const titleOf = (id: UniqueIdentifier) =>
+    tasksById.get(String(id))?.title ?? "task";
+  const columnName = (id: UniqueIdentifier | undefined) => {
+    if (id === undefined) return "no column";
+    const key =
+      (dragLayout && findColumn(dragLayout, String(id))) ?? String(id);
+    const column = columns.find((c) => c.key === key);
+    return column?.department?.name ?? (column ? "No department" : titleOf(id));
+  };
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${titleOf(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over
+        ? `${titleOf(active.id)} is over ${columnName(over.id)}.`
+        : undefined,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `${titleOf(active.id)} dropped in ${columnName(over.id)}.`
+        : `${titleOf(active.id)} put back.`,
+    onDragCancel: ({ active }) => `Moving ${titleOf(active.id)} cancelled.`,
+  };
+
+  const sortedDepartments = columns.flatMap((c) =>
+    c.department ? [c.department] : [],
+  );
+  const moveDepartment = (index: number, delta: -1 | 1) => {
+    const ids = sortedDepartments.map((d) => d.id);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(index + delta, 0, moved);
+    reorderDepartments.mutate(ids);
+  };
+
+  const activeTask = activeId ? tasksById.get(activeId) : undefined;
+  const reduceMotion = useReducedMotion();
+  const { openQuickAdd } = useShell();
+
+  if (tasks.length === 0 && departments.length === 0) {
+    return (
+      <div className="flex flex-col gap-3 lg:max-w-md">
+        <EmptyState
+          icon={ListTodo}
+          title="No tasks yet"
+          hint="Add a task, or a department to group them (e.g. Events, Partnerships)."
+          action={
+            <Button onClick={() => openQuickAdd("task", spaceId)}>
+              <Plus /> Add task
+            </Button>
+          }
+        />
+        <AddDepartment spaceId={spaceId} />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={reset}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: {
+            draggable:
+              "To move a task, press space or enter on its handle, use the arrow keys, then press space or enter again. Escape cancels.",
+          },
+        }}
+      >
+        <div className="flex flex-col gap-3 lg:-mx-8 lg:flex-row lg:items-start lg:overflow-x-auto lg:px-8 lg:pb-4">
+          {columns.map((column) => {
+            const deptIndex = column.department
+              ? sortedDepartments.indexOf(column.department)
+              : -1;
+            return (
+              <BoardColumn
+                key={column.key}
+                column={column}
+                ids={layout[column.key] ?? []}
+                tasksById={tasksById}
+                spaceId={spaceId}
+                today={today}
+                onOpen={onOpen}
+                only={sortedDepartments.length === 0}
+                renaming={renaming === column.key}
+                onRenamed={(name) => {
+                  setRenaming(null);
+                  if (name && column.department)
+                    rename.mutate({ id: column.department.id, name });
+                }}
+                menu={
+                  column.department && (
+                    <ColumnMenu
+                      department={column.department}
+                      isFirst={deptIndex === 0}
+                      isLast={deptIndex === sortedDepartments.length - 1}
+                      onRename={() => setRenaming(column.key)}
+                      onMove={(delta) => moveDepartment(deptIndex, delta)}
+                      onDelete={() => setDeleting(column.department)}
+                    />
+                  )
+                }
+              />
+            );
+          })}
+          <AddDepartment spaceId={spaceId} />
+        </div>
+        <DragOverlay dropAnimation={reduceMotion ? null : undefined}>
+          {activeTask && (
+            <TaskCard
+              task={activeTask}
+              today={today}
+              onOpen={() => {}}
+              dragging
+            />
+          )}
+        </DragOverlay>
+      </DndContext>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete “${deleting?.name}”?`}
+        description={
+          <>
+            The department is removed. Its tasks are kept and move to{" "}
+            <b>No department</b>.
+          </>
+        }
+        pending={remove.isPending}
+        onConfirm={() =>
+          deleting &&
+          remove.mutate(deleting.id, {
+            onSuccess: () => {
+              toast.success("Department deleted");
+              setDeleting(null);
+            },
+          })
+        }
+      />
+    </>
+  );
+}

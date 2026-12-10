@@ -143,12 +143,10 @@ export function HomeView() {
 
   const focus = (id: SectionId) => {
     setExpanded((s) => new Set(s).add(id));
-    document
-      .getElementById(`section-${id}`)
-      ?.scrollIntoView({
-        behavior: reduceMotion ? "auto" : "smooth",
-        block: "start",
-      });
+    document.getElementById(`section-${id}`)?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
   };
 
   if (isPending) return <HomeSkeleton />;

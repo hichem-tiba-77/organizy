@@ -24,7 +24,7 @@ export function ProgressBar({
       aria-valuemax={100}
       aria-valuenow={pct}
       className={cn(
-        "h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken",
+        "h-1.5 w-full overflow-hidden rounded-full bg-subtle",
         className,
       )}
     >
