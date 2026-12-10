@@ -27,6 +27,7 @@ export const qk = {
   people: (filters: Record<string, unknown>) => ["people", filters] as const,
   peopleAll: ["people"] as const,
   person: (id: string) => ["person", id] as const,
+  personAll: ["person"] as const,
   tags: (kind?: string) => ["tags", kind ?? "all"] as const,
   search: (q: string) => ["search", q] as const,
   events: (filters: Record<string, unknown>) => ["events", filters] as const,
