@@ -33,6 +33,7 @@ from app.models import (
 )
 from app.services.birthdays import next_birthday
 from app.services.errors import InvalidError, NotFoundError
+from app.services.search import like_pattern
 
 DEFAULT_PHONE_REGION = "DZ"
 
@@ -293,9 +294,12 @@ def list_people(
 ) -> list[Person]:
     query = _person_query()
     if q:
-        pattern = f"%{q.strip()}%"
+        pattern = like_pattern(q.strip())
         query = query.where(
-            or_(Person.full_name.ilike(pattern), Person.nickname.ilike(pattern))
+            or_(
+                Person.full_name.ilike(pattern, escape="\\"),
+                Person.nickname.ilike(pattern, escape="\\"),
+            )
         )
     if space_id is not None:
         query = query.where(Person.spaces.any(Space.id == space_id))
