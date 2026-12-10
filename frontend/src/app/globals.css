@@ -2,133 +2,305 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark mode follows the .dark class that next-themes sets on <html>; a .light
+   block inside it (the /design page) opts back out. */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.dark .light, .dark .light *)));
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
+/*
+ * Organizy design tokens.
+ * Every colour used by components comes from here: never raw hex in components.
+ * Light and dark are tuned separately (dark uses lighter surfaces and hairline
+ * borders instead of shadows), not inverted.
+ */
+:root,
+.light {
+  /* Neutrals: a slightly warm stone scale. */
+  --bg: oklch(0.982 0.003 80);
+  --surface: oklch(1 0 0);
+  --surface-raised: oklch(1 0 0);
+  --surface-sunken: oklch(0.958 0.004 80);
+  --border-subtle: oklch(0.918 0.005 80);
+  --border-strong: oklch(0.86 0.006 80);
+  --text: oklch(0.22 0.008 60);
+  --text-muted: oklch(0.47 0.01 60);
+  --text-faint: oklch(0.53 0.008 60);
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Accent (focus rings, primary buttons, selection). */
+  --primary: oklch(0.52 0.2 277);
+  --primary-hover: oklch(0.47 0.2 277);
+  --primary-fg: oklch(0.99 0 0);
+  --primary-soft: oklch(0.95 0.03 277);
+  --primary-soft-fg: oklch(0.42 0.18 277);
+
+  /* Semantic: reserved for their meaning only. */
+  --danger: oklch(0.58 0.21 27);
+  --danger-fg: oklch(0.99 0 0);
+  --danger-soft: oklch(0.955 0.03 27);
+  --danger-soft-fg: oklch(0.5 0.19 27);
+  --waiting: oklch(0.75 0.15 70);
+  --waiting-soft: oklch(0.96 0.045 85);
+  --waiting-soft-fg: oklch(0.5 0.12 60);
+  --success: oklch(0.62 0.15 152);
+  --success-fg: oklch(0.99 0 0);
+  --success-soft: oklch(0.955 0.04 155);
+  --success-soft-fg: oklch(0.45 0.12 152);
+
+  /* Space palette: no red, green or amber (they carry meaning). */
+  --space-slate: oklch(0.55 0.03 255);
+  --space-blue: oklch(0.58 0.17 255);
+  --space-sky: oklch(0.65 0.13 230);
+  --space-cyan: oklch(0.65 0.11 205);
+  --space-teal: oklch(0.6 0.1 185);
+  --space-indigo: oklch(0.53 0.19 277);
+  --space-violet: oklch(0.56 0.2 293);
+  --space-purple: oklch(0.56 0.21 305);
+  --space-fuchsia: oklch(0.6 0.22 325);
+  --space-pink: oklch(0.63 0.19 355);
+
+  /* Tag tints (people): hobby / like / dislike. */
+  --tag-hobby: oklch(0.94 0.035 277);
+  --tag-hobby-fg: oklch(0.42 0.15 277);
+  --tag-like: oklch(0.94 0.04 205);
+  --tag-like-fg: oklch(0.42 0.09 205);
+  --tag-dislike: oklch(0.94 0.035 340);
+  --tag-dislike-fg: oklch(0.45 0.14 340);
+
+  --shadow-sm:
+    0 1px 2px oklch(0.3 0.02 60 / 0.06), 0 1px 3px oklch(0.3 0.02 60 / 0.06);
+  --shadow-lg:
+    0 10px 30px -8px oklch(0.3 0.02 60 / 0.18),
+    0 4px 10px -4px oklch(0.3 0.02 60 / 0.08);
+  --overlay: oklch(0.2 0.01 60 / 0.4);
+
+  --radius: 0.625rem; /* 10px controls; cards use --card-radius */
+  --card-radius: 14px;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --bg: oklch(0.155 0.004 60);
+  --surface: oklch(0.198 0.005 60);
+  --surface-raised: oklch(0.235 0.006 60);
+  --surface-sunken: oklch(0.13 0.004 60);
+  --border-subtle: oklch(1 0 0 / 0.075);
+  --border-strong: oklch(1 0 0 / 0.14);
+  --text: oklch(0.955 0.004 80);
+  --text-muted: oklch(0.73 0.008 70);
+  --text-faint: oklch(0.58 0.008 70);
+
+  --primary: oklch(0.68 0.16 277);
+  --primary-hover: oklch(0.74 0.14 277);
+  --primary-fg: oklch(0.17 0.03 277);
+  --primary-soft: oklch(0.3 0.07 277);
+  --primary-soft-fg: oklch(0.84 0.09 277);
+
+  --danger: oklch(0.69 0.18 25);
+  --danger-fg: oklch(0.17 0.03 25);
+  --danger-soft: oklch(0.3 0.08 25);
+  --danger-soft-fg: oklch(0.84 0.1 25);
+  --waiting: oklch(0.8 0.14 75);
+  --waiting-soft: oklch(0.31 0.06 70);
+  --waiting-soft-fg: oklch(0.86 0.11 80);
+  --success: oklch(0.73 0.15 152);
+  --success-fg: oklch(0.17 0.03 152);
+  --success-soft: oklch(0.3 0.06 152);
+  --success-soft-fg: oklch(0.84 0.11 152);
+
+  --space-slate: oklch(0.72 0.03 255);
+  --space-blue: oklch(0.7 0.15 255);
+  --space-sky: oklch(0.76 0.12 230);
+  --space-cyan: oklch(0.78 0.11 205);
+  --space-teal: oklch(0.75 0.1 185);
+  --space-indigo: oklch(0.7 0.15 277);
+  --space-violet: oklch(0.72 0.16 293);
+  --space-purple: oklch(0.72 0.17 305);
+  --space-fuchsia: oklch(0.74 0.18 325);
+  --space-pink: oklch(0.75 0.15 355);
+
+  --tag-hobby: oklch(0.3 0.06 277);
+  --tag-hobby-fg: oklch(0.85 0.08 277);
+  --tag-like: oklch(0.3 0.05 205);
+  --tag-like-fg: oklch(0.85 0.08 205);
+  --tag-dislike: oklch(0.3 0.06 340);
+  --tag-dislike-fg: oklch(0.85 0.09 340);
+
+  /* Shadows are invisible on dark: raised surfaces get a hairline instead. */
+  --shadow-sm: 0 0 0 1px oklch(1 0 0 / 0.05);
+  --shadow-lg:
+    0 0 0 1px oklch(1 0 0 / 0.08), 0 16px 40px -8px oklch(0 0 0 / 0.6);
+  --overlay: oklch(0 0 0 / 0.6);
+}
+
+/* shadcn/ui variable names, mapped onto the Organizy tokens. Declared on
+   .light/.dark too, so a nested themed block (the /design page) resolves them
+   against its own tokens. */
+:root,
+.light,
+.dark {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--text);
+  --primary-foreground: var(--primary-fg);
+  --secondary: var(--surface-sunken);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-sunken);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--surface-sunken);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --border: var(--border-subtle);
+  --input: var(--border-strong);
+  --ring: var(--primary);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+
+  /* Organizy tokens as Tailwind colours: bg-surface, text-muted-text, text-faint,
+     border-subtle... (`muted` alone is shadcn's sunken background, not text). */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-subtle: var(--border-subtle);
+  --color-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted-text: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-fg: var(--primary-soft-fg);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-fg: var(--danger-soft-fg);
+  --color-waiting: var(--waiting);
+  --color-waiting-soft: var(--waiting-soft);
+  --color-waiting-soft-fg: var(--waiting-soft-fg);
+  --color-success: var(--success);
+  --color-success-fg: var(--success-fg);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-fg: var(--success-soft-fg);
+  --color-space-slate: var(--space-slate);
+  --color-space-blue: var(--space-blue);
+  --color-space-sky: var(--space-sky);
+  --color-space-cyan: var(--space-cyan);
+  --color-space-teal: var(--space-teal);
+  --color-space-indigo: var(--space-indigo);
+  --color-space-violet: var(--space-violet);
+  --color-space-purple: var(--space-purple);
+  --color-space-fuchsia: var(--space-fuchsia);
+  --color-space-pink: var(--space-pink);
+  /* The current space's colour, set inline with style={spaceStyle(color)}. */
+  --color-space: var(--space, var(--space-slate));
+  --color-tag-hobby: var(--tag-hobby);
+  --color-tag-hobby-fg: var(--tag-hobby-fg);
+  --color-tag-like: var(--tag-like);
+  --color-tag-like-fg: var(--tag-like-fg);
+  --color-tag-dislike: var(--tag-dislike);
+  --color-tag-dislike-fg: var(--tag-dislike-fg);
+  --color-overlay: var(--overlay);
+
+  /* shadcn colours */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--card-radius);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-card: var(--card-radius);
+
+  --shadow-card: var(--shadow-sm);
+  --shadow-panel: var(--shadow-lg);
+
+  /* Type scale (size / line-height): title, section, body, meta, micro. */
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-title-lg: 1.75rem;
+  --text-title-lg--line-height: 2.125rem;
+  --text-section: 1.0625rem;
+  --text-section--line-height: 1.5rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1rem;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-body text-foreground;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
-  html {
-    @apply font-sans;
+  /* Phone keyboards: 16px inputs stop Chrome from zooming in on focus. */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+  @media (min-width: 768px) {
+    input,
+    textarea,
+    select {
+      font-size: inherit;
+    }
+  }
+}
+
+/* Safe areas (notch, gesture bar) for the installed PWA. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Reduced motion: transitions become instant fades. Motion components check it too. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }
