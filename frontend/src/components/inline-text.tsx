@@ -17,6 +17,7 @@ export function InlineText({
   maxLength = 200,
   placeholder,
   multiline = false,
+  allowEmpty = false,
 }: {
   value: string;
   onSave: (value: string) => void;
@@ -26,6 +27,8 @@ export function InlineText({
   maxLength?: number;
   placeholder?: string;
   multiline?: boolean;
+  /** Notes can be cleared; titles can't. */
+  allowEmpty?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -42,7 +45,7 @@ export function InlineText({
   const commit = () => {
     setEditing(false);
     const next = draft.trim();
-    if (next && next !== value) onSave(next);
+    if ((next || allowEmpty) && next !== value) onSave(next);
   };
 
   if (!editing) {
@@ -54,6 +57,7 @@ export function InlineText({
         className={cn(
           "-mx-1.5 min-h-12 max-w-full rounded-md px-1.5 text-left transition-colors hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0",
           !value && "text-faint",
+          multiline && "whitespace-pre-line",
           className,
         )}
       >
@@ -85,5 +89,12 @@ export function InlineText({
       inputClassName,
     ),
   };
-  return multiline ? <textarea rows={3} {...shared} /> : <input {...shared} />;
+  return multiline ? (
+    <textarea
+      rows={Math.min(10, Math.max(3, draft.split("\n").length + 1))}
+      {...shared}
+    />
+  ) : (
+    <input {...shared} />
+  );
 }

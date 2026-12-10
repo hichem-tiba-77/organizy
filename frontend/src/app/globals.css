@@ -304,3 +304,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Toasts stay clickable (Undo) while a modal sheet makes the page inert. */
+[data-sonner-toaster] {
+  pointer-events: auto;
+}

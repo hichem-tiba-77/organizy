@@ -2,7 +2,9 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
+
+import { TaskPanelHost } from "@/features/tasks/panel/task-panel";
 
 import { UNAUTHORIZED_EVENT } from "@/lib/api";
 
@@ -63,6 +65,10 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
       </main>
       <BottomNav />
       <QuickAdd />
+      {/* Reads ?task= from the URL; Suspense keeps static pages prerenderable. */}
+      <Suspense fallback={null}>
+        <TaskPanelHost />
+      </Suspense>
     </>
   );
 }
