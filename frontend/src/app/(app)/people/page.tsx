@@ -1,20 +1,15 @@
 import type { Metadata } from "next";
-import { Users } from "lucide-react";
+import { Suspense } from "react";
 
-import { Page, PageHeader } from "@/components/shell/page-header";
-import { EmptyState } from "@/components/states";
+import { PeopleSkeleton, PeopleView } from "@/features/people/people-view";
 
 export const metadata: Metadata = { title: "People" };
 
-export default function Placeholder() {
+export default function PeoplePage() {
+  // PeopleView reads its filters from the URL (useSearchParams): needs Suspense.
   return (
-    <Page>
-      <PageHeader title="People" />
-      <EmptyState
-        icon={Users}
-        title="Coming next"
-        hint="People arrive in step 9."
-      />
-    </Page>
+    <Suspense fallback={<PeopleSkeleton />}>
+      <PeopleView />
+    </Suspense>
   );
 }
