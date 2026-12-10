@@ -94,6 +94,9 @@ Each item has my recommendation **in bold**. Reply only on the ones you disagree
 30. **Recently viewed** is stored in the browser's `localStorage` (per device) in v1. It's not auth data, so it doesn't conflict with the no-token-in-localStorage rule.
 31. **Formatting.** The spec lists ruff + black. **Keep both** (ruff lints, black formats). Ruff's own formatter could replace black later, but we'll stick to the spec.
 
+**Added during Phase 2**
+32. **Display-only date comparisons on the client.** The due chip's colour (overdue / today / soon) and labels like "Tomorrow" compare a date with the **server's** today (`/api/meta`), never the device clock. That is presentation, not a rule: every list that decides *what* is overdue, due today, this week, waiting-late or a birthday still comes from the backend.
+
 ---
 
 ## 1. Folder structure

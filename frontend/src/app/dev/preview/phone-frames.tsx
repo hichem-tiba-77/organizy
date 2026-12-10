@@ -6,13 +6,16 @@ import { useState } from "react";
 const PHONE = { width: 412, height: 915 };
 
 // Add each screen here as it is built (Phase 2 steps 3-9).
-const SCREENS = [{ label: "Home", path: "/" }];
+const SCREENS = [
+  { label: "Home", path: "/" },
+  { label: "Design", path: "/design" },
+];
 
 type Theme = "light" | "dark";
 
 function frameSrc(path: string, theme: Theme) {
   const sep = path.includes("?") ? "&" : "?";
-  // ?theme= forces the theme inside this frame only (wired up with the design system, step 2).
+  // ?theme= forces the theme inside this frame only (see components/theme.tsx).
   return `${path}${sep}theme=${theme}`;
 }
 
