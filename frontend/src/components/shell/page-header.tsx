@@ -1,5 +1,7 @@
 import { cn } from "@/lib/utils";
 
+import { SearchButton } from "./search-button";
+
 /** Page title (24 phone / 28 desktop), optional subtitle and actions. */
 export function PageHeader({
   title,
@@ -22,9 +24,11 @@ export function PageHeader({
           <p className="mt-0.5 text-meta text-muted-text">{subtitle}</p>
         )}
       </div>
-      {actions && (
-        <div className="flex shrink-0 items-center gap-1">{actions}</div>
-      )}
+      <div className="flex shrink-0 items-center gap-1">
+        {actions}
+        {/* Phone: search and add-anything from every page (desktop: Ctrl+K). */}
+        <SearchButton />
+      </div>
     </header>
   );
 }

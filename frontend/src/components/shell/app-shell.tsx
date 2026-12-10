@@ -4,13 +4,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect } from "react";
 
+import { CommandPalette } from "@/features/palette/command-palette";
 import { TaskPanelHost } from "@/features/tasks/panel/task-panel";
 
 import { UNAUTHORIZED_EVENT } from "@/lib/api";
+import { shortcutFor } from "@/lib/shortcuts";
 
 import { BottomNav } from "./bottom-nav";
 import { QuickAdd } from "./quick-add";
 import { ShellProvider, useShell } from "./shell-context";
+import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 
 /** Any 401 from the API (expired or revoked session) sends the app to /login. */
@@ -29,34 +32,70 @@ function useRedirectOnUnauthorized() {
   }, [router, queryClient]);
 }
 
+const NOT_TEXT = new Set([
+  "checkbox",
+  "radio",
+  "button",
+  "submit",
+  "reset",
+  "range",
+  "color",
+  "file",
+]);
+
+/** Focus is in a field that takes text (checkboxes and buttons don't). */
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
-  return (
-    !!el &&
-    (el.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
-  );
+  if (!el) return false;
+  if (el.isContentEditable || ["TEXTAREA", "SELECT"].includes(el.tagName))
+    return true;
+  return el.tagName === "INPUT" && !NOT_TEXT.has((el as HTMLInputElement).type);
 }
 
-/** N opens quick add (the full shortcut set arrives with the command palette). */
-function useQuickAddShortcut() {
-  const { openQuickAdd } = useShell();
+/** A dialog, menu or list is open: single keys belong to it. */
+const OVERLAY = "[role=dialog],[role=alertdialog],[role=menu],[role=listbox]";
+
+/** Desktop keyboard shortcuts (lib/shortcuts): palette, quick add, go to, help. */
+function useShortcuts() {
+  const router = useRouter();
+  const { openQuickAdd, openPalette, closePalette, palette, setHelpOpen } =
+    useShell();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey)
+      const action = shortcutFor(e, isTyping(e.target));
+      if (!action) return;
+      // A menu's type-to-find already used the key (Ctrl/Cmd+K always wins).
+      if (e.defaultPrevented && action !== "palette") return;
+      // Ctrl/Cmd+K toggles the palette, which may open over a panel (search
+      // from anywhere); the other shortcuts wait until no dialog is open.
+      if (action === "palette") {
+        e.preventDefault();
+        if (palette.open) closePalette();
+        else openPalette();
         return;
-      if (isTyping(e.target) || document.querySelector("[role=dialog]")) return;
+      }
+      if (document.querySelector(OVERLAY)) return;
       e.preventDefault();
-      openQuickAdd();
+      if (action === "search") openPalette();
+      else if (action === "new-task") openQuickAdd();
+      else if (action === "help") setHelpOpen(true);
+      else router.push(action.go);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openQuickAdd]);
+  }, [
+    router,
+    openQuickAdd,
+    openPalette,
+    closePalette,
+    palette.open,
+    setHelpOpen,
+  ]);
 }
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
   useRedirectOnUnauthorized();
-  useQuickAddShortcut();
+  useShortcuts();
   return (
     <>
       <Sidebar />
@@ -65,6 +104,8 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
       </main>
       <BottomNav />
       <QuickAdd />
+      <CommandPalette />
+      <ShortcutsDialog />
       {/* Reads ?task= from the URL; Suspense keeps static pages prerenderable. */}
       <Suspense fallback={null}>
         <TaskPanelHost />

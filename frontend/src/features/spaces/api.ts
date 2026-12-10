@@ -8,6 +8,7 @@ import { useMemo } from "react";
 
 import { api, unwrap, type Space, type SpaceColor } from "@/lib/api";
 import { qk } from "@/lib/query";
+import { forgetRecent } from "@/lib/recent";
 
 export function useSpaces(includeArchived = false) {
   return useQuery({
@@ -171,6 +172,7 @@ export function useDeleteSpace(id: string) {
           params: { path: { space_id: id } },
         }),
       ),
+    onSuccess: () => forgetRecent("space", id),
     // The deleted space's page stays on screen until the caller navigates away:
     // refresh the lists now, but only mark its own queries stale (no refetch),
     // so it doesn't flash "Space not found" first.

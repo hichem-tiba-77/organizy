@@ -1,7 +1,13 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Lightbulb, SquareCheckBig } from "lucide-react";
+import {
+  CalendarClock,
+  Lightbulb,
+  ListChecks,
+  SquareCheckBig,
+  User,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -30,7 +36,7 @@ function QuickAddForm({
   initialKind: QuickAddKind;
   initialSpace?: string;
 }) {
-  const { closeQuickAdd } = useShell();
+  const { closeQuickAdd, openPalette } = useShell();
   const router = useRouter();
   const today = useToday();
   const { data: spaces = [] } = useSpaces();
@@ -97,6 +103,30 @@ function QuickAddForm({
               kind === k &&
                 "bg-surface text-text shadow-card dark:bg-surface-raised dark:ring-1 dark:ring-strong",
             )}
+          >
+            <Icon className="size-4" aria-hidden />
+            {label}
+          </button>
+        ))}
+      </div>
+      {/* The other three kinds have their own quick syntax in the palette. */}
+      <div className="-mt-2 flex items-center gap-1 text-meta text-muted-text">
+        <span className="mr-1">Or add</span>
+        {(
+          [
+            ["e ", "an event", CalendarClock],
+            ["p ", "a person", User],
+            ["s ", "a step", ListChecks],
+          ] as const
+        ).map(([prefix, label, Icon]) => (
+          <button
+            key={prefix}
+            type="button"
+            onClick={() => {
+              closeQuickAdd();
+              openPalette(prefix);
+            }}
+            className="flex h-12 items-center gap-1.5 rounded-full px-2.5 font-medium text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
           >
             <Icon className="size-4" aria-hidden />
             {label}
