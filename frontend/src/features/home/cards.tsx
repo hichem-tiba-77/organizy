@@ -332,7 +332,7 @@ export function TodayPreviewCard({ preview }: { preview: TodayPreview }) {
       ))}
       <Link
         href="/today"
-        className="mt-1 flex h-12 items-center justify-between rounded-lg px-2 text-meta font-medium text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:h-11"
+        className="mt-1 flex h-12 items-center justify-between rounded-lg px-2 text-meta font-medium text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-11"
       >
         Open Today
         <ChevronRight className="size-4" aria-hidden />

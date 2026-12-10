@@ -88,7 +88,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
             aria-label={label}
             onClick={() => setTheme(value)}
             className={cn(
-              "grid size-11 place-items-center rounded-md text-muted-text transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-9",
+              "grid size-11 place-items-center rounded-md text-muted-text transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-9",
               active && "bg-surface text-text shadow-card",
             )}
           >

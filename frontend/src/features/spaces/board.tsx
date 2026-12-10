@@ -410,7 +410,7 @@ function AddDepartment({ spaceId }: { spaceId: string }) {
       ) : (
         <Button
           variant="outline"
-          className="w-full border-dashed md:h-11"
+          className="w-full border-dashed lg:h-11"
           onClick={() => setOpen(true)}
         >
           <Plus /> Department

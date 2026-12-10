@@ -38,7 +38,7 @@ export function DateChips({
             aria-checked={selected}
             onClick={() => onChange(o.value)}
             className={cn(
-              "h-12 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:h-10",
+              "h-12 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-10",
               selected
                 ? "border-transparent bg-primary-soft text-primary-soft-fg"
                 : "border-subtle bg-surface text-muted-text hover:text-text",
