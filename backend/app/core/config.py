@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Where uploaded files (person photos) live. Docker mounts a volume here.
     uploads_dir: Path = _ROOT_ENV_FILE.parent / "uploads"
 
+    # `seed demo` adds 3 fake people only when this is true (dev only, never prod).
+    seed_demo: bool = False
+
     # --- Auth ---
     # argon2 hash of the single user's password (python -m app.cli hash-password).
     # None = nobody can log in (safe default for a fresh clone).
