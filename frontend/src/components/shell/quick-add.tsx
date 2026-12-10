@@ -95,7 +95,7 @@ function QuickAddForm({
             className={cn(
               "flex h-12 items-center justify-center gap-2 rounded-md text-meta font-medium text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:h-10",
               kind === k &&
-                "bg-surface text-text shadow-card dark:bg-surface-raised",
+                "bg-surface text-text shadow-card dark:bg-surface-raised dark:ring-1 dark:ring-strong",
             )}
           >
             <Icon className="size-4" aria-hidden />

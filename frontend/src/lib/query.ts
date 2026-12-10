@@ -8,6 +8,7 @@ export const qk = {
   meta: ["meta"] as const,
   dashboard: (spaceId?: string | null) =>
     ["dashboard", spaceId ?? "all"] as const,
+  dashboardAll: ["dashboard"] as const,
   spaces: (includeArchived = false) => ["spaces", { includeArchived }] as const,
   spacesAll: ["spaces"] as const,
   space: (id: string) => ["space", id] as const,

@@ -1,17 +1,12 @@
-import { House } from "lucide-react";
+import { Suspense } from "react";
 
-import { Page, PageHeader } from "@/components/shell/page-header";
-import { EmptyState } from "@/components/states";
+import { HomeSkeleton, HomeView } from "@/features/home/home-view";
 
 export default function HomePage() {
+  // HomeView reads ?space= and ?task= (useSearchParams), which needs a Suspense boundary.
   return (
-    <Page>
-      <PageHeader title="Home" />
-      <EmptyState
-        icon={House}
-        title="Coming next"
-        hint="The dashboard is built in step 4."
-      />
-    </Page>
+    <Suspense fallback={<HomeSkeleton />}>
+      <HomeView />
+    </Suspense>
   );
 }

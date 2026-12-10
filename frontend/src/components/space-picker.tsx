@@ -26,7 +26,7 @@ export function SpacePicker({
     cn(
       "inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none md:h-10",
       selected
-        ? "border-transparent bg-space/15 text-text ring-2 ring-space"
+        ? "border-space bg-space/15 text-text"
         : "border-subtle bg-surface text-muted-text hover:text-text",
     );
   if (isPending) {
