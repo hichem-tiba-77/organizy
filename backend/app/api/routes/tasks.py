@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import ClockDep, DbDep
 from app.schemas.common import OrderIn
+from app.schemas.events import PeopleIn
 from app.schemas.tasks import (
     OccurrenceIn,
     OccurrenceOut,
@@ -111,6 +112,13 @@ def reopen_task(task_id: uuid.UUID, db: DbDep, clock: ClockDep):
 def move_task(task_id: uuid.UUID, body: TaskMove, db: DbDep):
     task = service.move_task(db, task_id, body.space_id, body.department_id)
     return TaskDetailOut.of(task)
+
+
+@router.put(
+    "/tasks/{task_id}/people", response_model=TaskDetailOut, responses=NOT_FOUND
+)
+def set_task_people(task_id: uuid.UUID, body: PeopleIn, db: DbDep):
+    return TaskDetailOut.of(service.set_task_people(db, task_id, body.person_ids))
 
 
 # --- Recurrence ----------------------------------------------------------------

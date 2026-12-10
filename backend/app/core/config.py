@@ -35,6 +35,9 @@ class Settings(BaseSettings):
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
     ] = "sunday"
 
+    # Where uploaded files (person photos) live. Docker mounts a volume here.
+    uploads_dir: Path = _ROOT_ENV_FILE.parent / "uploads"
+
     # --- Auth ---
     # argon2 hash of the single user's password (python -m app.cli hash-password).
     # None = nobody can log in (safe default for a fresh clone).

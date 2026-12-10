@@ -44,7 +44,11 @@ WAITING_FIELDS = ("waiting_on_person_id", "waiting_on_text", "nudge_on")
 def _task_query():
     return (
         select(Task)
-        .options(selectinload(Task.steps), selectinload(Task.recurrence_rule))
+        .options(
+            selectinload(Task.steps),
+            selectinload(Task.recurrence_rule),
+            selectinload(Task.people),
+        )
         .execution_options(populate_existing=True)
     )
 
@@ -402,3 +406,17 @@ def set_occurrence(
     occurrence.done = done
     db.commit()
     return occurrence
+
+
+# --- People links --------------------------------------------------------------
+
+
+def set_task_people(
+    db: Session, task_id: uuid.UUID, person_ids: list[uuid.UUID]
+) -> Task:
+    from app.services.people import load_people
+
+    task = get_task(db, task_id)
+    task.people = load_people(db, person_ids)
+    db.commit()
+    return get_task(db, task_id)
