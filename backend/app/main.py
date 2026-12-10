@@ -1,13 +1,33 @@
 """FastAPI application factory."""
 
-from fastapi import FastAPI
+from fastapi import APIRouter, Depends, FastAPI
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
-from app.api.routes import health
+from app.api.deps import check_origin, require_session
+from app.api.routes import auth, health
+from app.core.ratelimit import limiter
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Organizy API", version="0.1.0")
+    # check_origin runs on every route: the CSRF guard for state-changing requests.
+    app = FastAPI(
+        title="Organizy API",
+        version="0.1.0",
+        dependencies=[Depends(check_origin)],
+    )
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+    # Public routes: /health and /api/auth/login only.
     app.include_router(health.router)
+    app.include_router(auth.public_router, prefix="/api")
+
+    # Everything else goes on this router, so new routes are protected by default
+    # (tests/api/test_auth.py fails if one isn't).
+    api = APIRouter(prefix="/api", dependencies=[Depends(require_session)])
+    api.include_router(auth.router)
+    app.include_router(api)
     return app
 
 
