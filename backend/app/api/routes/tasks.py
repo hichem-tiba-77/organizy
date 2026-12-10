@@ -160,8 +160,8 @@ def set_occurrence(
     status_code=status.HTTP_201_CREATED,
     responses=NOT_FOUND,
 )
-def add_step(task_id: uuid.UUID, body: StepCreate, db: DbDep):
-    step = service.add_step(db, task_id, body.model_dump())
+def add_step(task_id: uuid.UUID, body: StepCreate, db: DbDep, clock: ClockDep):
+    step = service.add_step(db, clock, task_id, body.model_dump())
     return StepMutationOut.of(step, service.get_task(db, task_id))
 
 

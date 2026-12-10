@@ -33,6 +33,9 @@ class StepCreate(BaseModel):
     title: StepTitle
     weight: Weight = 1
     due_date: date | None = None
+    # Lets Undo re-create a deleted step as it was. Creating is never a check:
+    # it can't trigger auto-done or move the task to in_progress.
+    done: bool = False
 
 
 class StepUpdate(PatchModel):
