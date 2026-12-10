@@ -15,7 +15,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={400}>
           {children}
-          <Toaster position="top-center" />
+          {/* Android snackbar position: bottom, clear of the bottom nav on phone. */}
+          <Toaster
+            position="bottom-center"
+            offset={{ bottom: 24 }}
+            mobileOffset={{ bottom: "calc(88px + env(safe-area-inset-bottom))" }}
+          />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
