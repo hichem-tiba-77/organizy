@@ -38,3 +38,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Claude Code: nightly handoff written by the /goodnight skill
+NEXT_SESSION.md
