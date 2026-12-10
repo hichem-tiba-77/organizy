@@ -9,6 +9,22 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.db import Base
 from app.models._mixins import Timestamps, UUIDPk
 
+# The 10 space colors (PROPOSAL §4). Red, green and amber are left out on purpose:
+# they mean overdue, done and waiting. The frontend maps each token to light and
+# dark values, so the DB never stores a hex.
+SPACE_COLORS = (
+    "slate",
+    "blue",
+    "sky",
+    "cyan",
+    "teal",
+    "indigo",
+    "violet",
+    "purple",
+    "fuchsia",
+    "pink",
+)
+
 
 class Space(UUIDPk, Timestamps, Base):
     __tablename__ = "spaces"
