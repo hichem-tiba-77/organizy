@@ -15,6 +15,7 @@ from app.models import (
     Task,
     person_spaces,
 )
+from app.services.progress import step_progress
 
 
 def make_space(
@@ -53,20 +54,45 @@ def make_task(
     title: str = "English Coffee",
     *,
     department: Department | None = None,
+    **fields,
 ) -> Task:
+    if fields.get("status") == "done":
+        fields.setdefault("completed_at", datetime(2026, 12, 1, tzinfo=UTC))
     task = Task(
         space_id=space.id,
         department_id=department.id if department else None,
         title=title,
+        **fields,
     )
     db.add(task)
     db.flush()
     return task
 
 
-def make_step(db: Session, task: Task, title: str = "Poster", weight: int = 1) -> Step:
-    step = Step(task_id=task.id, title=title, weight=weight)
+def make_step(
+    db: Session,
+    task: Task,
+    title: str = "Poster",
+    weight: int = 1,
+    *,
+    done: bool = False,
+    position: int = 0,
+    **fields,
+) -> Step:
+    step = Step(
+        task_id=task.id,
+        title=title,
+        weight=weight,
+        done=done,
+        done_at=datetime(2026, 12, 1, tzinfo=UTC) if done else None,
+        position=position,
+        **fields,
+    )
     db.add(step)
+    db.flush()
+    # Keep the cached progress right, as the service would.
+    db.refresh(task, ["steps"])
+    task.progress = step_progress([(s.weight, s.done) for s in task.steps])
     db.flush()
     return step
 

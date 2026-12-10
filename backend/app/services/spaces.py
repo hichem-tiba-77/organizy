@@ -12,46 +12,22 @@
 """
 
 import uuid
-from collections.abc import Sequence
-from typing import Any, Protocol
+from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.clock import Clock
 from app.models import Department, Event, Idea, Space, Step, Task, person_spaces
-from app.services.errors import ConflictError, InvalidError, NotFoundError
+from app.services.errors import ConflictError, NotFoundError
+from app.services.ordering import apply_order as _apply_order
+from app.services.ordering import next_position as _next_position
 
 SPACE_NAME_TAKEN = "A space with this name already exists"
 DEPARTMENT_NAME_TAKEN = "A department with this name already exists in this space"
 
 
-class _Positioned(Protocol):
-    id: uuid.UUID
-    position: int
-
-
 # --- Helpers -----------------------------------------------------------------
-
-
-def _next_position(db: Session, column: Any, *where: ColumnElement[bool]) -> int:
-    current = db.scalar(select(func.max(column)).where(*where))
-    return 0 if current is None else current + 1
-
-
-def _apply_order(items: Sequence[_Positioned], ids: list[uuid.UUID]) -> None:
-    """Rewrite positions 0..n-1: listed ids first (in that order), then the rest
-    in their current order. Unknown or repeated ids are rejected.
-    """
-    by_id = {item.id: item for item in items}
-    if len(set(ids)) != len(ids):
-        raise InvalidError("ids must not contain duplicates")
-    if not set(ids) <= by_id.keys():
-        raise InvalidError("ids contain unknown items")
-    listed = [by_id[item_id] for item_id in ids]
-    rest = [item for item in items if item.id not in set(ids)]
-    for position, item in enumerate(listed + rest):
-        item.position = position
 
 
 def _space_query():
