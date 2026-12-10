@@ -4,7 +4,7 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import { ThemeProvider as NextThemes, useTheme } from "next-themes";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 const noop = () => () => {};
 

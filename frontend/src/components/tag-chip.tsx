@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Heart, Sparkles, ThumbsDown, X } from "lucide-react";
 
 import type { TagKind } from "@/lib/api";

@@ -8,6 +8,10 @@ const PHONE = { width: 412, height: 915 };
 // Add each screen here as it is built (Phase 2 steps 3-9).
 const SCREENS = [
   { label: "Home", path: "/" },
+  { label: "Today", path: "/today" },
+  { label: "Spaces", path: "/spaces" },
+  { label: "People", path: "/people" },
+  { label: "Login", path: "/login" },
   { label: "Design", path: "/design" },
 ];
 

@@ -1,0 +1,50 @@
+import { cn } from "@/lib/utils";
+
+/** Page title (24 phone / 28 desktop), optional subtitle and actions. */
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  className,
+}: {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  actions?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <header className={cn("mb-6 flex items-start gap-3", className)}>
+      <div className="min-w-0 flex-1">
+        <h1 className="text-title font-semibold tracking-tight lg:text-title-lg">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="mt-0.5 text-meta text-muted-text">{subtitle}</p>
+        )}
+      </div>
+      {actions && (
+        <div className="flex shrink-0 items-center gap-1">{actions}</div>
+      )}
+    </header>
+  );
+}
+
+/** Page content column with phone/desktop gutters. */
+export function Page({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "mx-auto w-full max-w-5xl px-4 pt-5 pb-8 lg:px-8 lg:pt-8",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
