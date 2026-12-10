@@ -987,7 +987,7 @@ export interface components {
              * Is Main
              * @default false
              */
-            is_main: boolean;
+            is_main?: boolean;
         };
         /** ContactLogCreate */
         ContactLogCreate: {
@@ -1207,7 +1207,7 @@ export interface components {
              * Person Ids
              * @default []
              */
-            person_ids: string[];
+            person_ids?: string[];
         };
         /** EventOut */
         EventOut: {
@@ -1494,27 +1494,27 @@ export interface components {
              * Contacts
              * @default []
              */
-            contacts: components["schemas"]["ContactIn"][];
+            contacts?: components["schemas"]["ContactIn"][];
             /**
              * Family
              * @default []
              */
-            family: components["schemas"]["FamilyEntry"][];
+            family?: components["schemas"]["FamilyEntry"][];
             /**
              * Tags
              * @default []
              */
-            tags: components["schemas"]["TagEntry"][];
+            tags?: components["schemas"]["TagEntry"][];
             /**
              * Custom Fields
              * @default []
              */
-            custom_fields: components["schemas"]["CustomField"][];
+            custom_fields?: components["schemas"]["CustomField"][];
             /**
              * Space Ids
              * @default []
              */
-            space_ids: string[];
+            space_ids?: string[];
         };
         /**
          * PersonOut
@@ -1654,7 +1654,7 @@ export interface components {
              * Weekdays
              * @default []
              */
-            weekdays: number[];
+            weekdays?: number[];
             /** Month Day */
             month_day?: number | null;
             /** Start Date */
@@ -1843,7 +1843,7 @@ export interface components {
              * @default 1
              * @enum {integer}
              */
-            weight: 1 | 2 | 3;
+            weight?: 1 | 2 | 3;
             /** Due Date */
             due_date?: string | null;
         };
@@ -1939,13 +1939,13 @@ export interface components {
              * @default medium
              * @enum {string}
              */
-            priority: "low" | "medium" | "high";
+            priority?: "low" | "medium" | "high";
             /**
              * Status
              * @default todo
              * @enum {string}
              */
-            status: "todo" | "in_progress" | "waiting" | "done";
+            status?: "todo" | "in_progress" | "waiting" | "done";
             /** Waiting On Person Id */
             waiting_on_person_id?: string | null;
             /** Waiting On Text */

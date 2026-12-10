@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import type { ComponentProps } from "react";
 
 /** The base surface: 14px radius, soft shadow in light, hairline in dark. */
