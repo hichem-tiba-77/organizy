@@ -19,7 +19,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <Toaster
             position="bottom-center"
             offset={{ bottom: 24 }}
-            mobileOffset={{ bottom: "calc(88px + env(safe-area-inset-bottom))" }}
+            mobileOffset={{
+              bottom: "calc(88px + env(safe-area-inset-bottom))",
+            }}
           />
         </TooltipProvider>
       </QueryClientProvider>

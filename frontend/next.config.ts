@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   // shell buys little and complicates useSearchParams-driven panels.
   cacheComponents: false,
   // Keep the dev badge away from the sidebar footer and the bottom nav.
-  devIndicators: { position: "top-right" },
+  devIndicators: false,
   // The real phone reaches the dev server through chrome://inspect port
   // forwarding (localhost:3000), so no extra dev origins are needed.
   async rewrites() {

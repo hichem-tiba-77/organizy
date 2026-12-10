@@ -13,6 +13,7 @@ export const qk = {
   spacesAll: ["spaces"] as const,
   space: (id: string) => ["space", id] as const,
   spaceAll: ["space"] as const,
+  spaceDeletePreview: (id: string) => ["space-delete-preview", id] as const,
   tasks: (filters: Record<string, unknown>) => ["tasks", filters] as const,
   tasksAll: ["tasks"] as const,
   task: (id: string) => ["task", id] as const,

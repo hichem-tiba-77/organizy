@@ -1,11 +1,12 @@
 import {
   useMutation,
+  useQuery,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api";
-import type { components } from "@/lib/api/schema";
+import { api, unwrap, type Task } from "@/lib/api";
+import type { components, operations } from "@/lib/api/schema";
 import { qk } from "@/lib/query";
 
 type TaskCreate = components["schemas"]["TaskCreate"];
@@ -87,4 +88,69 @@ export function useSetStepDone() {
       ),
     onSettled: () => invalidateTaskViews(queryClient),
   });
+}
+
+export type TaskFilters = NonNullable<
+  operations["list_tasks_api_tasks_get"]["parameters"]["query"]
+>;
+
+export function useTasks(filters: TaskFilters) {
+  return useQuery({
+    queryKey: qk.tasks(filters),
+    queryFn: () =>
+      unwrap(api.GET("/api/tasks", { params: { query: filters } })),
+  });
+}
+
+export type BoardDrop = {
+  taskId: string;
+  fromDepartment: string | null;
+  toDepartment: string | null;
+  ids: string[];
+  /** The full task list as it should look after the drop. */
+  optimistic: Task[];
+};
+
+/**
+ * Drag on the board: optionally move the task to another department, then save
+ * the target column's order.
+ * - The board updates synchronously at the drop, so the card never snaps back.
+ * - Drops share a scope, so they reach the server one after another (a reorder
+ *   never overtakes the move it depends on).
+ * - On error the board refetches the server's truth instead of restoring a
+ *   snapshot, which could wipe a later drop.
+ */
+export function useBoardDrop(spaceId: string) {
+  const queryClient = useQueryClient();
+  const key = qk.tasks({ space_id: spaceId });
+  const mutation = useMutation({
+    mutationKey: TASK_WRITE,
+    scope: { id: `board-${spaceId}` },
+    mutationFn: async (drop: BoardDrop) => {
+      if (drop.fromDepartment !== drop.toDepartment) {
+        await unwrap(
+          api.POST("/api/tasks/{task_id}/move", {
+            params: { path: { task_id: drop.taskId } },
+            body: { space_id: spaceId, department_id: drop.toDepartment },
+          }),
+        );
+      }
+      return unwrap(
+        api.PUT("/api/tasks/order", {
+          body: {
+            space_id: spaceId,
+            department_id: drop.toDepartment,
+            ids: drop.ids,
+          },
+        }),
+      );
+    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: () => invalidateTaskViews(queryClient),
+  });
+  return (drop: BoardDrop) => {
+    void queryClient.cancelQueries({ queryKey: key });
+    queryClient.setQueryData(key, drop.optimistic);
+    mutation.mutate(drop);
+  };
 }
