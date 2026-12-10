@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import Event, Person, Space
 from app.services.errors import InvalidError, NotFoundError
+from app.services.people import load_people
 
 
 def _event_query():
@@ -44,17 +45,6 @@ def list_events(
     if person_id is not None:
         query = query.where(Event.people.any(Person.id == person_id))
     return list(db.scalars(query.order_by(Event.date, Event.start_time, Event.title)))
-
-
-def load_people(db: Session, person_ids: list[uuid.UUID]) -> list[Person]:
-    """The people for these ids (deduplicated), or InvalidError for unknown ids."""
-    wanted = list(dict.fromkeys(person_ids))
-    if not wanted:
-        return []
-    people = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_(wanted)))}
-    if len(people) != len(wanted):
-        raise InvalidError("Person not found")
-    return [people[person_id] for person_id in wanted]
 
 
 def _ensure_space(db: Session, space_id: uuid.UUID | None) -> None:

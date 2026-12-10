@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import Clock, get_clock
 from app.core.config import Settings, get_settings
 from app.core.db import get_sessionmaker
+from app.core.storage import LocalStorage, Storage
 from app.models import AuthSession
 from app.services import auth as auth_service
 
@@ -24,6 +25,13 @@ def get_db() -> Iterator[Session]:
 DbDep = Annotated[Session, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
+
+
+def get_storage(settings: SettingsDep) -> Storage:
+    return LocalStorage(settings.uploads_dir)
+
+
+StorageDep = Annotated[Storage, Depends(get_storage)]
 
 
 def set_session_cookie(response: Response, settings: Settings, token: str) -> None:

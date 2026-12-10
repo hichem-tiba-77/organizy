@@ -69,12 +69,14 @@ def _reset_rate_limits() -> Iterator[None]:
 
 
 @pytest.fixture
-def settings() -> Settings:
-    """Settings independent of the developer's .env, with a known password."""
+def settings(tmp_path) -> Settings:
+    """Settings independent of the developer's .env, with a known password and
+    a throwaway uploads folder."""
     return Settings(
         _env_file=None,
         admin_password_hash=_FAST_HASHER.hash(TEST_PASSWORD),
         allowed_origins=[ALLOWED_ORIGIN],
+        uploads_dir=tmp_path / "uploads",
     )
 
 

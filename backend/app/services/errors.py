@@ -19,6 +19,14 @@ class ConflictError(DomainError):
     status_code = 409
 
 
+class PayloadTooLargeError(DomainError):
+    status_code = 413
+
+
+class UnsupportedMediaError(DomainError):
+    status_code = 415
+
+
 class InvalidError(DomainError):
     """A well-formed request that breaks a rule (e.g. a reorder list with ids
     that don't belong there). Same status as Pydantic validation errors.
