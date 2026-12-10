@@ -18,7 +18,14 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, GripVertical, Plus, Shapes } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  Lightbulb,
+  Plus,
+  Shapes,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -31,6 +38,7 @@ import { SpaceIcon } from "@/components/space";
 import { EmptyState, SkeletonList } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/features/dashboard/api";
+import { useIdeas } from "@/features/ideas/api";
 import {
   useCreateSpace,
   useReorderSpaces,
@@ -137,6 +145,32 @@ function SortableSpace({
   );
 }
 
+/** Decision 28: on phone, Ideas lives at the top of the Spaces tab (2 taps from Home). */
+function IdeasRow() {
+  const count = useIdeas({ status: "open" }).data?.length;
+  return (
+    <Link
+      href="/ideas"
+      className="mb-6 flex min-h-16 items-center gap-3 rounded-card border border-subtle bg-surface px-4 shadow-card hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-soft-fg">
+        <Lightbulb className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">Ideas</span>
+        <span className="text-meta text-muted-text">
+          {count === undefined
+            ? "Your inbox"
+            : count === 0
+              ? "Nothing captured yet"
+              : `${count} open ${count === 1 ? "idea" : "ideas"}`}
+        </span>
+      </span>
+      <ChevronRight className="size-5 text-muted-text" aria-hidden />
+    </Link>
+  );
+}
+
 export function SpacesView() {
   const router = useRouter();
   const all = useSpaces(true);
@@ -182,6 +216,7 @@ export function SpacesView() {
           </Button>
         }
       />
+      <IdeasRow />
 
       {live.isPending ? (
         <SkeletonList count={3} lines={1} />

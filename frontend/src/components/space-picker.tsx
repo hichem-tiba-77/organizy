@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { SpaceIcon } from "@/components/space";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSpaces } from "@/features/spaces/api";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { spaceStyle } from "@/lib/spaces";
 
 /** Horizontal, swipeable row of space chips (one selected, or none if allowed). */
@@ -22,6 +23,7 @@ export function SpacePicker({
   label?: string;
 }) {
   const { data: spaces = [], isPending } = useSpaces();
+  const hydrated = useHydrated();
   const chip = (selected: boolean) =>
     cn(
       "inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none lg:h-10",
@@ -29,7 +31,7 @@ export function SpacePicker({
         ? "border-space bg-space/15 text-text"
         : "border-subtle bg-surface text-muted-text hover:text-text",
     );
-  if (isPending) {
+  if (isPending || !hydrated) {
     return (
       <div className="flex gap-2 py-1" aria-hidden>
         {[0, 1, 2].map((i) => (

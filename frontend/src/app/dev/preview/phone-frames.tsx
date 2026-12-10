@@ -11,6 +11,7 @@ const SCREENS = [
   { label: "Today", path: "/today" },
   { label: "Spaces", path: "/spaces" },
   { label: "Task panel", path: "/dev/task" },
+  { label: "Ideas", path: "/ideas" },
   { label: "People", path: "/people" },
   { label: "Login", path: "/login" },
   { label: "Design", path: "/design" },

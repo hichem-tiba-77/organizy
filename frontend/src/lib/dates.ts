@@ -94,3 +94,13 @@ export function greeting(hour: number): string {
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
+
+/** The calendar day ("2026-12-10") of a UTC timestamp in the app's time zone (from /api/meta). */
+export function localDate(timestamp: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(timestamp));
+}
