@@ -35,6 +35,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          // Undo must be easy to hit: 40px visible, 48dp with the halo on
+          // phone (sonner's default is 24px).
+          actionButton:
+            "relative !h-10 !rounded-full !px-4 !text-meta !font-semibold after:absolute after:-inset-1 after:content-[''] lg:!h-8 lg:after:hidden",
         },
       }}
       {...props}

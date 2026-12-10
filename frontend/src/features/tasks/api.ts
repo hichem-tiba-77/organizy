@@ -15,6 +15,7 @@ import {
   type TaskDetail,
 } from "@/lib/api";
 import type { components, operations } from "@/lib/api/schema";
+import { deleteLater } from "@/lib/delete-later";
 import { qk } from "@/lib/query";
 import { forgetRecent } from "@/lib/recent";
 
@@ -229,34 +230,32 @@ export function useReopenTask() {
   });
 }
 
-/** Delete forever (after the confirm dialog). The task leaves every list at once. */
+/**
+ * Delete with Undo (decision 27): the task leaves every view now and the
+ * DELETE is sent after the toast's Undo window.
+ */
 export function useDeleteTask() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: TASK_WRITE,
-    mutationFn: (taskId: string) =>
-      unwrap(
-        api.DELETE("/api/tasks/{task_id}", {
-          params: { path: { task_id: taskId } },
-        }),
-      ),
-    onMutate: async (taskId) => {
-      await queryClient.cancelQueries({ queryKey: qk.tasksAll });
-      const snapshot: Snapshot = queryClient.getQueriesData({
-        queryKey: qk.tasksAll,
-      });
-      queryClient.setQueriesData<Task[]>({ queryKey: qk.tasksAll }, (list) =>
-        list?.filter((t) => t.id !== taskId),
-      );
-      return { snapshot };
-    },
-    onError: (_e, _v, ctx) => restore(queryClient, ctx?.snapshot),
-    onSuccess: (_d, taskId) => {
-      queryClient.removeQueries({ queryKey: qk.task(taskId) });
-      forgetRecent("task", taskId);
-    },
-    onSettled: () => invalidateTaskViews(queryClient),
-  });
+  return (task: { id: string }) =>
+    deleteLater({
+      queryClient,
+      id: task.id,
+      what: "task",
+      send: () =>
+        unwrap(
+          api.DELETE("/api/tasks/{task_id}", {
+            params: { path: { task_id: task.id } },
+            keepalive: true,
+          }),
+        ),
+      // Another task write in flight refreshes the views when it settles.
+      refresh: () => {
+        if (!queryClient.isMutating({ mutationKey: TASK_WRITE }))
+          invalidateTaskViews(queryClient);
+      },
+      onHide: () => forgetRecent("task", task.id),
+      onSent: () => queryClient.removeQueries({ queryKey: qk.task(task.id) }),
+    });
 }
 
 export type MoveTarget = { spaceId: string; departmentId: string | null };
