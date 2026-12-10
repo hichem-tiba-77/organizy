@@ -1,13 +1,35 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
+import { toast } from "sonner";
 
-import { api, unwrap, type PersonCard } from "@/lib/api";
-import type { operations } from "@/lib/api/schema";
+import { invalidateTaskViews } from "@/features/tasks/api";
+import {
+  api,
+  ApiError,
+  unwrap,
+  type ContactLog,
+  type FamilyEntry,
+  type Person,
+  type PersonCard,
+  type TagEntry,
+} from "@/lib/api";
+import type { components, operations } from "@/lib/api/schema";
+import { deferredDeletes } from "@/lib/deferred";
 import { qk } from "@/lib/query";
+
+import type { ContactDraft } from "./logic";
 
 export type PeopleFilters = NonNullable<
   operations["list_people_api_people_get"]["parameters"]["query"]
 >;
+export type PersonCreate = components["schemas"]["PersonCreate"];
+export type PersonUpdate = components["schemas"]["PersonUpdate"];
+export type CustomField = components["schemas"]["CustomField"];
 
 export function usePeople(filters: PeopleFilters = {}) {
   return useQuery({
@@ -21,4 +43,408 @@ export function usePeople(filters: PeopleFilters = {}) {
 export function usePeopleMap(): Map<string, PersonCard> {
   const { data } = usePeople();
   return useMemo(() => new Map((data ?? []).map((p) => [p.id, p])), [data]);
+}
+
+/** Contact-log ids waiting out their Undo window: hidden even if a refetch returns them. */
+const hiddenLogs = new Set<string>();
+
+/** `enabled: false` while deleting, so removing it from the cache doesn't refetch it. */
+export function usePerson(id: string, enabled = true) {
+  return useQuery({
+    queryKey: qk.person(id),
+    enabled,
+    select: (p: Person) =>
+      p.contact_logs.some((l) => hiddenLogs.has(l.id))
+        ? {
+            ...p,
+            contact_logs: p.contact_logs.filter((l) => !hiddenLogs.has(l.id)),
+          }
+        : p,
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/people/{person_id}", {
+          params: { path: { person_id: id } },
+        }),
+      ),
+  });
+}
+
+export function useTagSuggestions(kind: TagEntry["kind"] | undefined) {
+  return useQuery({
+    queryKey: qk.tags(kind),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/people/tags", {
+          params: { query: kind ? { kind } : {} },
+        }),
+      ),
+    staleTime: 60_000,
+  });
+}
+
+/** People appear in the list, birthdays (Home, Today), task and event avatars. */
+function invalidatePeople(queryClient: QueryClient) {
+  for (const key of [qk.peopleAll, qk.dashboardAll, qk.agendaAll, qk.tagsAll]) {
+    void queryClient.invalidateQueries({ queryKey: key });
+  }
+}
+
+const scopeOf = (id: string) => ({ id: `person-${id}` });
+/** Every write to one person: they run in order (scope) and share this key. */
+const writeKey = (id: string) => ["person-write", id] as const;
+
+/**
+ * After a write: take the server's profile and refresh the lists, but only if
+ * it's the last write in flight for this person. An earlier response doesn't
+ * know about the later optimistic changes and would briefly undo them (and the
+ * next list built from that cache would drop them for good).
+ */
+function lastWrite(queryClient: QueryClient, id: string) {
+  return queryClient.isMutating({ mutationKey: writeKey(id) }) <= 1;
+}
+function settle(queryClient: QueryClient, id: string, person?: Person) {
+  if (!lastWrite(queryClient, id)) return;
+  if (person) queryClient.setQueryData(qk.person(id), person);
+  else void queryClient.invalidateQueries({ queryKey: qk.person(id) });
+  invalidatePeople(queryClient);
+}
+
+/** Optimistically edit the cached profile; returns the rollback. */
+async function patchPerson(
+  queryClient: QueryClient,
+  id: string,
+  patch: (p: Person) => Person,
+) {
+  const key = qk.person(id);
+  await queryClient.cancelQueries({ queryKey: key });
+  const before = queryClient.getQueryData<Person>(key);
+  if (before) queryClient.setQueryData(key, patch(before));
+  return () => {
+    if (before) queryClient.setQueryData(key, before);
+  };
+}
+
+type Rollback = { rollback?: () => void };
+
+export function useCreatePerson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PersonCreate) =>
+      unwrap(api.POST("/api/people", { body })),
+    onSuccess: (person) =>
+      queryClient.setQueryData(qk.person(person.id), person),
+    onSettled: () => invalidatePeople(queryClient),
+  });
+}
+
+/**
+ * Name, nickname, notes, birthday. Text fields show at once; a birthday waits
+ * for the server (its next date and age are computed there).
+ */
+export function useUpdatePerson(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: (body: PersonUpdate) =>
+      unwrap(
+        api.PATCH("/api/people/{person_id}", {
+          params: { path: { person_id: id } },
+          body,
+        }),
+      ),
+    onMutate: async (body): Promise<Rollback> => {
+      const { birthday: _skip, ...text } = body;
+      void _skip;
+      return {
+        rollback: await patchPerson(queryClient, id, (p) => ({
+          ...p,
+          ...(text as Partial<Person>),
+        })),
+      };
+    },
+    onError: (_e, _v, ctx) => {
+      ctx?.rollback?.();
+      settle(queryClient, id);
+    },
+    onSuccess: (person) => settle(queryClient, id, person),
+  });
+}
+
+type Collections = {
+  contacts: ContactDraft[];
+  family: FamilyEntry[];
+  tags: TagEntry[];
+  "custom-fields": CustomField[];
+  spaces: string[];
+};
+
+/** Replace one of the small lists (decision: whole-list PUT, atomic). */
+export function useReplace<K extends keyof Collections>(id: string, kind: K) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: (items: Collections[K]) => {
+      const path = { params: { path: { person_id: id } } };
+      switch (kind) {
+        case "contacts":
+          return unwrap(
+            api.PUT("/api/people/{person_id}/contacts", {
+              ...path,
+              body: { contacts: items as ContactDraft[] },
+            }),
+          );
+        case "family":
+          return unwrap(
+            api.PUT("/api/people/{person_id}/family", {
+              ...path,
+              body: { family: items as FamilyEntry[] },
+            }),
+          );
+        case "tags":
+          return unwrap(
+            api.PUT("/api/people/{person_id}/tags", {
+              ...path,
+              body: { tags: items as TagEntry[] },
+            }),
+          );
+        case "custom-fields":
+          return unwrap(
+            api.PUT("/api/people/{person_id}/custom-fields", {
+              ...path,
+              body: { custom_fields: items as CustomField[] },
+            }),
+          );
+        default:
+          return unwrap(
+            api.PUT("/api/people/{person_id}/spaces", {
+              ...path,
+              body: { space_ids: items as string[] },
+            }),
+          );
+      }
+    },
+    onMutate: async (items): Promise<Rollback> => ({
+      rollback: await patchPerson(queryClient, id, (p) => {
+        switch (kind) {
+          case "contacts":
+            return {
+              ...p,
+              // The normalized phone comes back from the server.
+              contacts: (items as ContactDraft[]).map((c) => ({
+                ...c,
+                value_e164:
+                  p.contacts.find((o) => o.value === c.value)?.value_e164 ??
+                  null,
+              })),
+            };
+          case "family":
+            return { ...p, family: items as FamilyEntry[] };
+          case "tags":
+            return { ...p, tags: items as TagEntry[] };
+          case "custom-fields":
+            return { ...p, custom_fields: items as CustomField[] };
+          default:
+            return { ...p, space_ids: items as string[] };
+        }
+      }),
+    }),
+    onError: (_e, _v, ctx) => {
+      ctx?.rollback?.();
+      settle(queryClient, id);
+    },
+    onSuccess: (person) => settle(queryClient, id, person),
+  });
+}
+
+// --- Contact log -----------------------------------------------------------------
+
+const newestLogFirst = (a: ContactLog, b: ContactLog) =>
+  b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at);
+
+export function useAddLog(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: (body: { text: string; date?: string }) =>
+      unwrap(
+        api.POST("/api/people/{person_id}/logs", {
+          params: { path: { person_id: id } },
+          body,
+        }),
+      ),
+    onSuccess: (log) => {
+      queryClient.setQueryData<Person>(qk.person(id), (p) =>
+        p
+          ? {
+              ...p,
+              contact_logs: [log, ...p.contact_logs].sort(newestLogFirst),
+            }
+          : p,
+      );
+      settle(queryClient, id);
+    },
+    onError: () => settle(queryClient, id),
+  });
+}
+
+export function useUpdateLog(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: ({
+      log,
+      patch,
+    }: {
+      log: ContactLog;
+      patch: { text?: string; date?: string };
+    }) =>
+      unwrap(
+        api.PATCH("/api/contact-logs/{log_id}", {
+          params: { path: { log_id: log.id } },
+          body: patch,
+        }),
+      ),
+    onMutate: async ({ log, patch }): Promise<Rollback> => ({
+      rollback: await patchPerson(queryClient, id, (p) => ({
+        ...p,
+        contact_logs: p.contact_logs
+          .map((l) => (l.id === log.id ? { ...l, ...patch } : l))
+          .sort(newestLogFirst),
+      })),
+    }),
+    onError: (_e, _v, ctx) => {
+      ctx?.rollback?.();
+      settle(queryClient, id);
+    },
+    onSuccess: () => settle(queryClient, id),
+  });
+}
+
+/** Delete a log entry with Undo (decision 27): sent after the Undo window. */
+export function useDeleteLog(id: string) {
+  const queryClient = useQueryClient();
+  const key = qk.person(id);
+  const put = (log: ContactLog, present: boolean) =>
+    queryClient.setQueryData<Person>(key, (p) =>
+      p
+        ? {
+            ...p,
+            contact_logs: present
+              ? [...p.contact_logs.filter((l) => l.id !== log.id), log].sort(
+                  newestLogFirst,
+                )
+              : p.contact_logs.filter((l) => l.id !== log.id),
+          }
+        : p,
+    );
+  return (log: ContactLog, onSent?: () => void) => {
+    const job = `log:${log.id}`;
+    hiddenLogs.add(log.id);
+    void queryClient.cancelQueries({ queryKey: key });
+    put(log, false);
+    deferredDeletes.schedule(job, () => {
+      onSent?.();
+      unwrap(
+        api.DELETE("/api/contact-logs/{log_id}", {
+          params: { path: { log_id: log.id } },
+          keepalive: true,
+        }),
+      )
+        .catch((e: Error) => {
+          // Already gone (e.g. the person was deleted meanwhile): that's done.
+          if (e instanceof ApiError && e.status === 404) return;
+          hiddenLogs.delete(log.id);
+          put(log, true);
+          toast.error(`Couldn’t delete the note: ${e.message}`);
+        })
+        .finally(() => {
+          hiddenLogs.delete(log.id);
+          // "Last contact" may change with it.
+          void queryClient.invalidateQueries({ queryKey: key });
+          void queryClient.invalidateQueries({ queryKey: qk.peopleAll });
+        });
+    });
+    return () => {
+      if (!deferredDeletes.cancel(job)) return false;
+      hiddenLogs.delete(log.id);
+      put(log, true);
+      return true;
+    };
+  };
+}
+
+// --- Photo and delete ------------------------------------------------------------
+
+export function useUploadPhoto(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return unwrap(
+        api.PUT("/api/people/{person_id}/photo", {
+          params: { path: { person_id: id } },
+          // FormData goes through as is: the browser sets the multipart header.
+          body: form as unknown as { file: string },
+        }),
+      );
+    },
+    onSuccess: (person) => settle(queryClient, id, person),
+    onError: () => settle(queryClient, id),
+  });
+}
+
+export function useDeletePhoto(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: () =>
+      unwrap(
+        api.DELETE("/api/people/{person_id}/photo", {
+          params: { path: { person_id: id } },
+        }),
+      ),
+    onMutate: async (): Promise<Rollback> => ({
+      rollback: await patchPerson(queryClient, id, (p) => ({
+        ...p,
+        photo_url: null,
+      })),
+    }),
+    onError: (_e, _v, ctx) => {
+      ctx?.rollback?.();
+      settle(queryClient, id);
+    },
+    onSuccess: () => settle(queryClient, id),
+  });
+}
+
+/**
+ * Delete forever (after the confirm dialog). Their tasks and events stay and
+ * only lose the link; a task waiting on them keeps the name as text (server).
+ */
+export function useDeletePerson(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // After any edit still in flight, so that one doesn't come back 404.
+    scope: scopeOf(id),
+    mutationFn: () =>
+      unwrap(
+        api.DELETE("/api/people/{person_id}", {
+          params: { path: { person_id: id } },
+        }),
+      ),
+    onSuccess: () => queryClient.removeQueries({ queryKey: qk.person(id) }),
+    onSettled: () => {
+      invalidatePeople(queryClient);
+      invalidateTaskViews(queryClient);
+      void queryClient.invalidateQueries({ queryKey: qk.eventsAll });
+    },
+  });
 }

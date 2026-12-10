@@ -5,7 +5,7 @@ import { useState } from "react";
 // Pixel-class Android viewport (the primary design target).
 const PHONE = { width: 412, height: 915 };
 
-// Add each screen here as it is built (Phase 2 steps 3-9).
+// Add each screen here as it is built (Phase 2 steps 3-11).
 const SCREENS = [
   { label: "Home", path: "/" },
   { label: "Today", path: "/today" },
@@ -13,6 +13,7 @@ const SCREENS = [
   { label: "Task panel", path: "/dev/task" },
   { label: "Ideas", path: "/ideas" },
   { label: "People", path: "/people" },
+  { label: "Person", path: "/dev/person" },
   { label: "Login", path: "/login" },
   { label: "Design", path: "/design" },
 ];

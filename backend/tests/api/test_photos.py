@@ -46,7 +46,9 @@ def test_upload_strips_metadata_and_resizes(
     response = _upload(logged_in, person, _image_bytes(exif=True))
 
     assert response.status_code == 200
-    assert response.json()["photo_url"] == f"/api/people/{person['id']}/photo"
+    assert response.json()["photo_url"].startswith(
+        f"/api/people/{person['id']}/photo?v="
+    )
     [stored] = _stored_files(settings)
     with Image.open(stored) as image:
         assert max(image.size) == 512
@@ -125,3 +127,18 @@ def test_photo_route_needs_a_session(client: TestClient, logged_in, person):
     _upload(logged_in, person, _image_bytes())
     logged_in.cookies.clear()
     assert client.get(f"/api/people/{person['id']}/photo").status_code == 401
+
+
+def test_photo_url_changes_with_each_upload(logged_in: TestClient, person):
+    """A new photo gets a new URL, so every avatar (cards, task avatars) reloads it."""
+    first = _upload(logged_in, person, _image_bytes()).json()["photo_url"]
+    second = _upload(logged_in, person, _image_bytes()).json()["photo_url"]
+
+    assert first != second
+    card = next(
+        p for p in logged_in.get("/api/people").json() if p["id"] == person["id"]
+    )
+    assert card["photo_url"] == second
+    assert (
+        logged_in.get(second).status_code == 200
+    )  # the version is ignored when serving

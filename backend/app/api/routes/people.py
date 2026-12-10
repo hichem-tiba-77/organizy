@@ -40,7 +40,11 @@ NOT_FOUND = {404: {"description": "Not found"}}
 
 
 def _photo_url(person: Person) -> str | None:
-    return f"/api/people/{person.id}/photo" if person.photo_key else None
+    """Versioned per upload, so every avatar of this person reloads a new photo."""
+    if not person.photo_key:
+        return None
+    version = photo_service.etag(person.photo_key).strip('"')[:12]
+    return f"/api/people/{person.id}/photo?v={version}"
 
 
 def _card(person: Person, today: date) -> PersonCard:
