@@ -74,35 +74,18 @@
       "PowerShell(gh pr checks *)",
       "PowerShell(gh run view *)",
       "PowerShell(gh run list *)",
-      "Bash(gh pr merge *)",
-      "PowerShell(gh pr merge *)",
       "Bash(git commit *)",
       "Bash(git push *)",
       "Bash(gh pr create *)",
       "PowerShell(git commit *)",
       "PowerShell(git push *)",
-      "PowerShell(gh pr create *)"
+      "PowerShell(gh pr create *)",
+      "Bash",
+      "PowerShell",
+      "Edit",
+      "Write"
     ],
-    "ask": [
-      "Bash(git merge *)",
-      "Bash(git rebase *)",
-      "Bash(uv add *)",
-      "Bash(npm install *)",
-      "Bash(npx *)",
-      "Bash(uv run alembic downgrade *)",
-      "Bash(docker compose down *)",
-      "Bash(docker volume *)",
-      "Bash(gh repo *)",
-      "PowerShell(git merge *)",
-      "PowerShell(git rebase *)",
-      "PowerShell(uv add *)",
-      "PowerShell(npm install *)",
-      "PowerShell(npx *)",
-      "PowerShell(uv run alembic downgrade *)",
-      "PowerShell(docker compose down *)",
-      "PowerShell(docker volume *)",
-      "PowerShell(gh repo *)"
-    ],
+    "ask": [],
     "deny": [
       "Read(./.env)",
       "Read(./**/.env)",
@@ -117,7 +100,11 @@
       "PowerShell(git push -f *)",
       "PowerShell(git reset --hard *)",
       "PowerShell(Remove-Item -Recurse *)",
-      "PowerShell(docker compose down -v *)"
+      "PowerShell(docker compose down -v *)",
+      "Bash(docker volume rm *)",
+      "Bash(docker volume prune *)",
+      "PowerShell(docker volume rm *)",
+      "PowerShell(docker volume prune *)"
     ]
   }
 }
