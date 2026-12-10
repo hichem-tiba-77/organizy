@@ -23,6 +23,7 @@ import { InlineText } from "@/components/inline-text";
 import { RepeatIcon } from "@/components/pills";
 import { ProgressRing } from "@/components/progress";
 import { Page } from "@/components/shell/page-header";
+import { SearchButton } from "@/components/shell/search-button";
 import { useShell } from "@/components/shell/shell-context";
 import { SpaceFormDialog } from "@/components/space-form";
 import { SpaceIcon } from "@/components/space";
@@ -50,6 +51,7 @@ import {
 import { useTasks } from "@/features/tasks/api";
 import { ApiError, type Space, type Task } from "@/lib/api";
 import { useOpenPanel } from "@/lib/panel";
+import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { describeRecurrence } from "@/lib/recurrence";
 import { spaceStyle } from "@/lib/spaces";
 
@@ -302,11 +304,17 @@ export function SpaceView({ id }: { id: string }) {
   const openPanel = useOpenPanel();
   const { openQuickAdd } = useShell();
   const [editing, setEditing] = useState(false);
+  useRememberRecent(
+    space.data
+      ? { type: "space", id, title: space.data.name, href: `/spaces/${id}` }
+      : null,
+  );
+
+  const missing = space.error instanceof ApiError && space.error.status === 404;
+  useForgetIfMissing("space", id, missing);
 
   if (space.isPending) return <SpaceSkeleton />;
   if (space.isError || !space.data) {
-    const missing =
-      space.error instanceof ApiError && space.error.status === 404;
     return (
       <Page>
         <EmptyState
@@ -382,6 +390,9 @@ export function SpaceView({ id }: { id: string }) {
           <Button variant="secondary" onClick={() => openQuickAdd("idea", id)}>
             <Lightbulb /> Idea
           </Button>
+          <span className="ml-auto">
+            <SearchButton />
+          </span>
         </div>
 
         {tasks.isPending ? (

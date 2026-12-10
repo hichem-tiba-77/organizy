@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { api, unwrap } from "@/lib/api";
+import { clearRecent } from "@/lib/recent";
 
 export function useLogin() {
   return useMutation({
@@ -19,6 +20,7 @@ export function useLogout() {
     mutationFn: () => unwrap(api.POST("/api/auth/logout")),
     onSettled: () => {
       queryClient.clear();
+      clearRecent(); // it holds people's names
       router.replace("/login");
     },
   });

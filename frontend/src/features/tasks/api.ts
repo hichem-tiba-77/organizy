@@ -16,6 +16,7 @@ import {
 } from "@/lib/api";
 import type { components, operations } from "@/lib/api/schema";
 import { qk } from "@/lib/query";
+import { forgetRecent } from "@/lib/recent";
 
 import { mergeStepResult, patchDetail, type OptimisticPatch } from "./logic";
 
@@ -250,8 +251,10 @@ export function useDeleteTask() {
       return { snapshot };
     },
     onError: (_e, _v, ctx) => restore(queryClient, ctx?.snapshot),
-    onSuccess: (_d, taskId) =>
-      queryClient.removeQueries({ queryKey: qk.task(taskId) }),
+    onSuccess: (_d, taskId) => {
+      queryClient.removeQueries({ queryKey: qk.task(taskId) });
+      forgetRecent("task", taskId);
+    },
     onSettled: () => invalidateTaskViews(queryClient),
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { LogOut, Plus } from "lucide-react";
+import { LogOut, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,6 +15,7 @@ import { spaceStyle } from "@/lib/spaces";
 
 import { AppMark } from "./app-mark";
 import { isActive, NAV } from "./nav";
+import { Kbd } from "@/components/kbd";
 import { useShell } from "./shell-context";
 
 const linkClass = (active: boolean) =>
@@ -26,7 +27,7 @@ const linkClass = (active: boolean) =>
 /** Desktop navigation (≥1024px): Home, Today, Ideas, People, then the spaces. */
 export function Sidebar() {
   const pathname = usePathname();
-  const { openQuickAdd } = useShell();
+  const { openQuickAdd, openPalette } = useShell();
   const spaces = useSpaces();
   const logout = useLogout();
 
@@ -36,7 +37,15 @@ export function Sidebar() {
         <AppMark className="size-8" />
         <span className="text-section font-semibold">Organizy</span>
       </div>
-      <div className="px-3 pb-3">
+      <div className="flex flex-col gap-2 px-3 pb-3">
+        <Button
+          variant="outline"
+          className="w-full justify-start text-muted-text"
+          onClick={() => openPalette()}
+        >
+          <Search /> Search
+          <Kbd className="ml-auto">Ctrl K</Kbd>
+        </Button>
         <Button className="w-full justify-start" onClick={() => openQuickAdd()}>
           <Plus /> Quick add
           <kbd className="ml-auto rounded bg-primary-fg/15 px-1.5 text-micro font-medium">

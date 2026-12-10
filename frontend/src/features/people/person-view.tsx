@@ -25,6 +25,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { InlineText } from "@/components/inline-text";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { Page } from "@/components/shell/page-header";
+import { SearchButton } from "@/components/shell/search-button";
 import { SpaceDot } from "@/components/space";
 import { EmptyState, SkeletonCard } from "@/components/states";
 import { TaskCard } from "@/components/task-card";
@@ -50,6 +51,7 @@ import {
 } from "@/lib/api";
 import { formatAgo, formatShortDate } from "@/lib/dates";
 import { useOpenPanel } from "@/lib/panel";
+import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { cn } from "@/lib/utils";
 
 import {
@@ -272,12 +274,14 @@ function Header({
   const links = contactLinks(main);
   return (
     <header className="mb-5 flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center gap-1">
         <Button variant="ghost" asChild className="-ml-3 text-muted-text">
           <Link href="/people">
             <ArrowLeft /> People
           </Link>
         </Button>
+        <span className="ml-auto" />
+        <SearchButton />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -785,6 +789,21 @@ export function PersonView({ id }: { id: string }) {
   const remove = useDeletePerson(id);
   const update = useUpdatePerson(id);
   const person = query.data;
+  useForgetIfMissing(
+    "person",
+    id,
+    query.error instanceof ApiError && query.error.status === 404,
+  );
+  useRememberRecent(
+    person
+      ? {
+          type: "person",
+          id,
+          title: person.full_name,
+          href: `/people/${id}`,
+        }
+      : null,
+  );
 
   if (query.isPending) return <PersonSkeleton />;
   if (!person) {

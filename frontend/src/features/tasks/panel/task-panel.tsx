@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToday } from "@/features/meta/api";
+import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { useSpaceMap, useSpace } from "@/features/spaces/api";
 import {
   useClearRecurrence,
@@ -478,8 +479,19 @@ export function TaskPanelHost() {
   }
 
   const data = gone ? deleted : task.data;
+  useRememberRecent(
+    task.data
+      ? {
+          type: "task",
+          id: task.data.id,
+          title: task.data.title,
+          href: `/spaces/${task.data.space_id}?task=${task.data.id}`,
+        }
+      : null,
+  );
   const color = data ? spaces.get(data.space_id)?.color : undefined;
   const notFound = task.error instanceof ApiError && task.error.status === 404;
+  useForgetIfMissing("task", shownId, notFound);
 
   /** Task done: a short ring pop on the bar and a haptic (PROPOSAL §4 Motion). */
   const celebrate = () => {

@@ -21,6 +21,7 @@ import {
 import type { components, operations } from "@/lib/api/schema";
 import { deferredDeletes } from "@/lib/deferred";
 import { qk } from "@/lib/query";
+import { forgetRecent } from "@/lib/recent";
 
 import type { ContactDraft } from "./logic";
 
@@ -440,7 +441,10 @@ export function useDeletePerson(id: string) {
           params: { path: { person_id: id } },
         }),
       ),
-    onSuccess: () => queryClient.removeQueries({ queryKey: qk.person(id) }),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: qk.person(id) });
+      forgetRecent("person", id);
+    },
     onSettled: () => {
       invalidatePeople(queryClient);
       invalidateTaskViews(queryClient);
