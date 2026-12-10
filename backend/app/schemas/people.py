@@ -49,7 +49,7 @@ class BirthdayIn(BaseModel):
         return self
 
 
-class BirthdayOut(BaseModel):
+class PersonBirthdayOut(BaseModel):
     day: int
     month: int
     year: int | None
@@ -208,7 +208,7 @@ class PersonCard(BaseModel):
     full_name: str
     nickname: str | None
     photo_url: str | None
-    birthday: BirthdayOut | None
+    birthday: PersonBirthdayOut | None
     main_email: str | None
     main_phone: MainPhone | None
     space_ids: list[uuid.UUID]
@@ -223,7 +223,7 @@ class PersonOut(BaseModel):
     full_name: str
     nickname: str | None
     photo_url: str | None
-    birthday: BirthdayOut | None
+    birthday: PersonBirthdayOut | None
     notes: str | None
     contacts: list[ContactOut]
     family: list[FamilyEntry]

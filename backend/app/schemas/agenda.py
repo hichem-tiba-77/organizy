@@ -100,7 +100,7 @@ class PinOut(BaseModel):
 # --- Agenda ------------------------------------------------------------------
 
 
-class BirthdayOut(BaseModel):
+class AgendaBirthdayOut(BaseModel):
     person_id: uuid.UUID
     full_name: str
     nickname: str | None
@@ -122,7 +122,7 @@ class AgendaOut(BaseModel):
     date: dt.date
     is_today: bool
     events: list[EventOut]
-    birthdays: list[BirthdayOut]
+    birthdays: list[AgendaBirthdayOut]
     routine: list[RoutineItem]
     pins: list[PinOut]
     suggestions: list[TaskOut]  # due that day, not pinned (decision 14)

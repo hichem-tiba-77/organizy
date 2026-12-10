@@ -18,6 +18,11 @@ backend/                 FastAPI app (Python 3.12, uv)
     cli.py               hash-password, seed base|demo
   alembic/               migrations
   tests/                 pytest: unit/ (pure rules) and api/ (HTTP, real Postgres)
+frontend/                Next.js 16 PWA (TypeScript, Tailwind, shadcn/ui)
+  src/app/               routes (App Router); /dev/preview and /design are dev-only
+  src/components/        shared UI (ui/ = shadcn primitives)
+  src/lib/api/           typed API client + generated OpenAPI types
+  scripts/gen-api.mjs    regenerates the types from the backend code
 docker/postgres/init/    creates the test database on first start
 docker-compose.dev.yml   PostgreSQL 17 for development
 docs/                    spec and proposal
@@ -61,6 +66,27 @@ uv run ruff check . && uv run black --check .
 ```
 
 Tests run against the separate `organizy_test` database. The schema is built by the Alembic migrations, so every run tests the migrations too. Each test runs inside a rolled-back transaction. "Now" comes from an injected fake clock, so date rules (overdue, birthdays, recurrence, time zone) are deterministic.
+
+## Frontend: run it locally
+
+Requirements: Node.js 24.15+ and the backend running (see above).
+
+```bash
+cd frontend
+npm install
+npm run dev            # http://localhost:3000, proxies /api to http://127.0.0.1:8000
+```
+
+- `BACKEND_URL` changes where `/api` is forwarded (default `http://127.0.0.1:8000`).
+- Open the app at `http://localhost:3000`, not `127.0.0.1:3000`: the backend's CSRF check only accepts the origins in `ALLOWED_ORIGINS`.
+- `npm run gen:api` regenerates `src/lib/api/schema.d.ts` from the FastAPI schema. It imports the backend code through uv, so no server needs to run. Run it after every backend schema change.
+- Checks: `npm run lint && npm run typecheck && npm test && npm run format:check`.
+
+### Live preview while building
+
+- **`/dev/preview`**: Android phone frames (412 × 915) side by side, each with its own light/dark switch and a zoom slider. They hot-reload as files change.
+- **`/design`** (from Phase 2 step 2): every design token and component in both themes.
+- **On a real Android phone over USB:** turn on USB debugging, open `chrome://inspect` on the PC → *Port forwarding* → `3000` → `localhost:3000`, then open `localhost:3000` on the phone. The phone treats it as localhost, so the secure session cookie works and the app can be installed.
 
 ## Environment variables
 
