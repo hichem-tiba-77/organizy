@@ -6,6 +6,7 @@ import {
   describeDue,
   formatAgo,
   formatShortDate,
+  localDate,
 } from "./dates";
 
 const TODAY = "2026-12-10"; // a Thursday
@@ -67,5 +68,17 @@ describe("dates", () => {
     expect(formatAgo("2026-07-10", TODAY)).toBe("5 mo ago");
     expect(formatAgo("2023-12-01", TODAY)).toBe("3 y ago");
     expect(formatAgo("2026-12-12", TODAY)).toBe("12 Dec");
+  });
+});
+
+describe("localDate", () => {
+  it("is the calendar day in the app's time zone, not UTC's", () => {
+    // 23:30 UTC on 9 Dec is 00:30 on 10 Dec in Algiers (UTC+1).
+    expect(localDate("2026-12-09T23:30:00Z", "Africa/Algiers")).toBe(
+      "2026-12-10",
+    );
+    expect(localDate("2026-12-09T22:30:00Z", "Africa/Algiers")).toBe(
+      "2026-12-09",
+    );
   });
 });

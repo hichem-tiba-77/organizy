@@ -11,7 +11,7 @@ import type { MoveTarget } from "@/features/tasks/api";
 import { spaceStyle } from "@/lib/spaces";
 import { cn } from "@/lib/utils";
 
-function DepartmentChips({
+export function DepartmentChips({
   spaceId,
   value,
   onChange,

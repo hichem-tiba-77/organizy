@@ -1,20 +1,15 @@
 import type { Metadata } from "next";
-import { Lightbulb } from "lucide-react";
+import { Suspense } from "react";
 
-import { Page, PageHeader } from "@/components/shell/page-header";
-import { EmptyState } from "@/components/states";
+import { IdeasSkeleton, IdeasView } from "@/features/ideas/ideas-view";
 
 export const metadata: Metadata = { title: "Ideas" };
 
-export default function Placeholder() {
+export default function IdeasPage() {
+  // IdeasView reads ?space= / ?view= (useSearchParams): needs a Suspense boundary.
   return (
-    <Page>
-      <PageHeader title="Ideas" />
-      <EmptyState
-        icon={Lightbulb}
-        title="Coming next"
-        hint="The ideas inbox arrives in step 8."
-      />
-    </Page>
+    <Suspense fallback={<IdeasSkeleton />}>
+      <IdeasView />
+    </Suspense>
   );
 }
