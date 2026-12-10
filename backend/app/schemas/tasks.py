@@ -179,6 +179,7 @@ class TaskOut(BaseModel):
     nudge_on: date | None
     is_recurring: bool
     recurrence: RecurrenceOut | None
+    source_idea_id: uuid.UUID | None
     position: int
     steps_total: int
     steps_done: int
@@ -208,6 +209,7 @@ class TaskOut(BaseModel):
                 if task.recurrence_rule is not None
                 else None
             ),
+            source_idea_id=task.source_idea_id,
             position=task.position,
             steps_total=len(steps),
             steps_done=sum(1 for step in steps if step.done),

@@ -166,6 +166,17 @@ def _group_filter(space_id: uuid.UUID, department_id: uuid.UUID | None):
 
 
 def create_task(db: Session, clock: Clock, data: dict[str, Any]) -> Task:
+    task = build_task(db, clock, data)
+    db.commit()
+    return get_task(db, task.id)
+
+
+def build_task(db: Session, clock: Clock, data: dict[str, Any]) -> Task:
+    """Validate and add a new task to the session without committing, so callers
+    (e.g. idea conversion) can make it part of a larger transaction.
+    """
+    data = dict(data)
+    data.setdefault("status", "todo")
     _ensure_space(db, data["space_id"])
     _ensure_department_in_space(db, data["space_id"], data.get("department_id"))
     _ensure_person(db, data.get("waiting_on_person_id"))
@@ -183,12 +194,11 @@ def create_task(db: Session, clock: Clock, data: dict[str, Any]) -> Task:
         ),
     )
     _apply_status(task, status, clock)
-    task.waiting_on_person_id = waiting["waiting_on_person_id"]
-    task.waiting_on_text = waiting["waiting_on_text"]
-    task.nudge_on = waiting["nudge_on"]
+    for field, value in waiting.items():
+        setattr(task, field, value)
     db.add(task)
-    db.commit()
-    return get_task(db, task.id)
+    db.flush()
+    return task
 
 
 def update_task(
