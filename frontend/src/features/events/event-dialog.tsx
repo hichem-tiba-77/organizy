@@ -5,7 +5,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AvatarStack } from "@/components/avatar";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DateField } from "@/components/date-field";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { SpacePicker } from "@/components/space-picker";
@@ -69,7 +68,6 @@ function EventForm({
   const update = useUpdateEvent();
   const remove = useDeleteEvent();
   const [d, setD] = useState<Draft>(() => draftOf(event, date));
-  const [confirming, setConfirming] = useState(false);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const badTimes = !!d.end && d.end < d.start;
   const canSave = d.title.trim() && d.start && !badTimes;
@@ -255,7 +253,11 @@ function EventForm({
             variant="destructive"
             size="icon"
             aria-label="Delete event"
-            onClick={() => setConfirming(true)}
+            onClick={() => {
+              // Decision 27: no confirm; the toast offers Undo for ~5 s.
+              remove(event);
+              onDone();
+            }}
           >
             <Trash2 />
           </Button>
@@ -264,24 +266,6 @@ function EventForm({
           {event ? "Save" : "Add event"}
         </Button>
       </div>
-
-      {event && (
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title={`Delete “${event.title}”?`}
-          description="The event is removed for good. Linked people stay."
-          confirmLabel="Delete"
-          onConfirm={() => {
-            remove
-              .mutateAsync(event)
-              .then(() => toast.success("Event deleted"))
-              .catch(() => {});
-            setConfirming(false);
-            onDone();
-          }}
-        />
-      )}
     </form>
   );
 }

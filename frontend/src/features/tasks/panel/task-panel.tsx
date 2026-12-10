@@ -14,7 +14,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailPanel } from "@/components/detail-panel";
 import { InlineText } from "@/components/inline-text";
 import { ProgressBar } from "@/components/progress";
@@ -469,7 +468,6 @@ export function TaskPanelHost() {
   const spaces = useSpaceMap();
   const remove = useDeleteTask();
   const [view, setView] = useState<View>("main");
-  const [confirming, setConfirming] = useState(false);
   const [burst, setBurst] = useState(0);
   const [prevId, setPrevId] = useState(shownId);
   if (shownId !== prevId) {
@@ -542,7 +540,13 @@ export function TaskPanelHost() {
             <TaskFooter
               task={data}
               onMove={() => setView("move")}
-              onDelete={() => setConfirming(true)}
+              onDelete={() => {
+                if (!data) return;
+                // Decision 27: no confirm; the toast offers Undo for ~5 s.
+                setDeleted(data);
+                close("task");
+                remove(data);
+              }}
               celebrate={celebrate}
             />
           ) : null
@@ -579,29 +583,6 @@ export function TaskPanelHost() {
           <PanelSkeleton />
         )}
       </DetailPanel>
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Delete “${data?.title ?? "task"}” forever?`}
-        description={
-          data && data.steps.length > 0
-            ? `Its ${data.steps.length} step${data.steps.length === 1 ? "" : "s"} and pins go with it. This can't be undone.`
-            : "Its pins go with it. This can't be undone."
-        }
-        confirmLabel="Delete forever"
-        pending={remove.isPending}
-        onConfirm={() => {
-          if (!data) return;
-          setDeleted(data);
-          setConfirming(false);
-          close("task");
-          remove.mutate(data.id, {
-            onSuccess: () => toast.success("Task deleted"),
-            onError: () => setDeleted(null),
-          });
-        }}
-      />
     </>
   );
 }

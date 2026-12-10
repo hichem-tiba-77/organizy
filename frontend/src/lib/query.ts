@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
+import { installHiding } from "@/lib/hidden";
 
 /** Query keys in one place, so invalidation stays consistent. */
 export const qk = {
@@ -50,7 +51,7 @@ function messageOf(error: unknown): string {
 }
 
 export function makeQueryClient() {
-  return new QueryClient({
+  const client = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         // 401 is handled by the shell (redirect to /login). A failed first load
@@ -83,4 +84,6 @@ export function makeQueryClient() {
       },
     },
   });
+  installHiding(client); // deletes waiting for Undo stay hidden
+  return client;
 }

@@ -6,6 +6,8 @@ import {
 
 import { api, unwrap, type Agenda, type EventItem } from "@/lib/api";
 import type { components } from "@/lib/api/schema";
+import { deleteLater } from "@/lib/delete-later";
+import { forgetRecent } from "@/lib/recent";
 import { qk } from "@/lib/query";
 
 export type EventCreate = components["schemas"]["EventCreate"];
@@ -123,21 +125,22 @@ export function useUpdateEvent() {
 }
 
 /** Delete forever (after the confirm dialog). */
+/** Delete with Undo (decision 27): gone from every view now, sent after the Undo window. */
 export function useDeleteEvent() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (event: EventItem) =>
-      unwrap(
-        api.DELETE("/api/events/{event_id}", {
-          params: { path: { event_id: event.id } },
-        }),
-      ),
-    onMutate: async (event) => [
-      await patchDay(queryClient, event.date, (list) =>
-        list.filter((e) => e.id !== event.id),
-      ),
-    ],
-    onError: (_e, _v, ctx) => rollback(queryClient, ctx),
-    onSettled: () => invalidateEvents(queryClient),
-  });
+  return (event: { id: string }) =>
+    deleteLater({
+      queryClient,
+      id: event.id,
+      what: "event",
+      send: () =>
+        unwrap(
+          api.DELETE("/api/events/{event_id}", {
+            params: { path: { event_id: event.id } },
+            keepalive: true,
+          }),
+        ),
+      refresh: () => invalidateEvents(queryClient),
+      onHide: () => forgetRecent("event", event.id),
+    });
 }
