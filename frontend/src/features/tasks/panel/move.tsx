@@ -22,7 +22,7 @@ function DepartmentChips({
 }) {
   const space = useSpace(spaceId);
   if (space.isPending) {
-    return <Skeleton className="h-12 w-40 rounded-full md:h-10" />;
+    return <Skeleton className="h-12 w-40 rounded-full lg:h-10" />;
   }
   const departments = space.data?.departments ?? [];
   const options = [
@@ -44,7 +44,7 @@ function DepartmentChips({
           aria-checked={value === d.id}
           onClick={() => onChange(d.id)}
           className={cn(
-            "h-12 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:h-10",
+            "h-12 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-10",
             value === d.id
               ? "border-space bg-space/15 text-text"
               : "border-subtle bg-surface text-muted-text hover:text-text",

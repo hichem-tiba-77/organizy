@@ -1,20 +1,15 @@
 import type { Metadata } from "next";
-import { CalendarCheck } from "lucide-react";
+import { Suspense } from "react";
 
-import { Page, PageHeader } from "@/components/shell/page-header";
-import { EmptyState } from "@/components/states";
+import { TodaySkeleton, TodayView } from "@/features/today/today-view";
 
 export const metadata: Metadata = { title: "Today" };
 
-export default function Placeholder() {
+export default function TodayPage() {
+  // TodayView reads ?date= and ?task= (useSearchParams): needs a Suspense boundary.
   return (
-    <Page>
-      <PageHeader title="Today" />
-      <EmptyState
-        icon={CalendarCheck}
-        title="Coming next"
-        hint="The Today planner is built in Phase 2, step 7."
-      />
-    </Page>
+    <Suspense fallback={<TodaySkeleton />}>
+      <TodayView />
+    </Suspense>
   );
 }

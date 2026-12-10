@@ -24,7 +24,7 @@ export function SpacePicker({
   const { data: spaces = [], isPending } = useSpaces();
   const chip = (selected: boolean) =>
     cn(
-      "inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none md:h-10",
+      "inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none lg:h-10",
       selected
         ? "border-space bg-space/15 text-text"
         : "border-subtle bg-surface text-muted-text hover:text-text",
@@ -33,7 +33,7 @@ export function SpacePicker({
     return (
       <div className="flex gap-2 py-1" aria-hidden>
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-12 w-28 rounded-full md:h-10" />
+          <Skeleton key={i} className="h-12 w-28 rounded-full lg:h-10" />
         ))}
       </div>
     );

@@ -93,7 +93,7 @@ function QuickAddForm({
             aria-checked={kind === k}
             onClick={() => setKind(k)}
             className={cn(
-              "flex h-12 items-center justify-center gap-2 rounded-md text-meta font-medium text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:h-10",
+              "flex h-12 items-center justify-center gap-2 rounded-md text-meta font-medium text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-10",
               kind === k &&
                 "bg-surface text-text shadow-card dark:bg-surface-raised dark:ring-1 dark:ring-strong",
             )}
