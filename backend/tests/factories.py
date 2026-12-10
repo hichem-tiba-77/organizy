@@ -10,6 +10,8 @@ from app.models import (
     Idea,
     Person,
     Pin,
+    RecurrenceRule,
+    RecurringOccurrence,
     Space,
     Step,
     Task,
@@ -104,23 +106,40 @@ def make_idea(db: Session, space: Space | None, text: str = "Quiz night") -> Ide
     return idea
 
 
-def make_pin(db: Session, *, task: Task | None = None, step: Step | None = None) -> Pin:
+def make_pin(
+    db: Session,
+    *,
+    task: Task | None = None,
+    step: Step | None = None,
+    on: date = date(2026, 12, 10),
+    position: int = 0,
+) -> Pin:
     pin = Pin(
-        date=date(2026, 12, 10),
+        date=on,
         task_id=task.id if task else None,
         step_id=step.id if step else None,
+        position=position,
     )
     db.add(pin)
     db.flush()
     return pin
 
 
-def make_event(db: Session, space: Space | None, title: str = "Club meeting") -> Event:
+def make_event(
+    db: Session,
+    space: Space | None,
+    title: str = "Club meeting",
+    *,
+    on: date = date(2026, 12, 12),
+    start: time = time(14, 0),
+    **fields,
+) -> Event:
     event = Event(
         title=title,
-        date=date(2026, 12, 12),
-        start_time=time(14, 0),
+        date=on,
+        start_time=start,
         space_id=space.id if space else None,
+        **fields,
     )
     db.add(event)
     db.flush()
@@ -128,9 +147,18 @@ def make_event(db: Session, space: Space | None, title: str = "Club meeting") ->
 
 
 def make_person(
-    db: Session, full_name: str = "Alex Example", *, spaces: tuple[Space, ...] = ()
+    db: Session,
+    full_name: str = "Alex Example",
+    *,
+    spaces: tuple[Space, ...] = (),
+    birthday: tuple[int, int] | tuple[int, int, int] | None = None,
+    **fields,
 ) -> Person:
-    person = Person(full_name=full_name)
+    if birthday is not None:
+        fields["birth_day"], fields["birth_month"] = birthday[0], birthday[1]
+        if len(birthday) == 3:
+            fields["birth_year"] = birthday[2]
+    person = Person(full_name=full_name, **fields)
     db.add(person)
     db.flush()
     for space in spaces:
@@ -139,3 +167,41 @@ def make_person(
         )
     db.flush()
     return person
+
+
+def make_recurring(
+    db: Session,
+    space: Space,
+    title: str = "AZ-104 study",
+    *,
+    frequency: str = "daily",
+    weekdays: list[int] | None = None,
+    month_day: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> Task:
+    task = make_task(db, space, title, is_recurring=True)
+    db.add(
+        RecurrenceRule(
+            task_id=task.id,
+            frequency=frequency,
+            weekdays=weekdays or [],
+            month_day=month_day,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    )
+    db.flush()
+    return task
+
+
+def make_occurrence(db: Session, task: Task, on: date, done: bool = True):
+    occurrence = RecurringOccurrence(
+        task_id=task.id,
+        date=on,
+        done=done,
+        completed_at=datetime(2026, 12, 1, tzinfo=UTC) if done else None,
+    )
+    db.add(occurrence)
+    db.flush()
+    return occurrence

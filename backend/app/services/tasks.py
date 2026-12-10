@@ -21,10 +21,19 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.clock import Clock
-from app.models import Department, Person, Space, Step, Task
+from app.models import (
+    Department,
+    Person,
+    RecurrenceRule,
+    RecurringOccurrence,
+    Space,
+    Step,
+    Task,
+)
 from app.services.errors import ConflictError, InvalidError, NotFoundError
 from app.services.ordering import apply_order, next_position
 from app.services.progress import step_progress
+from app.services.recurrence import Rule, occurs_on
 
 WAITING_FIELDS = ("waiting_on_person_id", "waiting_on_text", "nudge_on")
 
@@ -35,7 +44,7 @@ WAITING_FIELDS = ("waiting_on_person_id", "waiting_on_text", "nudge_on")
 def _task_query():
     return (
         select(Task)
-        .options(selectinload(Task.steps))
+        .options(selectinload(Task.steps), selectinload(Task.recurrence_rule))
         .execution_options(populate_existing=True)
     )
 
@@ -323,3 +332,63 @@ def reorder_steps(db: Session, task_id: uuid.UUID, ids: list[uuid.UUID]) -> Task
     apply_order(task.steps, ids)
     db.commit()
     return get_task(db, task_id)
+
+
+# --- Recurrence ----------------------------------------------------------------
+
+
+def set_recurrence(db: Session, task_id: uuid.UUID, rule: dict[str, Any]) -> Task:
+    """Make a task a recurring template (or change its rule). A template has no
+    steps and no due date; its occurrences appear on their days by themselves.
+    """
+    task = get_task(db, task_id)
+    if task.steps:
+        raise InvalidError("A task with steps can't be recurring")
+    if task.recurrence_rule is None:
+        task.recurrence_rule = RecurrenceRule(**rule)
+    else:
+        for field, value in rule.items():
+            setattr(task.recurrence_rule, field, value)
+    task.is_recurring = True
+    task.due_date = None
+    db.commit()
+    return get_task(db, task_id)
+
+
+def clear_recurrence(db: Session, task_id: uuid.UUID) -> Task:
+    task = get_task(db, task_id)
+    if not task.is_recurring:
+        raise ConflictError("Task is not recurring")
+    task.recurrence_rule = None  # delete-orphan removes the rule
+    task.is_recurring = False
+    db.execute(
+        delete(RecurringOccurrence).where(RecurringOccurrence.task_id == task_id)
+    )
+    db.commit()
+    return get_task(db, task_id)
+
+
+def set_occurrence(
+    db: Session, clock: Clock, task_id: uuid.UUID, on: date, done: bool
+) -> RecurringOccurrence:
+    """Check or uncheck one day's occurrence: the only time a row is written."""
+    task = get_task(db, task_id)
+    if task.recurrence_rule is None:
+        raise InvalidError("Task is not recurring")
+    if not occurs_on(Rule.of(task.recurrence_rule), on):
+        raise InvalidError("The task doesn't occur on that date")
+    occurrence = db.scalar(
+        select(RecurringOccurrence).where(
+            RecurringOccurrence.task_id == task_id, RecurringOccurrence.date == on
+        )
+    )
+    if occurrence is None:
+        occurrence = RecurringOccurrence(task_id=task_id, date=on)
+        db.add(occurrence)
+    if done and not occurrence.done:
+        occurrence.completed_at = clock.now_utc()
+    elif not done:
+        occurrence.completed_at = None
+    occurrence.done = done
+    db.commit()
+    return occurrence

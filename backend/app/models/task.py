@@ -23,6 +23,7 @@ from app.models._mixins import Timestamps, UUIDPk, check_in
 
 if TYPE_CHECKING:
     from app.models.person import Person
+    from app.models.space import Space
 
 TASK_PRIORITIES = ("low", "medium", "high")
 TASK_STATUSES = ("todo", "in_progress", "waiting", "done")
@@ -112,6 +113,8 @@ class Task(UUIDPk, Timestamps, Base):
     people: Mapped[list["Person"]] = relationship(
         secondary=task_people, passive_deletes=True
     )
+    # Read-only: space_id is the source of truth (and part of the composite FK).
+    space: Mapped["Space"] = relationship(viewonly=True)
 
 
 class Step(UUIDPk, Timestamps, Base):

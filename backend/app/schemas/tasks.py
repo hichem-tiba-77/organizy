@@ -8,7 +8,7 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import PatchModel, trimmed
 from app.services.progress import display_progress
@@ -55,6 +55,58 @@ class StepOut(BaseModel):
     done_at: datetime | None
     due_date: date | None
     position: int
+
+
+# --- Recurrence --------------------------------------------------------------
+
+IsoWeekday = Annotated[int, Field(ge=1, le=7)]  # 1 = Monday ... 7 = Sunday
+
+
+class RecurrenceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    frequency: Literal["daily", "weekly", "monthly"]
+    weekdays: list[IsoWeekday] = []
+    month_day: Annotated[int, Field(ge=1, le=31)] | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if len(set(self.weekdays)) != len(self.weekdays):
+            raise ValueError("weekdays must not repeat")
+        if (self.frequency == "weekly") != bool(self.weekdays):
+            raise ValueError("weekdays are required for weekly, and only for weekly")
+        if (self.frequency == "monthly") != (self.month_day is not None):
+            raise ValueError("month_day is required for monthly, and only for monthly")
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must not be before start_date")
+        self.weekdays = sorted(self.weekdays)
+        return self
+
+
+class RecurrenceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    frequency: str
+    weekdays: list[int]
+    month_day: int | None
+    start_date: date | None
+    end_date: date | None
+
+
+class OccurrenceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    done: bool
+
+
+class OccurrenceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    task_id: uuid.UUID
+    date: date
+    done: bool
+    completed_at: datetime | None
 
 
 # --- Tasks -------------------------------------------------------------------
@@ -126,6 +178,7 @@ class TaskOut(BaseModel):
     waiting_on_text: str | None
     nudge_on: date | None
     is_recurring: bool
+    recurrence: RecurrenceOut | None
     position: int
     steps_total: int
     steps_done: int
@@ -150,6 +203,11 @@ class TaskOut(BaseModel):
             waiting_on_text=task.waiting_on_text,
             nudge_on=task.nudge_on,
             is_recurring=task.is_recurring,
+            recurrence=(
+                RecurrenceOut.model_validate(task.recurrence_rule)
+                if task.recurrence_rule is not None
+                else None
+            ),
             position=task.position,
             steps_total=len(steps),
             steps_done=sum(1 for step in steps if step.done),

@@ -9,6 +9,9 @@ from fastapi import APIRouter, Query, Response, status
 from app.api.deps import ClockDep, DbDep
 from app.schemas.common import OrderIn
 from app.schemas.tasks import (
+    OccurrenceIn,
+    OccurrenceOut,
+    RecurrenceIn,
     StepCreate,
     StepMutationOut,
     StepUpdate,
@@ -108,6 +111,36 @@ def reopen_task(task_id: uuid.UUID, db: DbDep, clock: ClockDep):
 def move_task(task_id: uuid.UUID, body: TaskMove, db: DbDep):
     task = service.move_task(db, task_id, body.space_id, body.department_id)
     return TaskDetailOut.of(task)
+
+
+# --- Recurrence ----------------------------------------------------------------
+
+
+@router.put(
+    "/tasks/{task_id}/recurrence", response_model=TaskDetailOut, responses=NOT_FOUND
+)
+def set_recurrence(task_id: uuid.UUID, body: RecurrenceIn, db: DbDep):
+    return TaskDetailOut.of(service.set_recurrence(db, task_id, body.model_dump()))
+
+
+@router.delete(
+    "/tasks/{task_id}/recurrence",
+    response_model=TaskDetailOut,
+    responses=NOT_FOUND | {409: {"description": "Task is not recurring"}},
+)
+def clear_recurrence(task_id: uuid.UUID, db: DbDep):
+    return TaskDetailOut.of(service.clear_recurrence(db, task_id))
+
+
+@router.put(
+    "/tasks/{task_id}/occurrences/{on}",
+    response_model=OccurrenceOut,
+    responses=NOT_FOUND,
+)
+def set_occurrence(
+    task_id: uuid.UUID, on: date, body: OccurrenceIn, db: DbDep, clock: ClockDep
+):
+    return service.set_occurrence(db, clock, task_id, on, body.done)
 
 
 # --- Steps -------------------------------------------------------------------

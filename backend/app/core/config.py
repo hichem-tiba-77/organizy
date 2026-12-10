@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import field_validator
@@ -30,6 +30,10 @@ class Settings(BaseSettings):
 
     # Env var TZ (case-insensitive match). Must be a valid IANA zone name.
     tz: str = "Africa/Algiers"
+    # First day of the week for "This week" on Home (SPEC: Sunday by default).
+    week_start: Literal[
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+    ] = "sunday"
 
     # --- Auth ---
     # argon2 hash of the single user's password (python -m app.cli hash-password).
@@ -50,6 +54,17 @@ class Settings(BaseSettings):
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError(f"Unknown time zone: {value!r}") from exc
         return value
+
+    @field_validator("week_start", mode="before")
+    @classmethod
+    def _lower_week_start(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @property
+    def week_start_iso(self) -> int:
+        """ISO weekday number of the first day of the week (1 = Monday)."""
+        days = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
+        return days.index(self.week_start) + 1 if self.week_start in days else 7
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

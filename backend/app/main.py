@@ -6,7 +6,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.api.deps import check_origin, require_session
-from app.api.routes import auth, health, spaces, tasks
+from app.api.routes import agenda, auth, health, spaces, tasks
 from app.core.ratelimit import limiter
 from app.services.errors import DomainError
 
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     api.include_router(auth.router)
     api.include_router(spaces.router)
     api.include_router(tasks.router)
+    api.include_router(agenda.router)
     app.include_router(api)
     return app
 
