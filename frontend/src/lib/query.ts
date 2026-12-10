@@ -17,6 +17,7 @@ export const qk = {
   tasks: (filters: Record<string, unknown>) => ["tasks", filters] as const,
   tasksAll: ["tasks"] as const,
   task: (id: string) => ["task", id] as const,
+  taskAll: ["task"] as const,
   agenda: (date: string) => ["agenda", date] as const,
   agendaAll: ["agenda"] as const,
   overview: (start: string) => ["agenda-overview", start] as const,

@@ -1846,6 +1846,11 @@ export interface components {
             weight?: 1 | 2 | 3;
             /** Due Date */
             due_date?: string | null;
+            /**
+             * Done
+             * @default false
+             */
+            done?: boolean;
         };
         /**
          * StepMutationOut

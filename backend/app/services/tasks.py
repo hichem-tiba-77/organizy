@@ -290,12 +290,20 @@ def delete_task(db: Session, task_id: uuid.UUID) -> None:
 # --- Steps -------------------------------------------------------------------
 
 
-def add_step(db: Session, task_id: uuid.UUID, data: dict[str, Any]) -> Step:
+def add_step(
+    db: Session, clock: Clock, task_id: uuid.UUID, data: dict[str, Any]
+) -> Step:
+    """Add a step at the end. A step created already done (Undo of a delete) is
+    not a check: the status never changes here, even if progress reaches 100.
+    """
     task = get_task(db, task_id)
     if task.is_recurring:
         raise InvalidError("Recurring tasks can't have steps")
+    done = data.pop("done", False)
     step = Step(
         **data,
+        done=done,
+        done_at=clock.now_utc() if done else None,
         position=next_position(db, Step.position, Step.task_id == task.id),
     )
     task.steps.append(step)

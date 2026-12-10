@@ -84,6 +84,40 @@ def test_adding_a_step_to_a_done_task_keeps_it_done(logged_in: TestClient, db_se
     assert body["task"]["progress"] == 100  # done always shows 100
 
 
+def test_a_step_can_be_created_done_without_auto_done(
+    logged_in: TestClient, db_session, clock: FakeClock
+):
+    """Undo of a step delete re-creates it as it was. Creating is not a check, so
+    reaching 100% this way must not complete the task (auto-done is a check rule).
+    """
+    space = make_space(db_session)
+    task = make_task(db_session, space, status="in_progress")
+    make_step(db_session, task, "A", 1, done=True)
+
+    body = logged_in.post(
+        f"/api/tasks/{task.id}/steps", json={"title": "B", "done": True}
+    ).json()
+
+    assert body["step"]["done"] is True
+    assert body["step"]["done_at"] is not None
+    assert body["task"]["progress"] == 100
+    assert body["task"]["status"] == "in_progress"
+    assert body["task"]["completed_at"] is None
+
+
+def test_a_done_step_created_on_a_todo_task_keeps_it_todo(
+    logged_in: TestClient, db_session
+):
+    space = make_space(db_session)
+    task = make_task(db_session, space)
+
+    body = logged_in.post(
+        f"/api/tasks/{task.id}/steps", json={"title": "B", "done": True}
+    ).json()
+
+    assert body["task"]["status"] == "todo"
+
+
 def test_add_step_to_unknown_task_is_404(logged_in: TestClient):
     response = logged_in.post(f"/api/tasks/{uuid.uuid4()}/steps", json={"title": "X"})
     assert response.status_code == 404
