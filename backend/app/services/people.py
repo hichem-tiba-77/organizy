@@ -7,6 +7,11 @@
 - Small collections are replaced as whole lists (edit-in-place chip editors).
 - Deleting a person, in one transaction: tasks waiting on them keep the name as
   free text; task/event/space links go; then the photo file is removed.
+- Family and friends may link to another person in the book, never to
+  themselves; deleting that person keeps the entry by name (decision 32).
+- Jobs are stored current first, then most recent (decision 34); search
+  matches a person's companies and roles too.
+- Notes are a list, pinned first then newest (decision 35).
 """
 
 import uuid
@@ -26,6 +31,8 @@ from app.models import (
     PersonContact,
     PersonCustomField,
     PersonFamily,
+    PersonJob,
+    PersonNote,
     PersonTag,
     Space,
     Task,
@@ -33,6 +40,7 @@ from app.models import (
 )
 from app.services.birthdays import next_birthday
 from app.services.errors import InvalidError, NotFoundError
+from app.services.profiles import normalize_profile
 from app.services.search import like_pattern
 
 DEFAULT_PHONE_REGION = "DZ"
@@ -47,6 +55,8 @@ def _person_query() -> Select:
         .options(
             selectinload(Person.contacts),
             selectinload(Person.family),
+            selectinload(Person.jobs),
+            selectinload(Person.notes),
             selectinload(Person.tags),
             selectinload(Person.custom_fields),
             selectinload(Person.contact_logs),
@@ -72,6 +82,10 @@ def load_people(db: Session, person_ids: list[uuid.UUID]) -> list[Person]:
     if len(found) != len(wanted):
         raise InvalidError("Person not found")
     return [found[person_id] for person_id in wanted]
+
+
+def current_job(person: Person) -> PersonJob | None:
+    return next((job for job in person.jobs if job.is_current), None)
 
 
 def last_contacted(person: Person) -> date | None:
@@ -134,11 +148,15 @@ def _contacts(entries: list[dict[str, Any]]) -> list[PersonContact]:
         if entry["kind"] not in has_main:  # first of its kind becomes main
             is_main = True
             has_main.add(entry["kind"])
+        try:
+            value = normalize_profile(entry["kind"], entry["value"])
+        except ValueError as exc:
+            raise InvalidError(str(exc)) from exc
         rows.append(
             PersonContact(
                 kind=entry["kind"],
                 label=entry.get("label"),
-                value=entry["value"],
+                value=value,
                 value_e164=e164(entry["value"]) if entry["kind"] == "phone" else None,
                 is_main=is_main,
                 position=position,
@@ -156,6 +174,54 @@ def _tags(entries: list[dict[str, Any]]) -> list[PersonTag]:
             seen.add(key)
             rows.append(PersonTag(kind=entry["kind"], value=entry["value"]))
     return rows
+
+
+def _family(
+    db: Session, entries: list[dict[str, Any]], owner_id: uuid.UUID | None
+) -> list[PersonFamily]:
+    links = {e["person_id"] for e in entries if e.get("person_id")}
+    if owner_id is not None and owner_id in links:
+        raise InvalidError("A person can't be their own family or friend")
+    if links:
+        found = set(db.scalars(select(Person.id).where(Person.id.in_(links))))
+        if found != links:
+            raise InvalidError("Person not found")
+    return [
+        PersonFamily(
+            name=e["name"],
+            relation=e["relation"],
+            note=e.get("note"),
+            linked_person_id=e.get("person_id"),
+            position=i,
+        )
+        for i, e in enumerate(entries)
+    ]
+
+
+def _job_order(job: dict[str, Any]) -> tuple:
+    # Current first, then the latest end year (a past job with no end year
+    # sorts by its start), then the latest start. Python's sort is stable: ties keep the given order.
+    end = job.get("end_year")
+    start = job.get("start_year")
+    return (
+        not job.get("is_current", False),
+        -(end if end is not None else (start or 0)),
+        -(start or 0),
+    )
+
+
+def _jobs(entries: list[dict[str, Any]]) -> list[PersonJob]:
+    return [
+        PersonJob(
+            company=e["company"],
+            role=e.get("role"),
+            start_year=e.get("start_year"),
+            end_year=e.get("end_year"),
+            is_current=e.get("is_current", False),
+            position=i,
+        )
+        for i, e in enumerate(sorted(entries, key=_job_order))
+    ]
 
 
 def _spaces(db: Session, space_ids: list[uuid.UUID]) -> list[Space]:
@@ -183,18 +249,18 @@ def _apply_birthday(person: Person, birthday: dict | None) -> None:
 # --- Person CRUD ---------------------------------------------------------------
 
 
-def create_person(db: Session, data: dict[str, Any]) -> Person:
-    person = Person(
-        full_name=data["full_name"],
-        nickname=data.get("nickname"),
-        notes=data.get("notes"),
-    )
+def create_person(
+    db: Session, data: dict[str, Any], clock: Clock | None = None
+) -> Person:
+    person = Person(full_name=data["full_name"], nickname=data.get("nickname"))
     _apply_birthday(person, data.get("birthday"))
     person.contacts = _contacts(data.get("contacts", []))
-    person.family = [
-        PersonFamily(name=f["name"], relation=f["relation"], position=i)
-        for i, f in enumerate(data.get("family", []))
-    ]
+    person.family = _family(db, data.get("family", []), owner_id=None)
+    person.jobs = _jobs(data.get("jobs", []))
+    note = (data.get("notes") or "").strip()
+    if note:
+        now = {"created_at": clock.now_utc(), "updated_at": clock.now_utc()}
+        person.notes = [PersonNote(text=note, **(now if clock else {}))]
     person.tags = _tags(data.get("tags", []))
     person.custom_fields = [
         PersonCustomField(label=f["label"], value=f["value"], position=i)
@@ -225,11 +291,14 @@ def replace_contacts(db: Session, person_id: uuid.UUID, entries: list[dict]) -> 
 
 def replace_family(db: Session, person_id: uuid.UUID, entries: list[dict]) -> Person:
     person = get_person(db, person_id)
-    rows = [
-        PersonFamily(name=e["name"], relation=e["relation"], position=i)
-        for i, e in enumerate(entries)
-    ]
-    _replace(db, person.family, rows)
+    _replace(db, person.family, _family(db, entries, owner_id=person_id))
+    db.commit()
+    return get_person(db, person_id)
+
+
+def replace_jobs(db: Session, person_id: uuid.UUID, entries: list[dict]) -> Person:
+    person = get_person(db, person_id)
+    _replace(db, person.jobs, _jobs(entries))
     db.commit()
     return get_person(db, person_id)
 
@@ -299,6 +368,12 @@ def list_people(
             or_(
                 Person.full_name.ilike(pattern, escape="\\"),
                 Person.nickname.ilike(pattern, escape="\\"),
+                Person.jobs.any(
+                    or_(
+                        PersonJob.company.ilike(pattern, escape="\\"),
+                        PersonJob.role.ilike(pattern, escape="\\"),
+                    )
+                ),
             )
         )
     if space_id is not None:
@@ -342,10 +417,23 @@ def get_log(db: Session, log_id: uuid.UUID) -> ContactLog:
 
 
 def add_log(
-    db: Session, clock: Clock, person_id: uuid.UUID, on: date | None, text: str
+    db: Session,
+    clock: Clock,
+    person_id: uuid.UUID,
+    on: date | None,
+    text: str,
+    *,
+    kind: str = "other",
+    details: str | None = None,
 ) -> ContactLog:
     get_person(db, person_id)
-    log = ContactLog(person_id=person_id, date=on or clock.today(), text=text)
+    log = ContactLog(
+        person_id=person_id,
+        date=on or clock.today(),
+        kind=kind,
+        text=text,
+        details=details,
+    )
     db.add(log)
     db.commit()
     return get_log(db, log.id)
@@ -364,6 +452,50 @@ def delete_log(db: Session, log_id: uuid.UUID) -> None:
     if result.rowcount == 0:
         db.rollback()
         raise NotFoundError("Contact log not found")
+    db.commit()
+
+
+# --- Notes ---------------------------------------------------------------------------
+
+
+def get_note(db: Session, note_id: uuid.UUID) -> PersonNote:
+    note = db.get(PersonNote, note_id, populate_existing=True)
+    if note is None:
+        raise NotFoundError("Note not found")
+    return note
+
+
+def add_note(
+    db: Session, clock: Clock, person_id: uuid.UUID, text: str, pinned: bool
+) -> PersonNote:
+    get_person(db, person_id)
+    # The clock, not now(): now() is the transaction start, so notes added
+    # in one transaction would tie and lose their order.
+    now = clock.now_utc()
+    note = PersonNote(
+        person_id=person_id, text=text, pinned=pinned, created_at=now, updated_at=now
+    )
+    db.add(note)
+    db.commit()
+    return get_note(db, note.id)
+
+
+def update_note(
+    db: Session, clock: Clock, note_id: uuid.UUID, changes: dict[str, Any]
+) -> PersonNote:
+    note = get_note(db, note_id)
+    for field, value in changes.items():
+        setattr(note, field, value)
+    note.updated_at = clock.now_utc()
+    db.commit()
+    return get_note(db, note_id)
+
+
+def delete_note(db: Session, note_id: uuid.UUID) -> None:
+    result = db.execute(delete(PersonNote).where(PersonNote.id == note_id))
+    if result.rowcount == 0:
+        db.rollback()
+        raise NotFoundError("Note not found")
     db.commit()
 
 

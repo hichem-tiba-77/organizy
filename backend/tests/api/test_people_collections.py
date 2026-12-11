@@ -95,7 +95,9 @@ def test_replace_family(logged_in: TestClient, person):
         {"name": "Sam Example", "relation": "father"},
         {"name": "Kim Example", "relation": "sister"},
     ]
-    assert _put(logged_in, person, "family", {"family": family})["family"] == family
+    assert _put(logged_in, person, "family", {"family": family})["family"] == [
+        {**f, "note": None, "person_id": None} for f in family
+    ]
 
 
 def test_replace_tags_deduplicates_ignoring_case(logged_in: TestClient, person):

@@ -128,8 +128,19 @@ def _demo_people(db: Session, today: date) -> list[dict]:
             "contacts": [
                 {"kind": "email", "label": "personal", "value": "nadia@example.com"},
                 {"kind": "phone", "label": "personal", "value": "+1 202 555 0101"},
+                {"kind": "instagram", "value": "@nadia.example"},
             ],
-            "family": [{"name": "Omar Example", "relation": "brother"}],
+            "family": [
+                {"name": "Omar Example", "relation": "brother"},
+                {"name": "Ines Example", "relation": "cousin", "note": "father's side"},
+            ],
+            "jobs": [
+                {
+                    "company": "Example Print Shop",
+                    "role": "Designer",
+                    "is_current": True,
+                },
+            ],
             "tags": [
                 {"kind": "hobby", "value": "Chess"},
                 {"kind": "like", "value": "Couscous"},
@@ -137,7 +148,11 @@ def _demo_people(db: Session, today: date) -> list[dict]:
             ],
             "custom_fields": [{"label": "Study year", "value": "3rd"}],
             "space_ids": spaces("Horizon"),
-            "log": "Talked about the English Coffee poster",
+            "log": {
+                "kind": "meeting",
+                "text": "Talked about the English Coffee poster",
+                "details": "Two colour options; she sends the final draft on Sunday.",
+            },
         },
         {
             "full_name": "Karim Sample",
@@ -146,6 +161,8 @@ def _demo_people(db: Session, today: date) -> list[dict]:
             "contacts": [
                 {"kind": "email", "label": "work", "value": "karim@example.com"},
                 {"kind": "phone", "label": "work", "value": "+1 202 555 0102"},
+                {"kind": "instagram", "value": "karim.sample"},
+                {"kind": "linkedin", "value": "karim-sample"},
             ],
             "family": [
                 {"name": "Salma Sample", "relation": "spouse"},
@@ -155,9 +172,23 @@ def _demo_people(db: Session, today: date) -> list[dict]:
                 {"kind": "hobby", "value": "Photography"},
                 {"kind": "like", "value": "Coffee"},
             ],
-            "custom_fields": [{"label": "Instagram", "value": "@karim.sample"}],
+            "jobs": [
+                {
+                    "company": "Sample Media",
+                    "role": "Content lead",
+                    "start_year": 2024,
+                    "is_current": True,
+                },
+                {
+                    "company": "Demo Agency",
+                    "role": "Video editor",
+                    "start_year": 2021,
+                    "end_year": 2024,
+                },
+            ],
+            "custom_fields": [{"label": "Languages", "value": "Arabic, French"}],
             "space_ids": spaces("Yacine Academy"),
-            "log": "Planned the next Instagram series",
+            "log": {"kind": "call", "text": "Planned the next Instagram series"},
         },
         {
             "full_name": "Lina Demo",
@@ -170,6 +201,7 @@ def _demo_people(db: Session, today: date) -> list[dict]:
             "family": [
                 {"name": "Rania Demo", "relation": "mother"},
                 {"name": "Sami Demo", "relation": "father"},
+                {"name": "Maya Demo", "relation": "best_friend"},
             ],
             "tags": [
                 {"kind": "hobby", "value": "Reading"},
@@ -177,7 +209,7 @@ def _demo_people(db: Session, today: date) -> list[dict]:
             ],
             "custom_fields": [{"label": "City", "value": "Algiers"}],
             "space_ids": [],
-            "log": "Coffee after the exams",
+            "log": {"kind": "message", "text": "Coffee after the exams"},
         },
     ]
 
@@ -189,9 +221,15 @@ def seed_demo(db: Session, clock: Clock) -> bool:
         return False
     today = clock.today()
     for days_ago, data in enumerate(_demo_people(db, today), start=2):
-        log_text = data.pop("log")
-        person = people_service.create_person(db, data)
+        log = data.pop("log")
+        person = people_service.create_person(db, data, clock)
         people_service.add_log(
-            db, clock, person.id, today - timedelta(days=days_ago * 5), log_text
+            db,
+            clock,
+            person.id,
+            today - timedelta(days=days_ago * 5),
+            log["text"],
+            kind=log["kind"],
+            details=log.get("details"),
         )
     return True

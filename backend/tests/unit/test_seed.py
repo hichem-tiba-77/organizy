@@ -131,6 +131,8 @@ def test_demo_adds_three_fake_people(db_session, clock):
         assert person.family, person.full_name
         assert person.tags, person.full_name
         assert person.custom_fields, person.full_name
+        assert person.notes, person.full_name
+        assert person.contact_logs[0].kind != "other", person.full_name
     assert _count(db_session, ContactLog) >= 3
     # At least one is linked to a space, at least one is "Personal".
     assert any(p.spaces for p in people) and any(not p.spaces for p in people)

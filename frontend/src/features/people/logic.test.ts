@@ -3,9 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   birthdayLabel,
   contactLinks,
+  jobYears,
+  matchPerson,
   peopleFilterFromParams,
+  profileHref,
+  profileText,
+  RELATION_GROUPS,
+  relationLabel,
+  RELATIONS,
   setMain,
   type ContactDraft,
+  workLine,
 } from "./logic";
 
 describe("peopleFilterFromParams", () => {
@@ -47,6 +55,7 @@ describe("contactLinks", () => {
         main_email: "sam@example.com",
       }),
     ).toEqual({
+      instagram: null,
       call: "tel:+213555000000",
       whatsapp: "https://wa.me/213555000000",
       email: "mailto:sam@example.com",
@@ -59,7 +68,12 @@ describe("contactLinks", () => {
         main_phone: { value: "12 34", e164: null },
         main_email: null,
       }),
-    ).toEqual({ call: "tel:1234", whatsapp: null, email: null });
+    ).toEqual({
+      call: "tel:1234",
+      whatsapp: null,
+      email: null,
+      instagram: null,
+    });
   });
 });
 
@@ -94,5 +108,127 @@ describe("setMain (one main email and one main phone)", () => {
       true,
       true,
     ]);
+  });
+});
+
+describe("social profiles (decision 33)", () => {
+  it("links each kind to its profile from the stored handle", () => {
+    expect(profileHref("instagram", "sam.example")).toBe(
+      "https://instagram.com/sam.example",
+    );
+    expect(profileHref("linkedin", "sam-example")).toBe(
+      "https://www.linkedin.com/in/sam-example",
+    );
+    expect(profileHref("facebook", "sam.example")).toBe(
+      "https://facebook.com/sam.example",
+    );
+    expect(profileHref("tiktok", "sam.example")).toBe(
+      "https://www.tiktok.com/@sam.example",
+    );
+    expect(profileHref("telegram", "sam_example")).toBe(
+      "https://t.me/sam_example",
+    );
+    expect(profileHref("website", "https://example.com/x")).toBe(
+      "https://example.com/x",
+    );
+    expect(profileHref("email", "sam@example.com")).toBe(
+      "mailto:sam@example.com",
+    );
+    expect(profileHref("phone", "0555 12 34 56", "+213555123456")).toBe(
+      "tel:+213555123456",
+    );
+  });
+
+  it("shows handles the way each network writes them", () => {
+    expect(profileText("instagram", "sam.example")).toBe("@sam.example");
+    expect(profileText("tiktok", "sam.example")).toBe("@sam.example");
+    expect(profileText("telegram", "sam_example")).toBe("@sam_example");
+    expect(profileText("linkedin", "sam-example")).toBe("sam-example");
+    expect(profileText("website", "https://www.example.com/portfolio/")).toBe(
+      "example.com/portfolio",
+    );
+    expect(profileText("phone", "0555 12 34 56")).toBe("0555 12 34 56");
+  });
+
+  it("adds Instagram to the quick contact links", () => {
+    const links = contactLinks({
+      main_phone: null,
+      main_email: null,
+      main_instagram: "sam.example",
+    });
+    expect(links.instagram).toBe("https://instagram.com/sam.example");
+    expect(contactLinks({ main_phone: null, main_email: null }).instagram).toBe(
+      null,
+    );
+  });
+});
+
+describe("family and friends (decision 32)", () => {
+  it("every relation has a readable label in exactly one group", () => {
+    const grouped = RELATION_GROUPS.flatMap((g) => g.relations);
+    expect([...grouped].sort()).toEqual([...RELATIONS].sort());
+    expect(relationLabel("best_friend")).toBe("Best friend");
+    expect(relationLabel("in_law")).toBe("In-law");
+    expect(relationLabel("fiance")).toBe("Fiancé(e)");
+    expect(relationLabel("cousin")).toBe("Cousin");
+  });
+
+  it("links a name to the matching person in the book, never to self", () => {
+    const people = [
+      { id: "p1", full_name: "Kim Example" },
+      { id: "p2", full_name: "Robin Example" },
+    ];
+    expect(matchPerson(" kim example ", people, "me")).toBe("p1");
+    expect(matchPerson("Kim", people, "me")).toBe(null);
+    expect(matchPerson("Kim Example", people, "p1")).toBe(null);
+  });
+});
+
+describe("work history (decision 34)", () => {
+  it("describes the years of a job", () => {
+    const job = { start_year: null, end_year: null, is_current: false };
+    expect(jobYears({ ...job, start_year: 2021, end_year: 2024 })).toBe(
+      "2021 – 2024",
+    );
+    expect(jobYears({ ...job, start_year: 2023, is_current: true })).toBe(
+      "2023 – now",
+    );
+    expect(jobYears({ ...job, is_current: true })).toBe("Now");
+    expect(jobYears({ ...job, end_year: 2020 })).toBe("Until 2020");
+    expect(jobYears({ ...job, start_year: 2020 })).toBe("From 2020");
+    expect(jobYears({ ...job, start_year: 2022, end_year: 2022 })).toBe("2022");
+    expect(jobYears(job)).toBe("");
+  });
+
+  it("says role and company in one line", () => {
+    expect(workLine({ company: "Example Labs", role: "Engineer" })).toBe(
+      "Engineer at Example Labs",
+    );
+    expect(workLine({ company: "Example Labs", role: null })).toBe(
+      "Example Labs",
+    );
+  });
+});
+
+describe("people: round-2 review fixes", () => {
+  it("links only a single exact match", async () => {
+    const { matchPerson } = await import("./logic");
+    const book = [
+      { id: "a", full_name: "Sam Example" },
+      { id: "b", full_name: "Sam Example" },
+      { id: "c", full_name: "Kim Example" },
+    ];
+    expect(matchPerson("sam example", book, "x")).toBe(null);
+    expect(matchPerson(" Kim Example ", book, "x")).toBe("c");
+    expect(matchPerson("Kim Example", book, "c")).toBe(null);
+  });
+
+  it("a numeric Facebook profile links and reads well", async () => {
+    const { profileHref, profileText } = await import("./logic");
+    const v = "profile.php?id=100012345";
+    expect(profileHref("facebook", v)).toBe(
+      "https://facebook.com/profile.php?id=100012345",
+    );
+    expect(profileText("facebook", v)).toBe("Facebook profile");
   });
 });

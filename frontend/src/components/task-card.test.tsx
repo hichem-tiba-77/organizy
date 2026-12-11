@@ -14,6 +14,8 @@ const person = (id: string, full_name: string): PersonCard => ({
   birthday: null,
   main_email: null,
   main_phone: null,
+  main_instagram: null,
+  work: null,
   space_ids: [],
   tags: [],
   last_contacted: null,
