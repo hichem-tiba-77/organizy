@@ -36,11 +36,17 @@ import {
   useUpdateTask,
   type MoveTarget,
 } from "@/features/tasks/api";
+import { usePinToday } from "@/features/tasks/card-actions";
 import { isAutoDone } from "@/features/tasks/logic";
-import { useCreatePin, useDeletePin } from "@/features/today/api";
 import { ApiError, type StepMutation, type TaskDetail } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
-import { forgetPanelPush, useClosePanel, usePanelId } from "@/lib/panel";
+import {
+  clearPanelView,
+  forgetPanelPush,
+  peekPanelView,
+  useClosePanel,
+  usePanelId,
+} from "@/lib/panel";
 import { describeRecurrence } from "@/lib/recurrence";
 import { spaceStyle } from "@/lib/spaces";
 import { cn } from "@/lib/utils";
@@ -362,31 +368,11 @@ function TaskFooter({
   onDelete: () => void;
   celebrate: () => void;
 }) {
-  const today = useToday();
   const complete = useCompleteTask();
   const reopen = useReopenTask();
-  const pin = useCreatePin();
-  const unpin = useDeletePin();
+  const pin = usePinToday();
   const done = task.status === "done";
-
-  const pinToday = () => {
-    if (!today) return;
-    pin.mutate(
-      { date: today, task_id: task.id },
-      {
-        onSuccess: (p) =>
-          toast.success("Pinned to Today", {
-            action: { label: "Undo", onClick: () => unpin.mutate(p.id) },
-          }),
-        onError: (e) =>
-          toast.error(
-            e instanceof ApiError && e.status === 409
-              ? "Already on Today"
-              : e.message,
-          ),
-      },
-    );
-  };
+  const pinToday = () => pin.pinToday({ task_id: task.id });
 
   return (
     <div className="flex gap-1 py-1">
@@ -410,7 +396,7 @@ function TaskFooter({
             celebrate();
             complete.mutate(task.id, {
               onSuccess: () =>
-                toast.success("Done ✓", {
+                toast.success("Done", {
                   action: {
                     label: "Undo",
                     onClick: () => reopen.mutate(task.id),
@@ -425,7 +411,7 @@ function TaskFooter({
           icon={CalendarPlus}
           label="Pin to today"
           onClick={pinToday}
-          disabled={!today || pin.isPending}
+          disabled={!pin.ready || pin.pending}
         />
       )}
       <FooterButton icon={ArrowRightLeft} label="Move" onClick={onMove} />
@@ -457,24 +443,28 @@ export function TaskPanelHost() {
   // A deleted task stays on screen (from memory) while the sheet slides away,
   // without refetching it (that would 404).
   const [deleted, setDeleted] = useState<TaskDetail | null>(null);
+  const [view, setView] = useState<View>("main");
   // Opening a panel again (even the same id, e.g. Forward) asks the server anew.
   const [urlId, setUrlId] = useState(id);
   if (id !== urlId) {
     setUrlId(id);
-    if (id) setDeleted(null);
+    if (id) {
+      setDeleted(null);
+      // Every open starts on the screen it asked for (a swipe's "Move"), else main.
+      setView(peekPanelView() === "move" ? "move" : "main");
+    }
   }
   const gone = !!deleted && deleted.id === shownId;
   const task = useTask(gone ? null : shownId);
   const spaces = useSpaceMap();
   const remove = useDeleteTask();
-  const [view, setView] = useState<View>("main");
   const [burst, setBurst] = useState(0);
   const [prevId, setPrevId] = useState(shownId);
   if (shownId !== prevId) {
     setPrevId(shownId);
-    setView("main");
     setBurst(0);
   }
+  useEffect(() => clearPanelView(), [id]);
 
   const data = gone ? deleted : task.data;
   useRememberRecent(
@@ -503,7 +493,7 @@ export function TaskPanelHost() {
     const before = data?.status ?? "todo";
     if (isAutoDone(before, res.task.status)) {
       celebrate();
-      toast.success("Done ✓ 🎉");
+      toast.success("Done 🎉");
     }
   };
 

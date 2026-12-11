@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 
 import { CommandPalette } from "@/features/palette/command-palette";
@@ -93,6 +93,32 @@ function useShortcuts() {
   ]);
 }
 
+/**
+ * App shortcut "Quick add" (manifest): /?add=task opens the add sheet, then
+ * the URL is tidied so Back or a reload doesn't open it again. /ideas handles
+ * its own ?add=idea (it focuses the capture box).
+ */
+function AddFromUrl() {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { openQuickAdd } = useShell();
+  const add = params.get("add");
+  useEffect(() => {
+    if (pathname === "/ideas" || (add !== "task" && add !== "idea")) return;
+    openQuickAdd(add);
+    const next = new URLSearchParams(params.toString());
+    next.delete("add");
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+    // Only when ?add= appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [add]);
+  return null;
+}
+
 function ShellChrome({ children }: { children: React.ReactNode }) {
   useRedirectOnUnauthorized();
   useShortcuts();
@@ -109,6 +135,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
       {/* Reads ?task= from the URL; Suspense keeps static pages prerenderable. */}
       <Suspense fallback={null}>
         <TaskPanelHost />
+        <AddFromUrl />
       </Suspense>
     </>
   );

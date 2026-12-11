@@ -18,9 +18,10 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the login page, the API proxy, Next internals, PWA files
-  // and the dev-only reference pages.
+  // Everything except the login page, the API proxy, Next internals, the
+  // dev-only reference pages and the PWA files (exact names: "/icon.svgX"
+  // still needs login).
   matcher: [
-    "/((?!(?:login|api|health|_next|icons|design|dev)(?:/|$)|favicon\\.ico|manifest\\.webmanifest|sw\\.js).*)",
+    "/((?!(?:login|api|health|_next|icons|design|dev)(?:/|$)|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|manifest\\.webmanifest)$).*)",
   ],
 };

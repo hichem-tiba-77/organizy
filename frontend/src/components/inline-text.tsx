@@ -55,7 +55,7 @@ export function InlineText({
         onClick={start}
         aria-label={`${label}: ${value || placeholder || ""}. Edit`}
         className={cn(
-          "-mx-1.5 min-h-12 max-w-full rounded-md px-1.5 text-left transition-colors hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0",
+          "-mx-1.5 min-h-12 max-w-full min-w-12 rounded-md px-1.5 text-left transition-colors hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0 lg:min-w-0",
           !value && "text-faint",
           multiline && "whitespace-pre-line",
           className,

@@ -2,8 +2,11 @@
 
 import {
   AlertCircle,
-  CalendarDays,
+  ArrowRightLeft,
   Cake,
+  CalendarDays,
+  CalendarPlus,
+  Check,
   Hourglass,
   Plus,
   Shapes,
@@ -16,10 +19,16 @@ import { SectionHeader } from "@/components/card";
 import { Page, PageHeader } from "@/components/shell/page-header";
 import { useShell } from "@/components/shell/shell-context";
 import { SpacePicker } from "@/components/space-picker";
+import { SwipeActions } from "@/components/swipe-actions";
 import { EmptyState, SkeletonCard, SkeletonList } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/features/dashboard/api";
 import { useSpaceMap } from "@/features/spaces/api";
+import {
+  useDoneWithUndo,
+  useOpenMove,
+  usePinToday,
+} from "@/features/tasks/card-actions";
 import { ApiError, type DueItem } from "@/lib/api";
 import { formatLongDate, greeting } from "@/lib/dates";
 import { useOpenPanel } from "@/lib/panel";
@@ -128,6 +137,9 @@ export function HomeView() {
   const spaces = useSpaceMap();
   const openPanel = useOpenPanel();
   const quickDone = useQuickDone(spaceId);
+  const pin = usePinToday();
+  const done = useDoneWithUndo();
+  const move = useOpenMove();
   const { openQuickAdd } = useShell();
   const reduceMotion = useReducedMotion();
   const [expanded, setExpanded] = useState<Set<SectionId>>(new Set());
@@ -216,14 +228,51 @@ export function HomeView() {
                         }
                   }
                 >
-                  <DueItemCard
-                    item={item}
-                    space={spaces.get(item.space_id)}
-                    today={today}
-                    canDone={canQuickDone(item)}
-                    onOpen={() => open(item.task_id)}
-                    onDone={() => quickDone(item)}
-                  />
+                  <SwipeActions
+                    right={
+                      canQuickDone(item)
+                        ? {
+                            label: item.kind === "step" ? "Check" : "Done",
+                            icon: Check,
+                            onAction: () => quickDone(item),
+                          }
+                        : undefined
+                    }
+                    left={[
+                      ...(pin.ready
+                        ? [
+                            {
+                              label: "Pin to today",
+                              icon: CalendarPlus,
+                              onAction: () =>
+                                pin.pinToday(
+                                  item.kind === "step" && item.step_id
+                                    ? { step_id: item.step_id }
+                                    : { task_id: item.task_id },
+                                ),
+                            },
+                          ]
+                        : []),
+                      ...(item.kind === "task"
+                        ? [
+                            {
+                              label: "Move",
+                              icon: ArrowRightLeft,
+                              onAction: () => move(item.task_id),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  >
+                    <DueItemCard
+                      item={item}
+                      space={spaces.get(item.space_id)}
+                      today={today}
+                      canDone={canQuickDone(item)}
+                      onOpen={() => open(item.task_id)}
+                      onDone={() => quickDone(item)}
+                    />
+                  </SwipeActions>
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -385,13 +434,41 @@ export function HomeView() {
           ) : (
             <div className="flex flex-col gap-2">
               {data.active.map((t) => (
-                <ActiveTaskCard
+                <SwipeActions
                   key={t.id}
-                  task={t}
-                  space={spaces.get(t.space_id)}
-                  today={today}
-                  onOpen={() => open(t.id)}
-                />
+                  right={
+                    t.status === "waiting"
+                      ? undefined
+                      : {
+                          label: "Done",
+                          icon: Check,
+                          onAction: () => done(t.id),
+                        }
+                  }
+                  left={[
+                    ...(pin.ready
+                      ? [
+                          {
+                            label: "Pin to today",
+                            icon: CalendarPlus,
+                            onAction: () => pin.pinToday({ task_id: t.id }),
+                          },
+                        ]
+                      : []),
+                    {
+                      label: "Move",
+                      icon: ArrowRightLeft,
+                      onAction: () => move(t.id),
+                    },
+                  ]}
+                >
+                  <ActiveTaskCard
+                    task={t}
+                    space={spaces.get(t.space_id)}
+                    today={today}
+                    onOpen={() => open(t.id)}
+                  />
+                </SwipeActions>
               ))}
             </div>
           )}

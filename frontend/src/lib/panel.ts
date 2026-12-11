@@ -49,7 +49,8 @@ export function useOpenPanel() {
   const pathname = usePathname();
   const params = useSearchParams();
   return useCallback(
-    (key: PanelKey, id: string) => {
+    (key: PanelKey, id: string, options?: { view?: string }) => {
+      requestedView = options?.view ?? null;
       const href = panelHref(pathname, params.toString(), key, id);
       // Switching panels while one is open replaces it, so one Back closes it.
       if (params.get(key)) {
@@ -61,6 +62,17 @@ export function useOpenPanel() {
     },
     [router, pathname, params],
   );
+}
+
+/**
+ * The screen the panel being opened should start on (e.g. a swipe's "Move").
+ * Every open sets it (null = the main screen), so it can't leak to a later
+ * open; the panel reads it while rendering and clears it once open.
+ */
+let requestedView: string | null = null;
+export const peekPanelView = () => requestedView;
+export function clearPanelView() {
+  requestedView = null;
 }
 
 /** The id of the open panel `key`, or null. */

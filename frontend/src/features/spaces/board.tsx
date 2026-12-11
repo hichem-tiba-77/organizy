@@ -26,6 +26,9 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowRightLeft,
+  CalendarPlus,
+  Check,
   ChevronDown,
   EllipsisVertical,
   GripVertical,
@@ -71,6 +74,12 @@ import {
 } from "@/lib/board";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+import { SwipeActions } from "@/components/swipe-actions";
+import {
+  useDoneWithUndo,
+  useOpenMove,
+  usePinToday,
+} from "@/features/tasks/card-actions";
 
 function SortableTask({
   task,
@@ -90,29 +99,58 @@ function SortableTask({
     transition,
     isDragging,
   } = useSortable({ id: task.id });
+  const pin = usePinToday();
+  const done = useDoneWithUndo();
+  const move = useOpenMove();
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(isDragging && "opacity-40")}
     >
-      <TaskCard
-        task={task}
-        today={today}
-        onOpen={() => onOpen(task.id)}
-        dragHandle={
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            aria-label={`Drag ${task.title}`}
-            className="relative z-10 -my-1 -ml-2 grid w-12 shrink-0 cursor-grab touch-none place-items-center self-stretch rounded-md text-faint hover:text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing lg:w-8"
-          >
-            <GripVertical className="size-4" aria-hidden />
-          </button>
+      <SwipeActions
+        right={
+          // Waiting tasks aren't done in one swipe (it clears what they wait on).
+          task.status === "done" || task.status === "waiting"
+            ? undefined
+            : { label: "Done", icon: Check, onAction: () => done(task.id) }
         }
-      />
+        left={[
+          ...(pin.ready
+            ? [
+                {
+                  label: "Pin to today",
+                  icon: CalendarPlus,
+                  onAction: () => pin.pinToday({ task_id: task.id }),
+                },
+              ]
+            : []),
+          {
+            label: "Move",
+            icon: ArrowRightLeft,
+            onAction: () => move(task.id),
+          },
+        ]}
+      >
+        <TaskCard
+          task={task}
+          today={today}
+          onOpen={() => onOpen(task.id)}
+          dragHandle={
+            <button
+              type="button"
+              data-no-swipe
+              ref={setActivatorNodeRef}
+              {...attributes}
+              {...listeners}
+              aria-label={`Drag ${task.title}`}
+              className="relative z-10 -my-3 -ml-2 grid w-12 shrink-0 cursor-grab touch-none place-items-center self-stretch rounded-md text-faint hover:text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing lg:-my-1 lg:w-8"
+            >
+              <GripVertical className="size-4" aria-hidden />
+            </button>
+          }
+        />
+      </SwipeActions>
     </div>
   );
 }

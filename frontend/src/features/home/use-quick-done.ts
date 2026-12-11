@@ -82,7 +82,7 @@ export function useQuickDone(spaceId: string | null) {
         );
       } else {
         await complete.mutateAsync(item.task_id);
-        toast.success("Done ✓", {
+        toast.success("Done", {
           action: { label: "Undo", onClick: () => reopen.mutate(item.task_id) },
         });
       }

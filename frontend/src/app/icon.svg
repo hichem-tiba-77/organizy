@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="14.08" fill="oklch(0.52 0.2 277)"/>
+    <g transform="translate(5.119999999999997 5.119999999999997) scale(2.24)">
+  <rect x="4" y="4" width="7" height="7" rx="2" fill="oklch(0.99 0 0)"/>
+  <rect x="13" y="4" width="7" height="7" rx="2" fill="oklch(0.99 0 0)" opacity=".55"/>
+  <rect x="4" y="13" width="7" height="7" rx="2" fill="oklch(0.99 0 0)" opacity=".55"/>
+  <path d="m14 16.5 2 2 3.5-4" stroke="oklch(0.99 0 0)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></svg>
