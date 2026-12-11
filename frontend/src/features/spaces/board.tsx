@@ -38,9 +38,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { AddField } from "@/components/add-field";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useShell } from "@/components/shell/shell-context";
 import { EmptyState } from "@/components/states";
@@ -53,7 +54,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import {
   useCreateDepartment,
   useDeleteDepartment,
@@ -165,9 +165,17 @@ function AddTaskInline({
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const create = useCreateTask();
+  // After Cancel / Escape, focus goes back to "Add task" (not lost to the page).
+  const refocus = useRef(false);
   if (!open) {
     return (
       <Button
+        ref={(el) => {
+          if (el && refocus.current) {
+            refocus.current = false;
+            el.focus();
+          }
+        }}
         variant="ghost"
         className="justify-start text-muted-text"
         onClick={() => setOpen(true)}
@@ -176,13 +184,18 @@ function AddTaskInline({
       </Button>
     );
   }
+  const close = () => {
+    refocus.current = true;
+    setTitle("");
+    setOpen(false);
+  };
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        const value = title.trim();
-        if (!value) return;
-        // Stay open for the next one (Enter, Enter, Enter...).
+    <AddField
+      autoFocus
+      value={title}
+      onChange={setTitle}
+      // Stays open for the next one (Add, Add, Add... or Enter).
+      onSubmit={(value) => {
         create.mutate({
           space_id: spaceId,
           department_id: departmentId,
@@ -190,18 +203,13 @@ function AddTaskInline({
         });
         setTitle("");
       }}
-    >
-      <Input
-        autoFocus
-        value={title}
-        maxLength={200}
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => !title.trim() && setOpen(false)}
-        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-        placeholder="Task title, then Enter"
-        aria-label="New task title"
-      />
-    </form>
+      onCancel={close}
+      onBlur={() => !title.trim() && setOpen(false)}
+      placeholder="Task title"
+      label="New task title"
+      submitAriaLabel="Add task"
+      enterKeyHint="next"
+    />
   );
 }
 
@@ -212,7 +220,10 @@ function ColumnMenu({
   onRename,
   onMove,
   onDelete,
+  focusOnMount,
 }: {
+  /** Back from renaming: focus returns here, not to the page. */
+  focusOnMount?: () => void;
   department: Department;
   isFirst: boolean;
   isLast: boolean;
@@ -224,6 +235,12 @@ function ColumnMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={(el) => {
+            if (el && focusOnMount) {
+              el.focus();
+              focusOnMount();
+            }
+          }}
           variant="ghost"
           size="icon"
           aria-label={`${department.name} options`}
@@ -315,10 +332,15 @@ function BoardColumn({
             {name}
           </h3>
         )}
-        <span className="rounded-full bg-surface px-2 text-micro font-medium text-muted-text tabular-nums">
-          {ids.length}
-        </span>
-        {menu}
+        {/* While renaming, the field gets the whole row. */}
+        {!(renaming && column.department) && (
+          <>
+            <span className="rounded-full bg-surface px-2 text-micro font-medium text-muted-text tabular-nums">
+              {ids.length}
+            </span>
+            {menu}
+          </>
+        )}
       </header>
       <div
         id={bodyId}
@@ -392,24 +414,23 @@ function RenameInput({
   onDone: (name: string | null) => void;
 }) {
   const [value, setValue] = useState(initial);
+  const changed = (v: string) => (v && v !== initial ? v : null);
   return (
-    <Input
+    <AddField
       autoFocus
       value={value}
+      onChange={setValue}
       maxLength={60}
-      aria-label="Department name"
-      className="h-12 flex-1 lg:h-9"
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() =>
-        onDone(value.trim() && value.trim() !== initial ? value.trim() : null)
-      }
-      onKeyDown={(e) => {
-        if (e.key === "Enter")
-          onDone(
-            value.trim() && value.trim() !== initial ? value.trim() : null,
-          );
-        if (e.key === "Escape") onDone(null);
-      }}
+      label="Department name"
+      submitLabel="Save"
+      submitAriaLabel="Save department name"
+      compact
+      keepFocus={false}
+      onSubmit={(v) => onDone(changed(v))}
+      onCancel={() => onDone(null)}
+      // Tapping away saves too, like other edit-in-place fields.
+      onBlur={() => onDone(changed(value.trim()))}
+      className="flex-1"
     />
   );
 }
@@ -418,35 +439,46 @@ function AddDepartment({ spaceId }: { spaceId: string }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const create = useCreateDepartment(spaceId);
+  const refocus = useRef(false);
   return (
     <div className="lg:w-[300px] lg:shrink-0">
       {open ? (
-        <form
-          className="rounded-card bg-surface-sunken/70 p-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!name.trim()) return;
-            create.mutate(name.trim(), {
-              onSuccess: () => {
-                setName("");
-                setOpen(false);
-              },
-            });
-          }}
-        >
-          <Input
+        <div className="rounded-card bg-surface-sunken/70 p-3">
+          <AddField
             autoFocus
             value={name}
+            onChange={setName}
             maxLength={60}
             placeholder="Department name"
-            aria-label="Department name"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            label="New department name"
+            submitAriaLabel="Add department"
+            keepFocus={false}
+            pending={create.isPending}
+            onSubmit={(value) =>
+              create.mutate(value, {
+                onSuccess: () => {
+                  refocus.current = true;
+                  setName("");
+                  setOpen(false);
+                },
+              })
+            }
+            onCancel={() => {
+              refocus.current = true;
+              setName("");
+              setOpen(false);
+            }}
             onBlur={() => !name.trim() && setOpen(false)}
           />
-        </form>
+        </div>
       ) : (
         <Button
+          ref={(el) => {
+            if (el && refocus.current) {
+              refocus.current = false;
+              el.focus();
+            }
+          }}
           variant="outline"
           className="w-full border-dashed lg:h-11"
           onClick={() => setOpen(true)}
@@ -485,6 +517,7 @@ export function Board({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [fromColumn, setFromColumn] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [refocusMenu, setRefocusMenu] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Department | null>(null);
   const layout = dragLayout ?? serverLayout;
 
@@ -637,6 +670,7 @@ export function Board({
                 renaming={renaming === column.key}
                 onRenamed={(name) => {
                   setRenaming(null);
+                  setRefocusMenu(column.key);
                   if (name && column.department)
                     rename.mutate({ id: column.department.id, name });
                 }}
@@ -647,6 +681,11 @@ export function Board({
                       isFirst={deptIndex === 0}
                       isLast={deptIndex === sortedDepartments.length - 1}
                       onRename={() => setRenaming(column.key)}
+                      focusOnMount={
+                        refocusMenu === column.key
+                          ? () => setRefocusMenu(null)
+                          : undefined
+                      }
                       onMove={(delta) => moveDepartment(deptIndex, delta)}
                       onDelete={() => setDeleting(column.department)}
                     />

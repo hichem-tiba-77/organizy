@@ -36,7 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import { AddField } from "@/components/add-field";
 import { useDashboard } from "@/features/dashboard/api";
 import { useToday } from "@/features/meta/api";
 import { useCreateIdea, useIdeas } from "@/features/ideas/api";
@@ -213,27 +213,24 @@ function SpaceIdeas({ spaceId }: { spaceId: string }) {
           </Button>
         }
       />
-      <form
+      <AddField
         className="mb-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const value = text.trim();
-          if (!value) return;
+        value={text}
+        onChange={setText}
+        maxLength={2000}
+        submitLabel="Save"
+        submitAriaLabel="Save idea"
+        keepFocus={false}
+        placeholder="Capture an idea for this space…"
+        label="New idea for this space"
+        onSubmit={(value) => {
           create.mutate(
             { text: value, space_id: spaceId },
             { onSuccess: () => toast.success("Idea saved") },
           );
           setText("");
         }}
-      >
-        <Input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={2000}
-          placeholder="Capture an idea for this space…"
-          aria-label="New idea for this space"
-        />
-      </form>
+      />
       {ideas.isPending ? (
         <SkeletonList count={2} lines={1} />
       ) : ideas.data?.length === 0 ? (
