@@ -1,5 +1,6 @@
 // Pure helpers for the People pages. Birthdays, ages and "next birthday" come
 // from the server; these only turn them into labels and links.
+import type { components } from "@/lib/api/schema";
 import type { PersonCard, TagKind } from "@/lib/api";
 import { daysBetween, parseISODate } from "@/lib/dates";
 
@@ -40,12 +41,21 @@ export function peopleFilterFromParams(params: URLSearchParams): PeopleFilter {
 export const telHref = (value: string, e164: string | null) =>
   `tel:${e164 ?? value.replace(/[^\d+]/g, "")}`;
 
-/** Call / WhatsApp / email links for the main contacts. */
+/** Call / WhatsApp / email / Instagram links for the main contacts. */
 export function contactLinks(
-  person: Pick<PersonCard, "main_phone" | "main_email">,
-): { call: string | null; whatsapp: string | null; email: string | null } {
+  person: Pick<PersonCard, "main_phone" | "main_email"> &
+    Partial<Pick<PersonCard, "main_instagram">>,
+): {
+  call: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  instagram: string | null;
+} {
   const phone = person.main_phone;
   return {
+    instagram: person.main_instagram
+      ? profileHref("instagram", person.main_instagram)
+      : null,
     call: phone ? telHref(phone.value, phone.e164) : null,
     // wa.me needs the international number, digits only.
     whatsapp: phone?.e164
@@ -78,8 +88,53 @@ export function birthdayLabel(
   return `Birthday ${when}${birthday.age_next !== null ? ` · turns ${birthday.age_next}` : ""}`;
 }
 
+export type ContactKind = components["schemas"]["ContactIn"]["kind"];
+
+/**
+ * The link for a stored contact. Social profiles are stored as the bare handle
+ * (the server cleans up "@name" and pasted links), a website as its full URL.
+ */
+export function profileHref(
+  kind: ContactKind,
+  value: string,
+  e164: string | null = null,
+): string {
+  switch (kind) {
+    case "email":
+      return `mailto:${value}`;
+    case "phone":
+      return telHref(value, e164);
+    case "instagram":
+      return `https://instagram.com/${value}`;
+    case "linkedin":
+      return `https://www.linkedin.com/in/${value}`;
+    case "facebook":
+      return `https://facebook.com/${value}`;
+    case "tiktok":
+      return `https://www.tiktok.com/@${value}`;
+    case "telegram":
+      return `https://t.me/${value}`;
+    case "website":
+      return value;
+  }
+}
+
+/** How a contact reads on screen: "@handle" where the network writes it so. */
+export function profileText(kind: ContactKind, value: string): string {
+  if (kind === "instagram" || kind === "tiktok" || kind === "telegram")
+    return `@${value}`;
+  if (kind === "facebook" && value.startsWith("profile.php"))
+    return "Facebook profile";
+  if (kind === "website")
+    return value
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .replace(/\/$/, "");
+  return value;
+}
+
 export type ContactDraft = {
-  kind: "email" | "phone";
+  kind: ContactKind;
   label: string | null;
   value: string;
   is_main: boolean;
@@ -96,13 +151,87 @@ export function setMain(
   );
 }
 
-export const RELATIONS = [
-  "father",
-  "mother",
-  "brother",
-  "sister",
-  "spouse",
-  "child",
-  "other",
-] as const;
-export type Relation = (typeof RELATIONS)[number];
+export type Relation = components["schemas"]["FamilyEntry"]["relation"];
+
+/** Relations as the pickers group them (decision 32). */
+export const RELATION_GROUPS: { label: string; relations: Relation[] }[] = [
+  {
+    label: "Close family",
+    relations: [
+      "father",
+      "mother",
+      "brother",
+      "sister",
+      "spouse",
+      "fiance",
+      "child",
+    ],
+  },
+  {
+    label: "Extended family",
+    relations: [
+      "grandfather",
+      "grandmother",
+      "uncle",
+      "aunt",
+      "cousin",
+      "nephew",
+      "niece",
+      "in_law",
+    ],
+  },
+  { label: "Friends", relations: ["friend", "best_friend"] },
+  { label: "Other", relations: ["other"] },
+];
+export const RELATIONS: Relation[] = RELATION_GROUPS.flatMap(
+  (g) => g.relations,
+);
+
+const RELATION_LABELS: Partial<Record<Relation, string>> = {
+  best_friend: "Best friend",
+  in_law: "In-law",
+  fiance: "Fiancé(e)",
+};
+export const relationLabel = (r: Relation) =>
+  RELATION_LABELS[r] ?? r.charAt(0).toUpperCase() + r.slice(1);
+
+/**
+ * The person in the book whose full name is exactly `name` (ignoring case and
+ * spaces), so a family or friend entry can link to their profile. Never `self`.
+ */
+export function matchPerson(
+  name: string,
+  people: { id: string; full_name: string }[],
+  self: string,
+): string | null {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return null;
+  const found = people.filter(
+    (p) => p.id !== self && p.full_name.trim().toLowerCase() === wanted,
+  );
+  // Two people with the same name: don't guess, let them pick one.
+  return found.length === 1 ? found[0].id : null;
+}
+
+// --- Work (decision 34) ------------------------------------------------------------
+
+type Years = {
+  start_year?: number | null;
+  end_year?: number | null;
+  is_current?: boolean;
+};
+
+/** "2021 – 2024", "2023 – now", "Until 2020"… ("" when nothing is known). */
+export function jobYears({ start_year, end_year, is_current }: Years): string {
+  const end = is_current ? "now" : end_year;
+  if (start_year && end)
+    return start_year === end ? `${start_year}` : `${start_year} – ${end}`;
+  if (start_year) return `From ${start_year}`;
+  if (is_current) return "Now";
+  if (end_year) return `Until ${end_year}`;
+  return "";
+}
+
+/** "Engineer at Example Labs", or just the company. */
+export const workLine = (w: { company: string; role?: string | null }) =>
+  w.role ? `${w.role} at ${w.company}` : w.company;

@@ -94,6 +94,13 @@ Each item has my recommendation **in bold**. Reply only on the ones you disagree
 30. **Recently viewed** is stored in the browser's `localStorage` (per device) in v1. It's not auth data, so it doesn't conflict with the no-token-in-localStorage rule.
 31. **Formatting.** The spec lists ruff + black. **Keep both** (ruff lints, black formats). Ruff's own formatter could replace black later, but we'll stick to the spec.
 
+**People, round 2 (asked for on 2026-12-11, after Phase 2)**
+32. **Family and friends.** `person_family.relation` gains fiance, grandfather, grandmother, uncle, aunt, cousin, nephew, niece, in_law, friend and best_friend. Each entry gets an optional `note` and an optional `linked_person_id` (FK people, SET NULL) to that person's profile: typing a full name that is in the book links it. A person can't link to themselves.
+33. **Social profiles are contacts.** `person_contacts.kind` gains instagram, linkedin, facebook, tiktok, telegram and website. The server stores the bare handle (`@name`, `instagram.com/name/?hl=en` → `name`) and a full https URL for a website, so links are always right. The card list exposes `main_instagram`, and the profile shows Instagram as a fourth quick action.
+34. **Work history** is a new `person_jobs` table (company, role, start_year, end_year, is_current), replaced as a whole list like family. The server stores it current first, then most recent. The card shows the current job (`work`), and `q` also matches companies and roles.
+35. **Notes become a list.** A new `person_notes` table (text, pinned, timestamps) replaces `people.notes`; the migration moves every existing note over (blank ones dropped) and the downgrade joins them back. Pinned notes first, then newest. Deleting a note has Undo (decision 27). Quick add's `notes` still works: it becomes the first note.
+36. **Richer contact log.** `contact_logs` gains `kind` (call/meeting/message/other, default other) and `details` (long text). `text` stays the one-line summary. The composer offers the kind, summary, details and a date (default the server's today).
+
 **Added during Phase 2**
 32. **Display-only date comparisons on the client.** The due chip's colour (overdue / today / soon) and labels like "Tomorrow" compare a date with the **server's** today (`/api/meta`), never the device clock. That is presentation, not a rule: every list that decides *what* is overdue, due today, this week, waiting-late or a birthday still comes from the backend.
 
@@ -190,13 +197,15 @@ Conventions:
 ### People
 | table | fields | constraints / relations |
 |---|---|---|
-| **people** | id, full_name, nickname, birth_day null, birth_month null, birth_year null, photo_key null, notes, timestamps | CHECK day/month both null or both set, month 1–12, day 1–31 (full validity incl. Feb 29 checked in Pydantic); pg_trgm index on name |
-| **person_contacts** | id, person_id, kind (`email/phone`), label, value, value_e164 null, is_main, position | CASCADE; **partial unique (person_id, kind) WHERE is_main**, so only one main email and one main phone |
-| **person_family** | id, person_id, name, relation (`father/mother/brother/sister/spouse/child/other`), position | CASCADE |
+| **people** | id, full_name, nickname, birth_day null, birth_month null, birth_year null, photo_key null, timestamps (notes moved to person_notes, decision 35) | CHECK day/month both null or both set, month 1–12, day 1–31 (full validity incl. Feb 29 checked in Pydantic); pg_trgm index on name |
+| **person_contacts** | id, person_id, kind (`email/phone/instagram/linkedin/facebook/tiktok/telegram/website`, decision 33), label, value, value_e164 null, is_main, position | CASCADE; **partial unique (person_id, kind) WHERE is_main**, so only one main email and one main phone |
+| **person_family** | id, person_id, name, relation (see decision 32), note null, linked_person_id null, position | CASCADE; linked_person_id → people SET NULL |
+| **person_jobs** | id, person_id, company, role null, start_year null, end_year null, is_current, position | CASCADE; CHECK end ≥ start, current ⇒ no end, years 1900–2100 (decision 34) |
+| **person_notes** | id, person_id, text, pinned, timestamps | CASCADE; pinned first, then newest (decision 35) |
 | **person_tags** | id, person_id, kind (`hobby/like/dislike`), value | CASCADE; unique (person_id, kind, lower(value)); index (kind, lower(value)) for the tag filter + autocomplete |
 | **person_custom_fields** | id, person_id, label, value, position | CASCADE |
 | **person_spaces** | person_id, space_id | PK both; CASCADE both. No rows means the person is "Personal" |
-| **contact_logs** | id, person_id, date, text, created_at | CASCADE; index (person_id, date desc). "Last contacted" = max(date) |
+| **contact_logs** | id, person_id, date, kind (`call/meeting/message/other`), text (summary), details null, created_at | CASCADE; index (person_id, date desc). "Last contacted" = max(date) |
 
 ### Auth
 | table | fields | notes |
@@ -265,8 +274,9 @@ Mutating requests also check the `Origin` header as CSRF protection, on top of S
 
 **People**
 - `GET /api/people?q=&space_id=&tag=&tag_kind=&sort=name|birthday|last_contacted` · `POST /api/people` · `GET /api/people/{id}` (full profile + linked tasks and events) · `PATCH /api/people/{id}` · `DELETE /api/people/{id}`
-- Whole-list replace for the small collections: `PUT /api/people/{id}/contacts | family | tags | custom-fields | spaces`. Simple and atomic; it fits edit-in-place chip editors.
+- Whole-list replace for the small collections: `PUT /api/people/{id}/contacts | family | jobs | tags | custom-fields | spaces`. Simple and atomic; it fits edit-in-place chip editors.
 - `POST /api/people/{id}/logs` · `PATCH /api/contact-logs/{id}` · `DELETE /api/contact-logs/{id}`
+- `POST /api/people/{id}/notes` · `PATCH /api/person-notes/{id}` · `DELETE /api/person-notes/{id}` (decision 35)
 - `PUT /api/people/{id}/photo` (multipart) · `DELETE /api/people/{id}/photo` · `GET /api/people/{id}/photo` (protected, ETag caching)
 - `GET /api/people/tags?kind=&q=`: tag autocomplete
 

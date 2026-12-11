@@ -16,10 +16,41 @@ from pydantic import (
 from app.schemas.common import PatchModel, trimmed
 from app.schemas.events import EventOut
 from app.schemas.tasks import TaskOut
+from app.services.profiles import normalize_profile
 
-ContactKind = Literal["email", "phone"]
-Relation = Literal["father", "mother", "brother", "sister", "spouse", "child", "other"]
+ContactKind = Literal[
+    "email",
+    "phone",
+    "instagram",
+    "linkedin",
+    "facebook",
+    "tiktok",
+    "telegram",
+    "website",
+]
+Relation = Literal[
+    "father",
+    "mother",
+    "brother",
+    "sister",
+    "spouse",
+    "fiance",
+    "child",
+    "grandfather",
+    "grandmother",
+    "uncle",
+    "aunt",
+    "cousin",
+    "nephew",
+    "niece",
+    "in_law",
+    "friend",
+    "best_friend",
+    "other",
+]
 TagKind = Literal["hobby", "like", "dislike"]
+LogKind = Literal["call", "meeting", "message", "other"]
+Year = Annotated[int, Field(ge=1900, le=2100)]
 FullName = trimmed(120)
 Nickname = trimmed(60)
 Label = trimmed(50)
@@ -69,9 +100,11 @@ class ContactIn(BaseModel):
     is_main: bool = False
 
     @model_validator(mode="after")
-    def _valid_email(self) -> Self:
+    def _valid_value(self) -> Self:
         if self.kind == "email":
             self.value = _EMAIL.validate_python(self.value)
+        else:
+            self.value = normalize_profile(self.kind, self.value)
         return self
 
 
@@ -102,14 +135,50 @@ class ContactOut(BaseModel):
 
 
 class FamilyEntry(BaseModel):
-    model_config = ConfigDict(extra="forbid", from_attributes=True)
+    """A family member or friend: a name, the relation, an optional short note
+    ("mother's side") and an optional link to their own profile in the book."""
+
+    model_config = ConfigDict(extra="forbid")
     name: trimmed(120)
     relation: Relation
+    note: trimmed(80) | None = None
+    person_id: uuid.UUID | None = None
 
 
 class FamilyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     family: list[FamilyEntry]
+
+
+class JobEntry(BaseModel):
+    """Where they work or worked (decision 34)."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+    company: trimmed(120)
+    role: trimmed(120) | None = None
+    start_year: Year | None = None
+    end_year: Year | None = None
+    is_current: bool = False
+
+    @model_validator(mode="after")
+    def _years(self) -> Self:
+        if self.is_current and self.end_year is not None:
+            raise ValueError("A current job has no end year")
+        if self.start_year and self.end_year and self.end_year < self.start_year:
+            raise ValueError("The end year is before the start year")
+        return self
+
+
+class JobsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    jobs: list[JobEntry]
+
+
+class WorkOut(BaseModel):
+    """The current job, for the person card."""
+
+    company: str
+    role: str | None
 
 
 class TagEntry(BaseModel):
@@ -142,15 +211,26 @@ class SpacesIn(BaseModel):
 # --- Contact log ----------------------------------------------------------------
 
 
+Details = trimmed(10_000)
+
+
 class ContactLogCreate(BaseModel):
+    """How we talked, a one-line summary (text) and what was said (details)."""
+
     model_config = ConfigDict(extra="forbid")
     date: dt.date | None = None  # default: today (server time zone)
+    kind: LogKind = "other"
     text: trimmed(2000)
+    details: Details | None = None
 
 
 class ContactLogUpdate(PatchModel):
+    nullable = frozenset({"details"})
+
     date: dt.date | None = None
+    kind: LogKind | None = None
     text: trimmed(2000) | None = None
+    details: Details | None = None
 
 
 class ContactLogOut(BaseModel):
@@ -159,8 +239,37 @@ class ContactLogOut(BaseModel):
     id: uuid.UUID
     person_id: uuid.UUID
     date: dt.date
+    kind: LogKind
     text: str
+    details: str | None
     created_at: dt.datetime
+
+
+# --- Notes (decision 35) ---------------------------------------------------------
+
+NoteText = trimmed(10_000)
+
+
+class NoteCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: NoteText
+    pinned: bool = False
+
+
+class NoteUpdate(PatchModel):
+    text: NoteText | None = None
+    pinned: bool | None = None
+
+
+class NoteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    person_id: uuid.UUID
+    text: str
+    pinned: bool
+    created_at: dt.datetime
+    updated_at: dt.datetime
 
 
 # --- Person --------------------------------------------------------------------
@@ -174,9 +283,11 @@ class PersonCreate(BaseModel):
     full_name: FullName
     nickname: Nickname | None = None
     birthday: BirthdayIn | None = None
+    # Quick add: becomes the person's first note.
     notes: Notes | None = None
     contacts: list[ContactIn] = []
     family: list[FamilyEntry] = []
+    jobs: list[JobEntry] = []
     tags: list[TagEntry] = []
     custom_fields: list[CustomField] = []
     space_ids: list[uuid.UUID] = []
@@ -188,12 +299,11 @@ class PersonCreate(BaseModel):
 
 
 class PersonUpdate(PatchModel):
-    nullable = frozenset({"nickname", "birthday", "notes"})
+    nullable = frozenset({"nickname", "birthday"})
 
     full_name: FullName | None = None
     nickname: Nickname | None = None
     birthday: BirthdayIn | None = None
-    notes: Notes | None = None
 
 
 class MainPhone(BaseModel):
@@ -211,6 +321,8 @@ class PersonCard(BaseModel):
     birthday: PersonBirthdayOut | None
     main_email: str | None
     main_phone: MainPhone | None
+    main_instagram: str | None
+    work: WorkOut | None  # the current job, if any
     space_ids: list[uuid.UUID]
     tags: list[TagEntry]
     last_contacted: dt.date | None
@@ -224,9 +336,12 @@ class PersonOut(BaseModel):
     nickname: str | None
     photo_url: str | None
     birthday: PersonBirthdayOut | None
-    notes: str | None
+    main_instagram: str | None
+    work: WorkOut | None  # the current job, if any
+    notes: list[NoteOut]
     contacts: list[ContactOut]
     family: list[FamilyEntry]
+    jobs: list[JobEntry]
     tags: list[TagEntry]
     custom_fields: list[CustomField]
     space_ids: list[uuid.UUID]

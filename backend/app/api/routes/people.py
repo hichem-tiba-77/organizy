@@ -20,7 +20,12 @@ from app.schemas.people import (
     CustomFieldsIn,
     FamilyEntry,
     FamilyIn,
+    JobEntry,
+    JobsIn,
     MainPhone,
+    NoteCreate,
+    NoteOut,
+    NoteUpdate,
     PersonCard,
     PersonCreate,
     PersonOut,
@@ -29,6 +34,7 @@ from app.schemas.people import (
     TagEntry,
     TagsIn,
     TagSuggestion,
+    WorkOut,
 )
 from app.schemas.tasks import TaskOut
 from app.services import people as service
@@ -47,6 +53,28 @@ def _photo_url(person: Person) -> str | None:
     return f"/api/people/{person.id}/photo?v={version}"
 
 
+def _family(person: Person) -> list[FamilyEntry]:
+    return [
+        FamilyEntry(
+            name=f.name,
+            relation=f.relation,
+            note=f.note,
+            person_id=f.linked_person_id,
+        )
+        for f in person.family
+    ]
+
+
+def _main(person: Person, kind: str) -> str | None:
+    main = next((c for c in person.contacts if c.kind == kind and c.is_main), None)
+    return main.value if main else None
+
+
+def _work(person: Person) -> WorkOut | None:
+    job = service.current_job(person)
+    return WorkOut(company=job.company, role=job.role) if job else None
+
+
 def _card(person: Person, today: date) -> PersonCard:
     main = {c.kind: c for c in person.contacts if c.is_main}
     phone = main.get("phone")
@@ -60,6 +88,8 @@ def _card(person: Person, today: date) -> PersonCard:
         main_phone=(
             MainPhone(value=phone.value, e164=phone.value_e164) if phone else None
         ),
+        main_instagram=_main(person, "instagram"),
+        work=_work(person),
         space_ids=service.person_space_ids(person),
         tags=[TagEntry.model_validate(t) for t in person.tags],
         last_contacted=service.last_contacted(person),
@@ -73,9 +103,12 @@ def _profile(db, person: Person, today: date) -> PersonOut:
         nickname=person.nickname,
         photo_url=_photo_url(person),
         birthday=service.birthday_view(person, today),
-        notes=person.notes,
+        main_instagram=_main(person, "instagram"),
+        work=_work(person),
+        notes=[NoteOut.model_validate(n) for n in person.notes],
         contacts=[ContactOut.model_validate(c) for c in person.contacts],
-        family=[FamilyEntry.model_validate(f) for f in person.family],
+        family=_family(person),
+        jobs=[JobEntry.model_validate(j) for j in person.jobs],
         tags=[TagEntry.model_validate(t) for t in person.tags],
         custom_fields=[CustomField.model_validate(f) for f in person.custom_fields],
         space_ids=service.person_space_ids(person),
@@ -127,7 +160,7 @@ def tag_suggestions(
 
 @router.post("/people", response_model=PersonOut, status_code=status.HTTP_201_CREATED)
 def create_person(body: PersonCreate, db: DbDep, clock: ClockDep):
-    person = service.create_person(db, body.model_dump())
+    person = service.create_person(db, body.model_dump(), clock)
     return _profile(db, person, clock.today())
 
 
@@ -169,6 +202,12 @@ def replace_family(person_id: uuid.UUID, body: FamilyIn, db: DbDep, clock: Clock
     return _profile(db, service.replace_family(db, person_id, entries), clock.today())
 
 
+@router.put("/people/{person_id}/jobs", response_model=PersonOut, responses=NOT_FOUND)
+def replace_jobs(person_id: uuid.UUID, body: JobsIn, db: DbDep, clock: ClockDep):
+    entries = [j.model_dump() for j in body.jobs]
+    return _profile(db, service.replace_jobs(db, person_id, entries), clock.today())
+
+
 @router.put("/people/{person_id}/tags", response_model=PersonOut, responses=NOT_FOUND)
 def replace_tags(person_id: uuid.UUID, body: TagsIn, db: DbDep, clock: ClockDep):
     entries = [t.model_dump() for t in body.tags]
@@ -202,7 +241,15 @@ def replace_spaces(person_id: uuid.UUID, body: SpacesIn, db: DbDep, clock: Clock
     responses=NOT_FOUND,
 )
 def add_log(person_id: uuid.UUID, body: ContactLogCreate, db: DbDep, clock: ClockDep):
-    return service.add_log(db, clock, person_id, body.date, body.text)
+    return service.add_log(
+        db,
+        clock,
+        person_id,
+        body.date,
+        body.text,
+        kind=body.kind,
+        details=body.details,
+    )
 
 
 @router.patch(
@@ -219,6 +266,34 @@ def update_log(log_id: uuid.UUID, body: ContactLogUpdate, db: DbDep):
 )
 def delete_log(log_id: uuid.UUID, db: DbDep) -> Response:
     service.delete_log(db, log_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Notes -------------------------------------------------------------------------
+
+
+@router.post(
+    "/people/{person_id}/notes",
+    response_model=NoteOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=NOT_FOUND,
+)
+def add_note(person_id: uuid.UUID, body: NoteCreate, db: DbDep, clock: ClockDep):
+    return service.add_note(db, clock, person_id, body.text, body.pinned)
+
+
+@router.patch("/person-notes/{note_id}", response_model=NoteOut, responses=NOT_FOUND)
+def update_note(note_id: uuid.UUID, body: NoteUpdate, db: DbDep, clock: ClockDep):
+    return service.update_note(db, clock, note_id, body.changes())
+
+
+@router.delete(
+    "/person-notes/{note_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=NOT_FOUND,
+)
+def delete_note(note_id: uuid.UUID, db: DbDep) -> Response:
+    service.delete_note(db, note_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

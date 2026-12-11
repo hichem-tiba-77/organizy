@@ -22,9 +22,40 @@ from app.models._mixins import CreatedAt, Timestamps, UUIDPk, check_in
 if TYPE_CHECKING:
     from app.models.space import Space
 
-CONTACT_KINDS = ("email", "phone")
-FAMILY_RELATIONS = ("father", "mother", "brother", "sister", "spouse", "child", "other")
+# Social profiles store the handle (or a full URL for website), decision 33.
+CONTACT_KINDS = (
+    "email",
+    "phone",
+    "instagram",
+    "linkedin",
+    "facebook",
+    "tiktok",
+    "telegram",
+    "website",
+)
+# Family and friends (decision 32).
+FAMILY_RELATIONS = (
+    "father",
+    "mother",
+    "brother",
+    "sister",
+    "spouse",
+    "fiance",
+    "child",
+    "grandfather",
+    "grandmother",
+    "uncle",
+    "aunt",
+    "cousin",
+    "nephew",
+    "niece",
+    "in_law",
+    "friend",
+    "best_friend",
+    "other",
+)
 TAG_KINDS = ("hobby", "like", "dislike")
+LOG_KINDS = ("call", "meeting", "message", "other")
 
 
 # No rows for a person means "Personal".
@@ -72,7 +103,6 @@ class Person(UUIDPk, Timestamps, Base):
     # Storage key (core/storage.py), never a public URL: photos are served
     # through a protected route.
     photo_key: Mapped[str | None]
-    notes: Mapped[str | None]
 
     contacts: Mapped[list["PersonContact"]] = relationship(
         cascade="all, delete-orphan",
@@ -83,6 +113,17 @@ class Person(UUIDPk, Timestamps, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
         order_by="PersonFamily.position",
+        foreign_keys="PersonFamily.person_id",
+    )
+    jobs: Mapped[list["PersonJob"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="PersonJob.position",
+    )
+    notes: Mapped[list["PersonNote"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="(PersonNote.pinned.desc(), PersonNote.created_at.desc())",
     )
     tags: Mapped[list["PersonTag"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True
@@ -141,7 +182,52 @@ class PersonFamily(UUIDPk, Base):
     )
     name: Mapped[str]
     relation: Mapped[str]
+    note: Mapped[str | None]  # "mother's side", "from high school"
+    # Optional link to their own profile in the book. Deleting that person
+    # keeps this entry by name.
+    linked_person_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("people.id", ondelete="SET NULL"), index=True
+    )
     position: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
+class PersonJob(UUIDPk, Base):
+    """Work history (decision 34): where they work or worked, and as what."""
+
+    __tablename__ = "person_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "end_year IS NULL OR start_year IS NULL OR end_year >= start_year",
+            name="years_in_order",
+        ),
+        CheckConstraint(
+            "NOT (is_current AND end_year IS NOT NULL)", name="current_open"
+        ),
+        CheckConstraint("start_year BETWEEN 1900 AND 2100", name="start_year_range"),
+        CheckConstraint("end_year BETWEEN 1900 AND 2100", name="end_year_range"),
+    )
+
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("people.id", ondelete="CASCADE"), index=True
+    )
+    company: Mapped[str]
+    role: Mapped[str | None]
+    start_year: Mapped[int | None] = mapped_column(SmallInteger)
+    end_year: Mapped[int | None] = mapped_column(SmallInteger)
+    is_current: Mapped[bool] = mapped_column(default=False, server_default=false())
+    position: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
+class PersonNote(UUIDPk, Timestamps, Base):
+    """One of several notes about a person (decision 35). Pinned ones first."""
+
+    __tablename__ = "person_notes"
+
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("people.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str]
+    pinned: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class PersonTag(UUIDPk, Base):
@@ -179,15 +265,20 @@ class PersonCustomField(UUIDPk, Base):
 
 
 class ContactLog(UUIDPk, CreatedAt, Base):
-    """Short dated note. "Last contacted" = max(date) for the person."""
+    """A dated contact: how, a short summary (text) and optional details of
+    what was said (decision 36). "Last contacted" = max(date) for the person.
+    """
 
     __tablename__ = "contact_logs"
+    __table_args__ = (CheckConstraint(check_in("kind", LOG_KINDS), name="kind_valid"),)
 
     person_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("people.id", ondelete="CASCADE")
     )
     date: Mapped[date]
+    kind: Mapped[str] = mapped_column(default="other", server_default="other")
     text: Mapped[str]
+    details: Mapped[str | None]
 
 
 Index(

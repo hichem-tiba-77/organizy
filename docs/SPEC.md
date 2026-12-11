@@ -128,23 +128,28 @@ People are a separate section, linked to spaces, tasks and events.
 A personal contacts book for everyone I deal with: club members, Yacine Academy contacts, partners, friends and family.
 
 Person fields:
-- Basics: full name, nickname (optional), email, phone, birthday, photo (optional), notes
+- Basics: full name, nickname (optional), email, phone, birthday, photo (optional)
   - Birthday: day and month required, year optional (age is shown only if the year is known)
   - A Feb 29 birthday is shown on Feb 28 in non-leap years
   - A person can have several emails/phones, each with a label (personal, work…), one marked as main
-- Family: a list of entries, each with a name and a relation (father, mother, brother, sister, spouse, child, other); covers parents and siblings with no fixed limit
+  - Social profiles: Instagram, LinkedIn, Facebook, TikTok, Telegram and a website. Paste a handle or a link; the handle is kept and the app links to the profile. Instagram is a quick action next to Call / WhatsApp / Email (decided 2026-12-11)
+- Family and friends: a list of entries, each with a name, a relation and an optional short note ("mother's side"); covers family, extended family and friends with no fixed limit (decided 2026-12-11)
+  - Relations: father, mother, brother, sister, spouse, fiancé(e), child, grandfather, grandmother, uncle, aunt, cousin, nephew, niece, in-law, friend, best friend, other
+  - An entry can link to that person's own profile in the book (never to themselves); deleting the linked person keeps the entry by name
+- Work: where they work or worked: company, role, start and end year, "works here now". The current job shows on the person card and header, and search matches companies and roles (decided 2026-12-11)
+- Notes: several dated notes per person, editable, deletable with Undo; important ones can be pinned to the top (decided 2026-12-11)
 - Hobbies: tag list
 - Likes: tag list (e.g. food they prefer)
 - Dislikes: tag list (e.g. food they hate)
-- Custom fields: label + value pairs, for anything else (e.g. "Study year: 3rd", "Instagram: @…"), so new info doesn't need a database change
+- Custom fields: label + value pairs, for anything else (e.g. "Study year: 3rd", "City: Algiers"), so new info doesn't need a database change
 - Spaces: a person can be linked to zero or more spaces (e.g. Horizon, Yacine Academy); people with no space are "Personal"
 
 Contact log:
-- Short dated notes per person (date + text), e.g. "Nov 20 — talked about the LabLabee partnership"
+- Dated entries per person: how we talked (call / meeting / message / other), a one-line summary, and optional details of what was said, decisions and next steps, e.g. "Nov 20 · Meeting — LabLabee partnership" + details. The date defaults to today and can be changed to log a past conversation (decided 2026-12-11)
 - "Last contacted" date = date of the latest log entry, shown on the person card
 
 People pages:
-- People list: search by name, filter by space, filter by tag (hobby/like/dislike), sort by name / upcoming birthday / last contacted
+- People list: search by name, nickname, company or role, filter by space, filter by tag (hobby/like/dislike), sort by name / upcoming birthday / last contacted
 - Person page: all fields, family, tags, custom fields, contact log, and the tasks and events linked to this person
 - Add / edit / delete a person (delete asks for confirmation; tasks and events are kept and only lose the link; a task "waiting on" that person keeps the person's name as free text)
 

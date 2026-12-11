@@ -2,15 +2,20 @@
 
 import {
   ArrowLeft,
+  Briefcase,
   Cake,
   Calendar,
   Camera,
+  ChevronDown,
   ImageOff,
+  Link2,
   Mail,
   MessageCircle,
   MoreVertical,
   Pencil,
   Phone,
+  Pin,
+  PinOff,
   Star,
   Trash2,
   Users,
@@ -38,33 +43,49 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InstagramIcon } from "@/components/brand-icons";
+import { DateField } from "@/components/date-field";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EventDialog } from "@/features/events/event-dialog";
-import { useToday } from "@/features/meta/api";
+import { useMeta, useToday } from "@/features/meta/api";
 import { useSpaceMap } from "@/features/spaces/api";
 import { eventTimeRange } from "@/features/today/logic";
 import {
   ApiError,
   type ContactLog,
   type EventItem,
+  type LogKind,
   type Person,
+  type PersonNote,
 } from "@/lib/api";
-import { formatAgo, formatShortDate } from "@/lib/dates";
+import { formatAgo, formatShortDate, localDate } from "@/lib/dates";
 import { useOpenPanel } from "@/lib/panel";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { cn } from "@/lib/utils";
 
 import {
   useAddLog,
+  useAddNote,
   useDeleteLog,
+  useDeleteNote,
   useDeletePerson,
   useDeletePhoto,
   useReplace,
   useUpdateLog,
+  useUpdateNote,
   useUpdatePerson,
+  usePeople,
   usePerson,
   useUploadPhoto,
+  type LogDraft,
 } from "./api";
+import {
+  CONTACT_META,
+  LOG_META,
+  logMeta,
+  type IconType,
+} from "./contact-kinds";
 import {
   BirthdayFields,
   birthdayDraftOf,
@@ -72,15 +93,23 @@ import {
   ContactsEditor,
   CustomFieldsEditor,
   FamilyEditor,
+  jobDraftOf,
+  JobsEditor,
+  jobsFromDrafts,
   SpacesToggle,
   TAG_KINDS,
   TagRow,
   type BirthdayDraft,
+  type JobDraft,
 } from "./editors";
 import {
   birthdayLabel,
   contactLinks,
-  telHref,
+  jobYears,
+  profileHref,
+  profileText,
+  relationLabel,
+  workLine,
   type ContactDraft,
 } from "./logic";
 
@@ -149,17 +178,58 @@ function QuickAction({
 }: {
   href: string | null;
   label: string;
-  icon: typeof Phone;
+  icon: IconType;
 }) {
   if (!href) return null;
+  return (
+    // Phone: icon over label, so four fit in a row; a pill from sm up.
+    <a
+      href={href}
+      target={href.startsWith("http") ? "_blank" : undefined}
+      rel="noreferrer"
+      className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl bg-primary-soft px-2 text-micro font-semibold text-primary-soft-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-12 sm:flex-none sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-meta lg:h-10"
+    >
+      <Icon className="size-5 shrink-0 sm:size-4" aria-hidden />
+      <span className="truncate">{label}</span>
+    </a>
+  );
+}
+
+/** One contact: its icon, how it reads, and a tap that calls, mails or opens it. */
+function ContactRow({
+  contact: c,
+  several,
+}: {
+  contact: Person["contacts"][number];
+  /** More than one of this kind: then the main one gets its star. */
+  several: boolean;
+}) {
+  const meta = CONTACT_META[c.kind];
+  const Icon = meta.icon;
+  const href = profileHref(c.kind, c.value, c.value_e164);
+  const social = c.kind !== "phone" && c.kind !== "email";
   return (
     <a
       href={href}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
-      className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary-soft px-4 text-meta font-semibold text-primary-soft-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-none lg:h-10"
+      className="-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
-      <Icon className="size-4" aria-hidden /> {label}
+      <Icon className="size-4 shrink-0 text-muted-text" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">
+        <span className="sr-only">{meta.label}: </span>
+        {profileText(c.kind, c.value)}
+      </span>
+      {(c.label || social) && (
+        <span className={muted}>{c.label ?? meta.label}</span>
+      )}
+      {c.is_main && several && (
+        <Star
+          className="size-4 fill-current text-primary"
+          role="img"
+          aria-label="Main"
+        />
+      )}
     </a>
   );
 }
@@ -258,7 +328,9 @@ function Header({
 }) {
   const update = useUpdatePerson(person.id);
   const spaces = useSpaceMap();
+  const job = person.work;
   const main = {
+    main_instagram: person.main_instagram,
     main_phone: (() => {
       const c =
         person.contacts.find((c) => c.kind === "phone" && c.is_main) ??
@@ -330,6 +402,15 @@ function Header({
             className={muted}
             onSave={(v) => update.mutate({ nickname: v || null })}
           />
+          {job && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text">
+              <Briefcase
+                className="size-3.5 shrink-0 text-muted-text"
+                aria-hidden
+              />
+              <span className="min-w-0 truncate">{workLine(job)}</span>
+            </p>
+          )}
           <button
             type="button"
             onClick={onEditAbout}
@@ -355,7 +436,7 @@ function Header({
           </button>
         </div>
       </div>
-      {(links.call || links.email) && (
+      {(links.call || links.email || links.instagram) && (
         <div className="flex gap-2">
           <QuickAction href={links.call} label="Call" icon={Phone} />
           <QuickAction
@@ -364,48 +445,467 @@ function Header({
             icon={MessageCircle}
           />
           <QuickAction href={links.email} label="Email" icon={Mail} />
+          <QuickAction
+            href={links.instagram}
+            label="Instagram"
+            icon={InstagramIcon}
+          />
         </div>
       )}
     </header>
   );
 }
 
-// --- Contact log -------------------------------------------------------------------
+// --- Contact log (decision 36) -------------------------------------------------------
+
+/** Call / Meeting / Message / Other, as one row of chips (a radio group). */
+function KindChips({
+  value,
+  onChange,
+}: {
+  value: LogKind;
+  onChange: (kind: LogKind) => void;
+}) {
+  return (
+    // Four equal tiles, icon over label: one row at any width.
+    <div
+      role="radiogroup"
+      aria-label="How you talked"
+      className="grid grid-cols-4 gap-1.5"
+    >
+      {LOG_META.map(({ kind, label, icon: Icon }, i) => {
+        const on = value === kind;
+        return (
+          <button
+            key={kind}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            // One Tab stop; arrow keys move the choice (a radio group).
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(kind)}
+            onKeyDown={(e) => {
+              const step =
+                e.key === "ArrowRight" || e.key === "ArrowDown"
+                  ? 1
+                  : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                    ? -1
+                    : 0;
+              if (!step) return;
+              e.preventDefault();
+              const next = (i + step + LOG_META.length) % LOG_META.length;
+              onChange(LOG_META[next].kind);
+              const tiles =
+                e.currentTarget.parentElement?.querySelectorAll("button");
+              tiles?.[next]?.focus();
+            }}
+            className={cn(
+              "flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-micro font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-12",
+              on
+                ? "border-transparent bg-primary-soft text-primary-soft-fg"
+                : "border-subtle bg-surface text-muted-text hover:text-text",
+            )}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden />
+            <span className="max-w-full truncate">{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+type LogFormValue = {
+  kind: LogKind;
+  text: string;
+  details: string;
+  date: string | null;
+};
+
+/**
+ * How, when, a one-line summary and the details of what was said. Used to log
+ * a new contact and to edit one. No date means the server's today.
+ */
+function LogForm({
+  initial,
+  today,
+  submitLabel,
+  pending,
+  onSubmit,
+  inSheet,
+  collapsible,
+}: {
+  initial: LogFormValue;
+  today: string | undefined;
+  submitLabel: string;
+  pending?: boolean;
+  onSubmit: (value: LogFormValue) => Promise<unknown>;
+  /** In the edit sheet: the actions stick to the bottom. */
+  inSheet?: boolean;
+  /** On the page: one line until you start, so the history stays close. */
+  collapsible?: boolean;
+}) {
+  const [value, setValue] = useState(initial);
+  const [open, setOpen] = useState(!collapsible);
+  const set = (patch: Partial<LogFormValue>) =>
+    setValue((v) => ({ ...v, ...patch }));
+  const dayLabel =
+    !value.date || value.date === today
+      ? "Today"
+      : today
+        ? formatShortDate(value.date, today)
+        : value.date;
+  const close = () => {
+    setValue(initial);
+    if (collapsible) setOpen(false);
+  };
+  const submit = () => {
+    if (!value.text.trim() || pending) return;
+    onSubmit(value)
+      .then(close)
+      .catch(() => {}); // keep what was typed; the error toast says why
+  };
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && collapsible && open) {
+          e.stopPropagation();
+          close();
+        }
+      }}
+    >
+      <Input
+        value={value.text}
+        onChange={(e) => set({ text: e.target.value })}
+        onFocus={() => setOpen(true)}
+        maxLength={2000}
+        placeholder={
+          open ? "What did you talk about?" : "Log a call, meeting or message…"
+        }
+        aria-label="Summary"
+        className="text-text"
+      />
+      {open && (
+        <>
+          <KindChips value={value.kind} onChange={(kind) => set({ kind })} />
+          <Textarea
+            value={value.details}
+            onChange={(e) => set({ details: e.target.value })}
+            rows={3}
+            maxLength={10000}
+            placeholder="Details: what was said, decisions, next steps (optional)"
+            aria-label="Details"
+            className="resize-y text-text"
+          />
+          <div
+            className={cn("flex items-center gap-2", inSheet && sheetActions)}
+          >
+            <DateField
+              value={value.date ?? today ?? null}
+              onChange={(date) => set({ date })}
+              today={today}
+              label="Date"
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                className="gap-1.5 text-muted-text"
+                aria-label={`Date: ${dayLabel}`}
+              >
+                <Calendar /> {dayLabel} <ChevronDown className="opacity-60" />
+              </Button>
+            </DateField>
+            {collapsible && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ml-auto text-muted-text"
+                onClick={close}
+              >
+                Cancel
+              </Button>
+            )}
+            <Button
+              type="submit"
+              size={inSheet ? "lg" : "default"}
+              className={cn("max-lg:flex-1", !collapsible && "ml-auto")}
+              disabled={!value.text.trim() || pending}
+            >
+              {submitLabel}
+            </Button>
+          </div>
+        </>
+      )}
+    </form>
+  );
+}
+
+const draftOf = (v: LogFormValue): LogDraft => ({
+  kind: v.kind,
+  text: v.text.trim(),
+  details: v.details.trim() || null,
+  ...(v.date ? { date: v.date } : {}),
+});
+
+/** Long details fold after a few lines, with Show more. */
+function Details({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 220 || text.split("\n").length > 4;
+  return (
+    <div className="mt-1">
+      <p
+        className={cn(
+          "text-body break-words whitespace-pre-line text-text",
+          long && !open && "line-clamp-4",
+        )}
+      >
+        {text}
+      </p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="-mx-1 min-h-12 rounded-md px-1 text-meta font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
+        >
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
 
 function LogEntry({
   personId,
   log,
   today,
+  onEdit,
 }: {
   personId: string;
   log: ContactLog;
   today: string | undefined;
+  onEdit: () => void;
 }) {
-  const update = useUpdateLog(personId);
   const remove = useDeleteLog(personId);
   const day = today ? formatShortDate(log.date, today) : log.date;
+  const meta = logMeta(log.kind);
+  const Icon = meta.icon;
   return (
-    <li className="relative flex gap-3 pl-4 before:absolute before:top-1.5 before:-left-[4.5px] before:size-2 before:rounded-full before:bg-primary">
+    <li className="relative flex gap-1 pl-6">
+      <span
+        className="absolute top-0 -left-3 grid size-6 place-items-center rounded-full bg-primary-soft text-primary-soft-fg ring-4 ring-surface"
+        aria-hidden
+      >
+        <Icon className="size-3.5" />
+      </span>
       <div className="min-w-0 flex-1">
-        <p className={cn(muted, "tabular-nums")}>{day}</p>
+        <p className={cn(muted, "tabular-nums")}>
+          {meta.label} · {day}
+        </p>
+        <p className="text-body font-medium break-words">{log.text}</p>
+        {log.details && <Details text={log.details} />}
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Edit or delete the ${log.kind === "other" ? "entry" : meta.label.toLowerCase()} on ${day}`}
+            className="-mt-3 shrink-0 text-muted-text"
+          >
+            <MoreVertical />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className="min-h-12 lg:min-h-8" onSelect={onEdit}>
+            <Pencil /> Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-12 lg:min-h-8"
+            onSelect={() => {
+              const toastId = `log-deleted-${log.id}`;
+              const undo = remove(log, () => toast.dismiss(toastId));
+              toast("Entry deleted", {
+                id: toastId,
+                action: {
+                  label: "Undo",
+                  onClick: () => {
+                    if (!undo()) toast.error("Already deleted");
+                  },
+                },
+              });
+            }}
+          >
+            <Trash2 /> Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  );
+}
+
+const EMPTY_LOG: LogFormValue = {
+  kind: "call",
+  text: "",
+  details: "",
+  date: null,
+};
+
+function ContactLogSection({
+  person,
+  today,
+}: {
+  person: Person;
+  today: string | undefined;
+}) {
+  const add = useAddLog(person.id);
+  const update = useUpdateLog(person.id);
+  const [editing, setEditing] = useState<ContactLog | null>(null);
+  return (
+    <Section
+      title="Contact log"
+      meta={
+        person.last_contacted && today
+          ? `Last ${formatAgo(person.last_contacted, today)}`
+          : undefined
+      }
+    >
+      <div className="mb-5">
+        <LogForm
+          initial={EMPTY_LOG}
+          today={today}
+          submitLabel="Log it"
+          collapsible
+          pending={add.isPending}
+          onSubmit={(v) => add.mutateAsync(draftOf(v))}
+        />
+      </div>
+      {person.contact_logs.length === 0 ? (
+        <p className={muted}>
+          Nothing logged yet. Note calls, meetings and messages here.
+        </p>
+      ) : (
+        <ol className="ml-3 flex flex-col gap-5 border-l border-subtle">
+          {person.contact_logs.map((log) => (
+            <LogEntry
+              key={log.id}
+              personId={person.id}
+              log={log}
+              today={today}
+              onEdit={() => setEditing(log)}
+            />
+          ))}
+        </ol>
+      )}
+      <ResponsiveDialog
+        open={editing !== null}
+        onOpenChange={(open) => !open && setEditing(null)}
+        title="Edit entry"
+      >
+        {editing && (
+          <LogForm
+            key={editing.id}
+            initial={{
+              kind: editing.kind,
+              text: editing.text,
+              details: editing.details ?? "",
+              date: editing.date,
+            }}
+            today={today}
+            submitLabel="Save"
+            inSheet
+            onSubmit={(v) => {
+              const log = editing;
+              setEditing(null);
+              // Shows at once; rolls back with a toast if it fails.
+              update.mutate({ log, patch: draftOf(v) });
+              return Promise.resolve();
+            }}
+          />
+        )}
+      </ResponsiveDialog>
+    </Section>
+  );
+}
+
+// --- Notes (decision 35) ---------------------------------------------------------------
+
+function NoteCard({
+  personId,
+  note,
+  today,
+}: {
+  personId: string;
+  note: PersonNote;
+  today: string | undefined;
+}) {
+  const update = useUpdateNote(personId);
+  const remove = useDeleteNote(personId);
+  const tz = useMeta().data?.timezone;
+  const day =
+    tz && today ? formatShortDate(localDate(note.created_at, tz), today) : null;
+  return (
+    <li
+      className={cn(
+        "flex gap-1 rounded-lg py-2 pr-1 pl-3",
+        note.pinned
+          ? "bg-primary-soft text-primary-soft-fg"
+          : "bg-surface-sunken dark:bg-surface-raised",
+      )}
+    >
+      <div className="min-w-0 flex-1 py-1">
         <InlineText
-          value={log.text}
+          value={note.text}
           label="Note"
           multiline
-          maxLength={2000}
-          onSave={(text) => update.mutate({ log, patch: { text } })}
-          className="text-body"
+          maxLength={10000}
+          onSave={(text) => update.mutate({ note, patch: { text } })}
+          className="w-full text-body break-words whitespace-pre-line"
         />
+        {day && (
+          <p
+            className={cn(
+              "mt-1 flex items-center gap-1 text-meta",
+              note.pinned ? "opacity-80" : "text-muted-text",
+            )}
+          >
+            {note.pinned && <Pin className="size-3" aria-hidden />}
+            {note.pinned ? "Pinned · " : ""}
+            {day}
+          </p>
+        )}
       </div>
       <Button
         variant="ghost"
         size="icon"
-        aria-label={`Delete note from ${day}`}
-        className="shrink-0 text-muted-text"
+        aria-pressed={note.pinned}
+        aria-label={note.pinned ? "Unpin note" : "Pin note"}
+        className={cn(
+          "shrink-0",
+          note.pinned ? "text-primary-soft-fg" : "text-muted-text",
+        )}
+        onClick={() => update.mutate({ note, patch: { pinned: !note.pinned } })}
+      >
+        {note.pinned ? <PinOff /> : <Pin />}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Delete note"
+        className={cn(
+          "shrink-0",
+          note.pinned ? "text-primary-soft-fg" : "text-muted-text",
+        )}
         onClick={() => {
-          const toastId = `log-deleted-${log.id}`;
-          const undo = remove(log, () => toast.dismiss(toastId));
-          toast.success("Note deleted", {
+          const toastId = `note-deleted-${note.id}`;
+          const undo = remove(note, () => toast.dismiss(toastId));
+          toast("Note deleted", {
             id: toastId,
             action: {
               label: "Undo",
@@ -422,79 +922,213 @@ function LogEntry({
   );
 }
 
-function ContactLogSection({
+function NotesSection({
   person,
   today,
 }: {
   person: Person;
   today: string | undefined;
 }) {
-  const add = useAddLog(person.id);
+  const add = useAddNote(person.id);
   const [text, setText] = useState("");
+  // One line until you start writing, so the notes themselves come first.
+  const [open, setOpen] = useState(false);
   const save = () => {
     const value = text.trim();
-    if (!value) return;
+    if (!value || add.isPending) return;
     setText("");
-    // No date: the server logs it on its today.
-    add.mutateAsync({ text: value }).catch(() => setText((t) => t || value));
+    setOpen(false);
+    add.mutateAsync({ text: value }).catch(() => {
+      setText((t) => t || value);
+      setOpen(true);
+    });
   };
   return (
     <Section
-      title="Contact log"
-      meta={
-        person.last_contacted && today
-          ? `Last ${formatAgo(person.last_contacted, today)}`
-          : undefined
-      }
+      title="Notes"
+      meta={person.notes.length > 1 ? `${person.notes.length}` : undefined}
     >
       <form
-        className="mb-4 flex flex-col gap-2"
+        className="mb-3 flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           save();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            e.stopPropagation();
+            setText("");
+            setOpen(false);
+          }
         }}
       >
         <Textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              save();
-            }
-          }}
-          rows={2}
-          maxLength={2000}
-          placeholder="What did you talk about?"
+          onFocus={() => setOpen(true)}
+          rows={open ? 3 : 1}
+          maxLength={10000}
+          placeholder={open ? "Anything worth remembering" : "Add a note…"}
           aria-label="New note"
-          className="resize-none text-text"
+          className={cn(
+            "text-text",
+            open ? "resize-y" : "min-h-12 resize-none lg:min-h-9",
+          )}
         />
-        <Button
-          type="submit"
-          variant="outline"
-          className="self-end max-lg:self-stretch"
-          disabled={!text.trim() || add.isPending}
-        >
-          Log it
-        </Button>
+        {open && (
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-muted-text"
+              onClick={() => {
+                setText("");
+                setOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="max-lg:flex-1"
+              disabled={!text.trim() || add.isPending}
+            >
+              Add note
+            </Button>
+          </div>
+        )}
       </form>
-      {person.contact_logs.length === 0 ? (
-        <p className={muted}>No notes yet. Log calls and meetings here.</p>
+      {person.notes.length === 0 ? (
+        <p className={muted}>
+          No notes yet. Pin the important ones to the top.
+        </p>
       ) : (
-        <ol className="flex flex-col gap-3 border-l border-subtle">
-          {person.contact_logs.map((log) => (
-            <LogEntry
-              key={log.id}
+        <ul className="flex flex-col gap-2">
+          {person.notes.map((note) => (
+            <NoteCard
+              key={note.id}
               personId={person.id}
-              log={log}
+              note={note}
               today={today}
             />
           ))}
-        </ol>
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+// --- Family and friends (decision 32), work (decision 34) ---------------------------
+
+function FamilySection({
+  person,
+  onEdit,
+}: {
+  person: Person;
+  onEdit: () => void;
+}) {
+  const row = "-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2";
+  return (
+    <Section
+      title="Family and friends"
+      editLabel="Edit family and friends"
+      onEdit={onEdit}
+    >
+      {person.family.length === 0 ? (
+        <p className={muted}>Parents, cousins, close friends…</p>
+      ) : (
+        <ul className="flex flex-col">
+          {person.family.map((f, i) => {
+            const body = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <span className="truncate">{f.name}</span>
+                    {f.person_id && (
+                      <Link2
+                        className="size-3.5 shrink-0 text-primary"
+                        role="img"
+                        aria-label="In your book"
+                      />
+                    )}
+                  </span>
+                  {f.note && (
+                    <span className={cn(muted, "block truncate")}>
+                      {f.note}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 rounded-full bg-surface-sunken px-2.5 py-0.5 text-micro font-medium text-muted-text dark:bg-surface-raised">
+                  {relationLabel(f.relation)}
+                </span>
+              </>
+            );
+            return (
+              <li key={i}>
+                {f.person_id ? (
+                  <Link
+                    href={`/people/${f.person_id}`}
+                    className={cn(
+                      row,
+                      "hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    )}
+                  >
+                    {body}
+                  </Link>
+                ) : (
+                  <div className={row}>{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function WorkSection({
+  person,
+  onEdit,
+}: {
+  person: Person;
+  onEdit: () => void;
+}) {
+  return (
+    <Section title="Work" onEdit={onEdit}>
+      {person.jobs.length === 0 ? (
+        <p className={muted}>Where they work or worked, and as what.</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {person.jobs.map((j, i) => {
+            const years = jobYears(j);
+            return (
+              <li key={i} className="flex gap-3">
+                <span
+                  className={cn(
+                    "mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg",
+                    j.is_current
+                      ? "bg-primary-soft text-primary-soft-fg"
+                      : "bg-surface-sunken text-muted-text dark:bg-surface-raised",
+                  )}
+                  aria-hidden
+                >
+                  <Briefcase className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium break-words">
+                    {j.role ?? j.company}
+                  </p>
+                  <p className={cn(muted, "break-words")}>
+                    {[j.role ? j.company : null, years]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Section>
   );
@@ -502,7 +1136,7 @@ function ContactLogSection({
 
 // --- Edit sheets -------------------------------------------------------------------
 
-type Editing = "about" | "contacts" | "family" | "fields" | null;
+type Editing = "about" | "contacts" | "family" | "jobs" | "fields" | null;
 
 const sheetActions =
   "sticky bottom-0 flex bg-surface pt-2 max-lg:-mx-4 max-lg:-mb-4 max-lg:border-t max-lg:border-subtle max-lg:px-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]";
@@ -593,6 +1227,42 @@ function ListForm<T>({
   );
 }
 
+function JobsForm({
+  initial,
+  save,
+  onDone,
+}: {
+  initial: JobDraft[];
+  save: (jobs: Person["jobs"]) => Promise<unknown>;
+  onDone: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const [pending, setPending] = useState(false);
+  const parsed = jobsFromDrafts(value);
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!parsed.ok) return;
+        setPending(true);
+        save(parsed.value)
+          .then(onDone)
+          .catch(() => {})
+          .finally(() => setPending(false));
+      }}
+    >
+      <JobsEditor value={value} onChange={setValue} />
+      {!parsed.ok && (
+        <p role="alert" className="-mt-2 text-meta text-danger-soft-fg">
+          {parsed.error}
+        </p>
+      )}
+      <SaveBar disabled={pending || !parsed.ok} />
+    </form>
+  );
+}
+
 function EditSheet({
   person,
   editing,
@@ -604,11 +1274,14 @@ function EditSheet({
 }) {
   const contacts = useReplace(person.id, "contacts");
   const family = useReplace(person.id, "family");
+  const jobs = useReplace(person.id, "jobs");
+  const book = usePeople().data ?? [];
   const fields = useReplace(person.id, "custom-fields");
   const titles = {
     about: "Birthday and spaces",
     contacts: "Contacts",
-    family: "Family",
+    family: "Family and friends",
+    jobs: "Work",
     fields: "More info",
   };
   return (
@@ -643,13 +1316,29 @@ function EditSheet({
           clean={(items) =>
             items
               .filter((f) => f.name.trim())
-              .map((f) => ({ ...f, name: f.name.trim() }))
+              .map((f) => ({
+                ...f,
+                // Linked: their name as the book spells it.
+                name:
+                  book.find((p) => p.id === f.person_id)?.full_name ??
+                  f.name.trim(),
+                note: f.note?.trim() || null,
+              }))
           }
           save={(items) => family.mutateAsync(items)}
           onDone={onClose}
         >
-          {(value, set) => <FamilyEditor value={value} onChange={set} />}
+          {(value, set) => (
+            <FamilyEditor value={value} onChange={set} selfId={person.id} />
+          )}
         </ListForm>
+      )}
+      {editing === "jobs" && (
+        <JobsForm
+          initial={person.jobs.map(jobDraftOf)}
+          save={(items) => jobs.mutateAsync(items)}
+          onDone={onClose}
+        />
       )}
       {editing === "fields" && (
         <ListForm
@@ -787,7 +1476,6 @@ export function PersonView({ id }: { id: string }) {
   const [editing, setEditing] = useState<Editing>(null);
   const [confirming, setConfirming] = useState(false);
   const remove = useDeletePerson(id);
-  const update = useUpdatePerson(id);
   const person = query.data;
   useForgetIfMissing(
     "person",
@@ -835,93 +1523,77 @@ export function PersonView({ id }: { id: string }) {
         onEditAbout={() => setEditing("about")}
         onDelete={() => setConfirming(true)}
       />
-      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-        <div className="flex flex-col gap-3">
-          <Section title="Contacts" onEdit={() => setEditing("contacts")}>
-            {person.contacts.length === 0 ? (
-              <p className={muted}>No phone or email yet.</p>
-            ) : (
-              <ul className="flex flex-col">
-                {person.contacts.map((c, i) => (
-                  <li key={i}>
-                    <a
-                      href={
-                        c.kind === "email"
-                          ? `mailto:${c.value}`
-                          : telHref(c.value, c.value_e164)
-                      }
-                      className="-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      {c.kind === "email" ? (
-                        <Mail className="size-4 text-muted-text" aria-hidden />
-                      ) : (
-                        <Phone className="size-4 text-muted-text" aria-hidden />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{c.value}</span>
-                      {c.label && <span className={muted}>{c.label}</span>}
-                      {c.is_main && (
-                        <Star
-                          className="size-4 fill-current text-primary"
-                          role="img"
-                          aria-label="Main"
-                        />
-                      )}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-          <TagsSection person={person} />
-          <Section title="Notes">
-            <InlineText
-              value={person.notes ?? ""}
-              label="Notes"
-              placeholder="Anything worth remembering"
-              multiline
-              allowEmpty
-              maxLength={5000}
-              onSave={(v) => update.mutate({ notes: v || null })}
-              className="w-full text-body"
-            />
-          </Section>
+      {/*
+        Desktop: two columns. Phone: one list in reading order (the columns
+        dissolve with `contents` and each section takes its `order`): contacts,
+        work, family, notes, contact log, then tags and more info.
+        min-w-0: a wide child (a long word, the chips) never widens the page.
+      */}
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
+          <div className="min-w-0 max-lg:order-1">
+            <Section title="Contacts" onEdit={() => setEditing("contacts")}>
+              {person.contacts.length === 0 ? (
+                <p className={muted}>No phone or email yet.</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {person.contacts.map((c, i) => (
+                    <li key={i}>
+                      <ContactRow
+                        contact={c}
+                        several={
+                          person.contacts.filter((o) => o.kind === c.kind)
+                            .length > 1
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          </div>
+          <div className="min-w-0 max-lg:order-2">
+            <WorkSection person={person} onEdit={() => setEditing("jobs")} />
+          </div>
+          <div className="min-w-0 max-lg:order-6">
+            <TagsSection person={person} />
+          </div>
+          <div className="min-w-0 max-lg:order-4">
+            <NotesSection person={person} today={today} />
+          </div>
         </div>
-        <div className="flex flex-col gap-3">
-          <Section title="Family" onEdit={() => setEditing("family")}>
-            {person.family.length === 0 ? (
-              <p className={muted}>No family members yet.</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {person.family.map((f, i) => (
-                  <li key={i} className="flex items-baseline gap-2">
-                    <span className="font-medium">{f.name}</span>
-                    <span className={cn(muted, "capitalize")}>
-                      {f.relation}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-          <Section
-            title="More info"
-            editLabel="Edit custom fields"
-            onEdit={() => setEditing("fields")}
-          >
-            {person.custom_fields.length === 0 ? (
-              <p className={muted}>Add anything else: study year, Instagram…</p>
-            ) : (
-              <dl className="flex flex-col gap-2">
-                {person.custom_fields.map((f, i) => (
-                  <div key={i} className="flex flex-col">
-                    <dt className={muted}>{f.label}</dt>
-                    <dd className="break-words">{f.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </Section>
-          <ContactLogSection person={person} today={today} />
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
+          <div className="min-w-0 max-lg:order-3">
+            <FamilySection
+              person={person}
+              onEdit={() => setEditing("family")}
+            />
+          </div>
+          <div className="min-w-0 max-lg:order-7">
+            <Section
+              title="More info"
+              editLabel="Edit custom fields"
+              onEdit={() => setEditing("fields")}
+            >
+              {person.custom_fields.length === 0 ? (
+                <p className={muted}>
+                  Anything else: study year, city, languages…
+                </p>
+              ) : (
+                <dl className="flex flex-col gap-2">
+                  {person.custom_fields.map((f, i) => (
+                    <div key={i} className="flex flex-col">
+                      <dt className={muted}>{f.label}</dt>
+                      <dd className="break-words">{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </Section>
+          </div>
+          <div className="min-w-0 max-lg:order-5">
+            <ContactLogSection person={person} today={today} />
+          </div>
         </div>
       </div>
       <div className="mt-3 flex flex-col gap-3">

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Briefcase,
   Cake,
   Mail,
   MessageCircle,
@@ -42,9 +43,10 @@ import {
 import {
   birthdayLabel,
   contactLinks,
-  peopleFilterFromParams,
   type PeopleFilter,
+  peopleFilterFromParams,
   type PeopleSort,
+  workLine,
 } from "./logic";
 
 /** Write filters to the URL (replace: no Back entry per keystroke). */
@@ -144,7 +146,7 @@ function SearchBox({ value }: { value: string }) {
         type="search"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Search by name or nickname"
+        placeholder="Search names, companies, roles"
         aria-label="Search people"
         enterKeyHint="search"
         className="pl-9 text-text"
@@ -295,6 +297,12 @@ function PersonCardView({
             {person.nickname && (
               <span className="block truncate text-meta text-muted-text">
                 {person.full_name}
+              </span>
+            )}
+            {person.work && (
+              <span className="flex items-center gap-1 text-meta text-muted-text">
+                <Briefcase className="size-3 shrink-0" aria-hidden />
+                <span className="truncate">{workLine(person.work)}</span>
               </span>
             )}
             <span className="mt-1 flex items-center gap-1">
@@ -588,7 +596,7 @@ export function PeopleView() {
           <EmptyState
             icon={Users}
             title="Your people book is empty"
-            hint="Add the people you work and live with: birthdays, contacts, notes."
+            hint="Add the people you work and live with: birthdays, contacts, work, notes."
             action={
               <Button onClick={() => setAdding(true)}>
                 <Plus /> Add a person

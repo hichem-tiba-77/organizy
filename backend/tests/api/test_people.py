@@ -38,6 +38,8 @@ def test_create_minimal_person(logged_in: TestClient):
     assert body["photo_url"] is None
     assert body["contacts"] == []
     assert body["family"] == []
+    assert body["jobs"] == []
+    assert body["notes"] == []
     assert body["tags"] == []
     assert body["custom_fields"] == []
     assert body["space_ids"] == []
@@ -82,7 +84,10 @@ def test_create_full_profile_in_one_request(logged_in: TestClient, db_session):
     assert email["is_main"] is True  # first of its kind becomes main
     assert phone["value"] == "0555 12 34 56"
     assert phone["value_e164"] == "+213555123456"
-    assert body["family"] == [{"name": "Sam Example", "relation": "brother"}]
+    assert body["family"] == [
+        {"name": "Sam Example", "relation": "brother", "note": None, "person_id": None}
+    ]
+    assert [n["text"] for n in body["notes"]] == ["Met at the robotics workshop"]
     assert {(t["kind"], t["value"]) for t in body["tags"]} == {
         ("hobby", "Chess"),
         ("like", "Couscous"),
@@ -123,7 +128,7 @@ def test_feb_29_without_a_year_is_fine(logged_in: TestClient):
         {"full_name": ""},
         {"full_name": "X", "contacts": [{"kind": "fax", "value": "1"}]},
         {"full_name": "X", "contacts": [{"kind": "email", "value": "not-an-email"}]},
-        {"full_name": "X", "family": [{"name": "Y", "relation": "cousin"}]},
+        {"full_name": "X", "family": [{"name": "Y", "relation": "neighbour"}]},
         {"full_name": "X", "tags": [{"kind": "skill", "value": "Y"}]},
         {"full_name": "X", "space_ids": [str(uuid.uuid4())]},
     ],
@@ -184,12 +189,11 @@ def test_patch_basics(logged_in: TestClient):
 
     body = logged_in.patch(
         f"/api/people/{person['id']}",
-        json={"full_name": "Alexandra Example", "nickname": None, "notes": "Hi"},
+        json={"full_name": "Alexandra Example", "nickname": None},
     ).json()
 
     assert body["full_name"] == "Alexandra Example"
     assert body["nickname"] is None
-    assert body["notes"] == "Hi"
     assert body["birthday"]["day"] == 1  # untouched
 
 

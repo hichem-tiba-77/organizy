@@ -753,6 +753,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/{person_id}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace Jobs */
+        put: operations["replace_jobs_api_people__person_id__jobs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{person_id}/tags": {
         parameters: {
             query?: never;
@@ -837,6 +854,41 @@ export interface paths {
         head?: never;
         /** Update Log */
         patch: operations["update_log_api_contact_logs__log_id__patch"];
+        trace?: never;
+    };
+    "/api/people/{person_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Note */
+        post: operations["add_note_api_people__person_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/person-notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Note */
+        delete: operations["delete_note_api_person_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Note */
+        patch: operations["update_note_api_person_notes__note_id__patch"];
         trace?: never;
     };
     "/api/people/{person_id}/photo": {
@@ -978,7 +1030,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "email" | "phone";
+            kind: "email" | "phone" | "instagram" | "linkedin" | "facebook" | "tiktok" | "telegram" | "website";
             /** Label */
             label?: string | null;
             /** Value */
@@ -989,12 +1041,23 @@ export interface components {
              */
             is_main?: boolean;
         };
-        /** ContactLogCreate */
+        /**
+         * ContactLogCreate
+         * @description How we talked, a one-line summary (text) and what was said (details).
+         */
         ContactLogCreate: {
             /** Date */
             date?: string | null;
+            /**
+             * Kind
+             * @default other
+             * @enum {string}
+             */
+            kind?: "call" | "meeting" | "message" | "other";
             /** Text */
             text: string;
+            /** Details */
+            details?: string | null;
         };
         /** ContactLogOut */
         ContactLogOut: {
@@ -1013,8 +1076,15 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "call" | "meeting" | "message" | "other";
             /** Text */
             text: string;
+            /** Details */
+            details: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1025,8 +1095,12 @@ export interface components {
         ContactLogUpdate: {
             /** Date */
             date?: string | null;
+            /** Kind */
+            kind?: ("call" | "meeting" | "message" | "other") | null;
             /** Text */
             text?: string | null;
+            /** Details */
+            details?: string | null;
         };
         /** ContactOut */
         ContactOut: {
@@ -1034,7 +1108,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "email" | "phone";
+            kind: "email" | "phone" | "instagram" | "linkedin" | "facebook" | "tiktok" | "telegram" | "website";
             /** Label */
             label: string | null;
             /** Value */
@@ -1266,7 +1340,11 @@ export interface components {
             /** Space Id */
             space_id?: string | null;
         };
-        /** FamilyEntry */
+        /**
+         * FamilyEntry
+         * @description A family member or friend: a name, the relation, an optional short note
+         *     ("mother's side") and an optional link to their own profile in the book.
+         */
         FamilyEntry: {
             /** Name */
             name: string;
@@ -1274,7 +1352,11 @@ export interface components {
              * Relation
              * @enum {string}
              */
-            relation: "father" | "mother" | "brother" | "sister" | "spouse" | "child" | "other";
+            relation: "father" | "mother" | "brother" | "sister" | "spouse" | "fiance" | "child" | "grandfather" | "grandmother" | "uncle" | "aunt" | "cousin" | "nephew" | "niece" | "in_law" | "friend" | "best_friend" | "other";
+            /** Note */
+            note?: string | null;
+            /** Person Id */
+            person_id?: string | null;
         };
         /** FamilyIn */
         FamilyIn: {
@@ -1373,6 +1455,30 @@ export interface components {
             /** Status */
             status?: ("open" | "archived") | null;
         };
+        /**
+         * JobEntry
+         * @description Where they work or worked (decision 34).
+         */
+        JobEntry: {
+            /** Company */
+            company: string;
+            /** Role */
+            role?: string | null;
+            /** Start Year */
+            start_year?: number | null;
+            /** End Year */
+            end_year?: number | null;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current?: boolean;
+        };
+        /** JobsIn */
+        JobsIn: {
+            /** Jobs */
+            jobs: components["schemas"]["JobEntry"][];
+        };
         /** LoginIn */
         LoginIn: {
             /** Password */
@@ -1396,6 +1502,50 @@ export interface components {
              * Format: date
              */
             today: string;
+        };
+        /** NoteCreate */
+        NoteCreate: {
+            /** Text */
+            text: string;
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned?: boolean;
+        };
+        /** NoteOut */
+        NoteOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /** Text */
+            text: string;
+            /** Pinned */
+            pinned: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** NoteUpdate */
+        NoteUpdate: {
+            /** Text */
+            text?: string | null;
+            /** Pinned */
+            pinned?: boolean | null;
         };
         /** OccurrenceIn */
         OccurrenceIn: {
@@ -1471,6 +1621,9 @@ export interface components {
             /** Main Email */
             main_email: string | null;
             main_phone: components["schemas"]["MainPhone"] | null;
+            /** Main Instagram */
+            main_instagram: string | null;
+            work: components["schemas"]["WorkOut"] | null;
             /** Space Ids */
             space_ids: string[];
             /** Tags */
@@ -1500,6 +1653,11 @@ export interface components {
              * @default []
              */
             family?: components["schemas"]["FamilyEntry"][];
+            /**
+             * Jobs
+             * @default []
+             */
+            jobs?: components["schemas"]["JobEntry"][];
             /**
              * Tags
              * @default []
@@ -1533,12 +1691,17 @@ export interface components {
             /** Photo Url */
             photo_url: string | null;
             birthday: components["schemas"]["PersonBirthdayOut"] | null;
+            /** Main Instagram */
+            main_instagram: string | null;
+            work: components["schemas"]["WorkOut"] | null;
             /** Notes */
-            notes: string | null;
+            notes: components["schemas"]["NoteOut"][];
             /** Contacts */
             contacts: components["schemas"]["ContactOut"][];
             /** Family */
             family: components["schemas"]["FamilyEntry"][];
+            /** Jobs */
+            jobs: components["schemas"]["JobEntry"][];
             /** Tags */
             tags: components["schemas"]["TagEntry"][];
             /** Custom Fields */
@@ -1571,8 +1734,6 @@ export interface components {
             /** Nickname */
             nickname?: string | null;
             birthday?: components["schemas"]["BirthdayIn"] | null;
-            /** Notes */
-            notes?: string | null;
         };
         /** PinCreate */
         PinCreate: {
@@ -2199,6 +2360,16 @@ export interface components {
             nudge_on: string | null;
             /** Is Late */
             is_late: boolean;
+        };
+        /**
+         * WorkOut
+         * @description The current job, for the person card.
+         */
+        WorkOut: {
+            /** Company */
+            company: string;
+            /** Role */
+            role: string | null;
         };
     };
     responses: never;
@@ -4548,6 +4719,48 @@ export interface operations {
             };
         };
     };
+    replace_jobs_api_people__person_id__jobs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     replace_tags_api_people__person_id__tags_put: {
         parameters: {
             query?: never;
@@ -4774,6 +4987,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactLogOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_note_api_people__person_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_api_person_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note_api_person_notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
                 };
             };
             /** @description Not found */

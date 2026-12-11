@@ -1,19 +1,35 @@
 "use client";
 
-import { Plus, Star, Trash2 } from "lucide-react";
+import { ChevronDown, Link2, Plus, Star, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 
+import { Avatar } from "@/components/avatar";
 import { SpaceDot } from "@/components/space";
 import { TAG_META, TagChip } from "@/components/tag-chip";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useSpaces } from "@/features/spaces/api";
-import type { FamilyEntry, TagEntry, TagKind } from "@/lib/api";
+import type { FamilyEntry, JobEntry, TagEntry, TagKind } from "@/lib/api";
 import { spaceStyle } from "@/lib/spaces";
 import { cn } from "@/lib/utils";
 
-import { useTagSuggestions, type CustomField } from "./api";
-import { RELATIONS, setMain, type ContactDraft } from "./logic";
+import { usePeople, useTagSuggestions, type CustomField } from "./api";
+import { CONTACT_META } from "./contact-kinds";
+import {
+  matchPerson,
+  RELATION_GROUPS,
+  relationLabel,
+  setMain,
+  type ContactDraft,
+  type ContactKind,
+} from "./logic";
 
 export const fieldLabel =
   "flex flex-col gap-1.5 text-meta font-medium text-muted-text";
@@ -199,6 +215,17 @@ function RemoveButton({
   );
 }
 
+/** Everything past the three most used kinds sits in "More". */
+const MORE_KINDS: ContactKind[] = [
+  "linkedin",
+  "facebook",
+  "tiktok",
+  "telegram",
+  "website",
+];
+
+const rowCard = "flex flex-col gap-2 rounded-lg bg-muted p-2";
+
 export function ContactsEditor({
   value,
   onChange,
@@ -208,7 +235,7 @@ export function ContactsEditor({
 }) {
   const set = (i: number, patch: Partial<ContactDraft>) =>
     onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const add = (kind: ContactDraft["kind"]) =>
+  const add = (kind: ContactKind) =>
     onChange([
       ...value,
       {
@@ -221,113 +248,437 @@ export function ContactsEditor({
     ]);
   return (
     <div className="flex flex-col gap-3">
-      {value.map((c, i) => (
-        <div key={i} className="flex flex-col gap-2 rounded-lg bg-muted p-2">
-          <div className="flex items-center gap-2">
-            <Input
-              aria-label={c.kind === "email" ? "Email" : "Phone"}
-              type={c.kind === "email" ? "email" : "tel"}
-              inputMode={c.kind === "email" ? "email" : "tel"}
-              placeholder={c.kind === "email" ? "name@example.com" : "Phone"}
-              value={c.value}
-              onChange={(e) => set(i, { value: e.target.value })}
-              className="flex-1 bg-surface text-text"
-            />
-            <RemoveButton
-              label={`Remove ${c.value.trim() || c.kind}`}
-              onClick={() => {
-                const rest = value.filter((_, j) => j !== i);
-                // Keep a main one of that kind if any is left.
-                const other = rest.findIndex((o) => o.kind === c.kind);
-                onChange(c.is_main && other >= 0 ? setMain(rest, other) : rest);
-              }}
-            />
+      {value.map((c, i) => {
+        const meta = CONTACT_META[c.kind];
+        const Icon = meta.icon;
+        // "Main" only means something when there are two of a kind.
+        const several = value.filter((o) => o.kind === c.kind).length > 1;
+        const labelled = c.kind === "phone" || c.kind === "email";
+        const star = several && (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-pressed={c.is_main}
+            onClick={() => onChange(setMain(value, i))}
+            className={cn(
+              "shrink-0 gap-1.5",
+              c.is_main ? "text-primary" : "text-muted-text",
+            )}
+          >
+            <Star className={cn(c.is_main && "fill-current")} />
+            Main
+          </Button>
+        );
+        return (
+          <div key={i} className={rowCard}>
+            <div className="flex items-center gap-2">
+              <label className="relative min-w-0 flex-1">
+                <span className="sr-only">{meta.label}</span>
+                <Icon
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-text"
+                  aria-hidden
+                />
+                <Input
+                  aria-label={meta.label}
+                  type={meta.type}
+                  inputMode={meta.type === "text" ? undefined : meta.type}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  placeholder={meta.placeholder}
+                  value={c.value}
+                  onChange={(e) => set(i, { value: e.target.value })}
+                  className="bg-surface pl-9 text-text"
+                />
+              </label>
+              {!labelled && star}
+              <RemoveButton
+                label={`Remove ${c.value.trim() || meta.label}`}
+                onClick={() => {
+                  const rest = value.filter((_, j) => j !== i);
+                  // Keep a main one of that kind if any is left.
+                  const other = rest.findIndex((o) => o.kind === c.kind);
+                  onChange(
+                    c.is_main && other >= 0 ? setMain(rest, other) : rest,
+                  );
+                }}
+              />
+            </div>
+            {labelled && (
+              <div className="flex items-center gap-2">
+                <Input
+                  aria-label="Label"
+                  placeholder="Label (personal, work…)"
+                  maxLength={50}
+                  value={c.label ?? ""}
+                  onChange={(e) => set(i, { label: e.target.value || null })}
+                  className="flex-1 bg-surface text-text"
+                />
+                {star}
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-2">
-            <Input
-              aria-label="Label"
-              placeholder="Label (personal, work…)"
-              maxLength={50}
-              value={c.label ?? ""}
-              onChange={(e) => set(i, { label: e.target.value || null })}
-              className="flex-1 bg-surface text-text"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              aria-pressed={c.is_main}
-              onClick={() => onChange(setMain(value, i))}
-              className={cn(
-                "shrink-0 gap-1.5",
-                c.is_main ? "text-primary" : "text-muted-text",
-              )}
-            >
-              <Star className={cn(c.is_main && "fill-current")} />
-              Main
+        );
+      })}
+      <div className="flex flex-wrap gap-2">
+        {(["phone", "email", "instagram"] as const).map((kind) => (
+          <Button
+            key={kind}
+            type="button"
+            variant="outline"
+            onClick={() => add(kind)}
+          >
+            <Plus /> {CONTACT_META[kind].label}
+          </Button>
+        ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline">
+              More <ChevronDown />
             </Button>
-          </div>
-        </div>
-      ))}
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={() => add("phone")}>
-          <Plus /> Phone
-        </Button>
-        <Button type="button" variant="outline" onClick={() => add("email")}>
-          <Plus /> Email
-        </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {MORE_KINDS.map((kind) => {
+              const Icon = CONTACT_META[kind].icon;
+              return (
+                <DropdownMenuItem
+                  key={kind}
+                  className="min-h-12 lg:min-h-8"
+                  onSelect={() => add(kind)}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  {CONTACT_META[kind].label}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
 }
 
-export function FamilyEditor({
+/** Relation picker, grouped (close family, extended family, friends). */
+function RelationSelect({
   value,
   onChange,
 }: {
+  value: FamilyEntry["relation"];
+  onChange: (value: FamilyEntry["relation"]) => void;
+}) {
+  return (
+    <Select
+      aria-label="Relation"
+      value={value}
+      onChange={(e) => onChange(e.target.value as FamilyEntry["relation"])}
+      className="w-36 shrink-0"
+    >
+      {RELATION_GROUPS.map((g) => (
+        <optgroup key={g.label} label={g.label}>
+          {g.relations.map((r) => (
+            <option key={r} value={r}>
+              {relationLabel(r)}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </Select>
+  );
+}
+
+/**
+ * Family and friends (decision 32). Typing the full name of someone already in
+ * the book links the entry to their profile (and offers their names).
+ */
+export function FamilyEditor({
+  value,
+  onChange,
+  selfId,
+}: {
   value: FamilyEntry[];
   onChange: (value: FamilyEntry[]) => void;
+  selfId: string;
 }) {
+  const people = (usePeople().data ?? []).filter((p) => p.id !== selfId);
+  // The row whose name field has focus: it shows people from the book to link.
+  const [typing, setTyping] = useState<number | null>(null);
   const set = (i: number, patch: Partial<FamilyEntry>) =>
     onChange(value.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  const suggestions = (f: FamilyEntry) => {
+    const q = f.name.trim().toLowerCase();
+    if (!q || f.person_id) return [];
+    return people
+      .filter((p) => p.full_name.toLowerCase().includes(q))
+      .slice(0, 4);
+  };
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      {value.length === 0 && people.length > 0 && (
+        <p className="text-meta text-muted-text">
+          Someone in your book? Type their name to link their profile.
+        </p>
+      )}
       {value.map((f, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <Input
-            aria-label="Name"
-            placeholder="Name"
-            maxLength={120}
-            value={f.name}
-            onChange={(e) => set(i, { name: e.target.value })}
-            className="min-w-0 flex-1 text-text"
-          />
-          <Select
-            aria-label="Relation"
-            value={f.relation}
-            onChange={(e) =>
-              set(i, { relation: e.target.value as FamilyEntry["relation"] })
-            }
-            className="w-28 capitalize"
-          >
-            {RELATIONS.map((r) => (
-              <option key={r} value={r} className="capitalize">
-                {r}
-              </option>
-            ))}
-          </Select>
-          <RemoveButton
-            label={`Remove ${f.name || "family member"}`}
-            onClick={() => onChange(value.filter((_, j) => j !== i))}
-          />
+        <div key={i} className={rowCard}>
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label="Name"
+              placeholder="Name, or someone in your book"
+              maxLength={120}
+              autoComplete="off"
+              value={f.name}
+              onFocus={() => setTyping(i)}
+              onBlur={() => setTyping(null)}
+              onChange={(e) =>
+                set(i, {
+                  name: e.target.value,
+                  person_id: matchPerson(e.target.value, people, selfId),
+                })
+              }
+              className="min-w-0 flex-1 bg-surface text-text"
+            />
+            <RemoveButton
+              label={`Remove ${f.name || "person"}`}
+              onClick={() => onChange(value.filter((_, j) => j !== i))}
+            />
+          </div>
+          {typing === i && suggestions(f).length > 0 && (
+            <ul
+              aria-label="Link to someone in your book"
+              className="flex flex-col rounded-lg bg-surface p-1 shadow-card dark:bg-surface-raised dark:ring-1 dark:ring-strong"
+            >
+              {suggestions(f).map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    // Keep focus in the field so the list doesn't close first.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      set(i, { name: p.full_name, person_id: p.id });
+                      setTyping(null);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-2 text-left text-body text-text hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                  >
+                    <Avatar
+                      name={p.full_name}
+                      photoUrl={p.photo_url}
+                      size="sm"
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {p.full_name}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-meta text-primary">
+                      <Link2 className="size-3.5" aria-hidden /> Link
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center gap-2">
+            <RelationSelect
+              value={f.relation}
+              onChange={(relation) => set(i, { relation })}
+            />
+            <Input
+              aria-label="Note"
+              placeholder="Note (mother’s side…)"
+              maxLength={80}
+              value={f.note ?? ""}
+              onChange={(e) => set(i, { note: e.target.value || null })}
+              className="min-w-0 flex-1 bg-surface text-text"
+            />
+          </div>
+          {f.person_id && (
+            <div className="flex items-center gap-1.5 pl-1 text-meta text-primary">
+              <Link2 className="size-3.5" aria-hidden /> Linked to their profile
+              <Button
+                type="button"
+                variant="ghost"
+                className="ml-auto text-muted-text"
+                onClick={() => set(i, { person_id: null })}
+              >
+                Unlink
+              </Button>
+            </div>
+          )}
         </div>
       ))}
       <Button
         type="button"
         variant="outline"
         className="self-start"
-        onClick={() => onChange([...value, { name: "", relation: "other" }])}
+        onClick={() =>
+          onChange([
+            ...value,
+            { name: "", relation: "friend", note: null, person_id: null },
+          ])
+        }
       >
-        <Plus /> Family member
+        <Plus /> Add someone
+      </Button>
+    </div>
+  );
+}
+
+// --- Work (decision 34) --------------------------------------------------------------
+
+/** A job as typed: years stay text until saved. */
+export type JobDraft = {
+  company: string;
+  role: string;
+  start: string;
+  end: string;
+  current: boolean;
+};
+
+export const jobDraftOf = (j: JobEntry): JobDraft => ({
+  company: j.company,
+  role: j.role ?? "",
+  start: j.start_year ? String(j.start_year) : "",
+  end: j.end_year ? String(j.end_year) : "",
+  current: j.is_current ?? false,
+});
+
+/** Drafts → API body, or the first problem to show. Empty rows are dropped. */
+export function jobsFromDrafts(
+  drafts: JobDraft[],
+): { ok: true; value: JobEntry[] } | { ok: false; error: string } {
+  const jobs: JobEntry[] = [];
+  for (const d of drafts) {
+    const company = d.company.trim();
+    if (!company && !d.role.trim()) continue;
+    if (!company) return { ok: false, error: "Each job needs a company" };
+    const year = (v: string) => (v ? Number(v) : null);
+    const start = year(d.start);
+    const end = d.current ? null : year(d.end);
+    for (const y of [start, end])
+      if (y !== null && (y < 1900 || y > 2100))
+        return { ok: false, error: "Use a year like 2024" };
+    if (start && end && end < start)
+      return { ok: false, error: `${company}: the end is before the start` };
+    jobs.push({
+      company,
+      role: d.role.trim() || null,
+      start_year: start,
+      end_year: end,
+      is_current: d.current,
+    });
+  }
+  return { ok: true, value: jobs };
+}
+
+function YearInput({
+  label,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Input
+      aria-label={label}
+      inputMode="numeric"
+      placeholder={label}
+      maxLength={4}
+      disabled={disabled}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+      className="w-20 bg-surface text-text"
+    />
+  );
+}
+
+export function JobsEditor({
+  value,
+  onChange,
+}: {
+  value: JobDraft[];
+  onChange: (value: JobDraft[]) => void;
+}) {
+  const set = (i: number, patch: Partial<JobDraft>) =>
+    onChange(value.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+  return (
+    <div className="flex flex-col gap-3">
+      {value.map((d, i) => (
+        <div key={i} className={rowCard}>
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label="Company"
+              placeholder="Company or organisation"
+              maxLength={120}
+              value={d.company}
+              onChange={(e) => set(i, { company: e.target.value })}
+              className="min-w-0 flex-1 bg-surface text-text"
+            />
+            <RemoveButton
+              label={`Remove ${d.company || "job"}`}
+              onClick={() => onChange(value.filter((_, j) => j !== i))}
+            />
+          </div>
+          <Input
+            aria-label="Role"
+            placeholder="Role (designer, intern…)"
+            maxLength={120}
+            value={d.role}
+            onChange={(e) => set(i, { role: e.target.value })}
+            className="bg-surface text-text"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <YearInput
+              label="From"
+              value={d.start}
+              onChange={(start) => set(i, { start })}
+            />
+            <span className="text-muted-text" aria-hidden>
+              –
+            </span>
+            {d.current ? (
+              <span className="flex h-12 w-20 items-center px-2 text-meta text-muted-text lg:h-9">
+                now
+              </span>
+            ) : (
+              <YearInput
+                label="To"
+                value={d.end}
+                onChange={(end) => set(i, { end })}
+              />
+            )}
+            <label className="flex min-h-12 cursor-pointer items-center gap-2.5 px-1 text-meta font-medium text-text lg:min-h-9">
+              <Checkbox
+                checked={d.current}
+                onCheckedChange={(on) =>
+                  set(i, { current: on === true, end: "" })
+                }
+                className="size-5"
+              />
+              Works here now
+            </label>
+          </div>
+        </div>
+      ))}
+      <Button
+        type="button"
+        variant="outline"
+        className="self-start"
+        onClick={() =>
+          onChange([
+            ...value,
+            {
+              company: "",
+              role: "",
+              start: "",
+              end: "",
+              // A first job is most likely the current one.
+              current: value.length === 0,
+            },
+          ])
+        }
+      >
+        <Plus /> Job
       </Button>
     </div>
   );

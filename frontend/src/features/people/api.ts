@@ -14,8 +14,11 @@ import {
   unwrap,
   type ContactLog,
   type FamilyEntry,
+  type JobEntry,
+  type LogKind,
   type Person,
   type PersonCard,
+  type PersonNote,
   type TagEntry,
 } from "@/lib/api";
 import type { components, operations } from "@/lib/api/schema";
@@ -46,8 +49,9 @@ export function usePeopleMap(): Map<string, PersonCard> {
   return useMemo(() => new Map((data ?? []).map((p) => [p.id, p])), [data]);
 }
 
-/** Contact-log ids waiting out their Undo window: hidden even if a refetch returns them. */
+/** Log and note ids waiting out their Undo window: hidden even if a refetch returns them. */
 const hiddenLogs = new Set<string>();
+const hiddenNotes = new Set<string>();
 
 /** `enabled: false` while deleting, so removing it from the cache doesn't refetch it. */
 export function usePerson(id: string, enabled = true) {
@@ -55,10 +59,12 @@ export function usePerson(id: string, enabled = true) {
     queryKey: qk.person(id),
     enabled,
     select: (p: Person) =>
-      p.contact_logs.some((l) => hiddenLogs.has(l.id))
+      p.contact_logs.some((l) => hiddenLogs.has(l.id)) ||
+      p.notes.some((n) => hiddenNotes.has(n.id))
         ? {
             ...p,
             contact_logs: p.contact_logs.filter((l) => !hiddenLogs.has(l.id)),
+            notes: p.notes.filter((n) => !hiddenNotes.has(n.id)),
           }
         : p,
     queryFn: () =>
@@ -139,7 +145,7 @@ export function useCreatePerson() {
 }
 
 /**
- * Name, nickname, notes, birthday. Text fields show at once; a birthday waits
+ * Name, nickname, birthday. Text fields show at once; a birthday waits
  * for the server (its next date and age are computed there).
  */
 export function useUpdatePerson(id: string) {
@@ -175,6 +181,7 @@ export function useUpdatePerson(id: string) {
 type Collections = {
   contacts: ContactDraft[];
   family: FamilyEntry[];
+  jobs: JobEntry[];
   tags: TagEntry[];
   "custom-fields": CustomField[];
   spaces: string[];
@@ -201,6 +208,13 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
             api.PUT("/api/people/{person_id}/family", {
               ...path,
               body: { family: items as FamilyEntry[] },
+            }),
+          );
+        case "jobs":
+          return unwrap(
+            api.PUT("/api/people/{person_id}/jobs", {
+              ...path,
+              body: { jobs: items as JobEntry[] },
             }),
           );
         case "tags":
@@ -242,6 +256,9 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
             };
           case "family":
             return { ...p, family: items as FamilyEntry[] };
+          // The server sorts jobs (current first): its order comes back.
+          case "jobs":
+            return { ...p, jobs: items as JobEntry[] };
           case "tags":
             return { ...p, tags: items as TagEntry[] };
           case "custom-fields":
@@ -261,6 +278,14 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
 
 // --- Contact log -----------------------------------------------------------------
 
+/** A new or edited log entry: how, when, a summary and what was said. */
+export type LogDraft = {
+  text: string;
+  kind?: LogKind;
+  date?: string;
+  details?: string | null;
+};
+
 const newestLogFirst = (a: ContactLog, b: ContactLog) =>
   b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at);
 
@@ -269,7 +294,7 @@ export function useAddLog(id: string) {
   return useMutation({
     scope: scopeOf(id),
     mutationKey: writeKey(id),
-    mutationFn: (body: { text: string; date?: string }) =>
+    mutationFn: (body: LogDraft) =>
       unwrap(
         api.POST("/api/people/{person_id}/logs", {
           params: { path: { person_id: id } },
@@ -301,7 +326,7 @@ export function useUpdateLog(id: string) {
       patch,
     }: {
       log: ContactLog;
-      patch: { text?: string; date?: string };
+      patch: Partial<LogDraft>;
     }) =>
       unwrap(
         api.PATCH("/api/contact-logs/{log_id}", {
@@ -373,6 +398,135 @@ export function useDeleteLog(id: string) {
       if (!deferredDeletes.cancel(job)) return false;
       hiddenLogs.delete(log.id);
       put(log, true);
+      return true;
+    };
+  };
+}
+
+// --- Notes (decision 35) ------------------------------------------------------------
+
+/** Pinned first, then newest (the server's order). */
+const notesOrder = (a: PersonNote, b: PersonNote) =>
+  Number(b.pinned) - Number(a.pinned) ||
+  b.created_at.localeCompare(a.created_at);
+
+export function useAddNote(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: (body: { text: string; pinned?: boolean }) =>
+      unwrap(
+        api.POST("/api/people/{person_id}/notes", {
+          params: { path: { person_id: id } },
+          body,
+        }),
+      ),
+    onSuccess: (note) => {
+      queryClient.setQueryData<Person>(qk.person(id), (p) =>
+        p ? { ...p, notes: [note, ...p.notes].sort(notesOrder) } : p,
+      );
+      settle(queryClient, id);
+    },
+    onError: () => settle(queryClient, id),
+  });
+}
+
+/** Edit or pin a note: shows at once, rolls back if the server refuses. */
+export function useUpdateNote(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: scopeOf(id),
+    mutationKey: writeKey(id),
+    mutationFn: ({
+      note,
+      patch,
+    }: {
+      note: PersonNote;
+      patch: { text?: string; pinned?: boolean };
+    }) =>
+      unwrap(
+        api.PATCH("/api/person-notes/{note_id}", {
+          params: { path: { note_id: note.id } },
+          body: patch,
+        }),
+      ),
+    onMutate: async ({ note, patch }): Promise<Rollback> => ({
+      rollback: await patchPerson(queryClient, id, (p) => ({
+        ...p,
+        notes: p.notes
+          .map((n) => (n.id === note.id ? { ...n, ...patch } : n))
+          .sort(notesOrder),
+      })),
+    }),
+    onError: (_e, _v, ctx) => {
+      ctx?.rollback?.();
+      settle(queryClient, id);
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData<Person>(qk.person(id), (p) =>
+        p
+          ? {
+              ...p,
+              notes: p.notes
+                .map((n) => (n.id === saved.id ? saved : n))
+                .sort(notesOrder),
+            }
+          : p,
+      );
+      settle(queryClient, id);
+    },
+  });
+}
+
+/** Delete a note with Undo (decision 27): sent after the Undo window. */
+export function useDeleteNote(id: string) {
+  const queryClient = useQueryClient();
+  const key = qk.person(id);
+  const put = (note: PersonNote, present: boolean) =>
+    queryClient.setQueryData<Person>(key, (p) =>
+      p
+        ? {
+            ...p,
+            notes: present
+              ? [...p.notes.filter((n) => n.id !== note.id), note].sort(
+                  notesOrder,
+                )
+              : p.notes.filter((n) => n.id !== note.id),
+          }
+        : p,
+    );
+  return (note: PersonNote, onSent?: () => void) => {
+    const job = `note:${note.id}`;
+    hiddenNotes.add(note.id);
+    void queryClient.cancelQueries({ queryKey: key });
+    put(note, false);
+    deferredDeletes.schedule(job, () => {
+      onSent?.();
+      unwrap(
+        api.DELETE("/api/person-notes/{note_id}", {
+          params: { path: { note_id: note.id } },
+          keepalive: true,
+        }),
+      )
+        .catch((e: Error) => {
+          if (e instanceof ApiError && e.status === 404) return;
+          hiddenNotes.delete(note.id);
+          put(note, true);
+          toast.error(`Couldn’t delete the note: ${e.message}`);
+        })
+        .finally(() => {
+          // Drop it from the raw cache first: a refetch that landed during
+          // the Undo window may still hold it, and it must not flash back.
+          put(note, false);
+          hiddenNotes.delete(note.id);
+          void queryClient.invalidateQueries({ queryKey: key });
+        });
+    });
+    return () => {
+      if (!deferredDeletes.cancel(job)) return false;
+      hiddenNotes.delete(note.id);
+      put(note, true);
       return true;
     };
   };

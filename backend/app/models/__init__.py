@@ -10,6 +10,8 @@ from app.models.person import (
     PersonContact,
     PersonCustomField,
     PersonFamily,
+    PersonJob,
+    PersonNote,
     PersonTag,
     person_spaces,
 )
@@ -33,6 +35,8 @@ __all__ = [
     "PersonContact",
     "PersonCustomField",
     "PersonFamily",
+    "PersonJob",
+    "PersonNote",
     "PersonTag",
     "Pin",
     "RecurrenceRule",
