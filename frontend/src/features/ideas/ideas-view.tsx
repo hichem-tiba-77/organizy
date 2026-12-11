@@ -10,12 +10,13 @@ import {
   Lightbulb,
   MoreVertical,
   Pencil,
+  Share2,
   SquareCheckBig,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ResponsiveDialog } from "@/components/responsive-dialog";
@@ -48,6 +49,7 @@ import type { Idea } from "@/lib/api";
 import { formatAgo, localDate } from "@/lib/dates";
 import { spaceStyle } from "@/lib/spaces";
 import { cn } from "@/lib/utils";
+import { SHARE_PARAMS, sharedText } from "@/lib/share";
 
 import {
   useConvertIdea,
@@ -126,9 +128,27 @@ function SaveTo({
 }
 
 /** Quick capture: Enter saves, Shift+Enter is a new line. Space optional. */
-function Capture({ defaultSpace }: { defaultSpace: string | null }) {
+function Capture({
+  defaultSpace,
+  initial,
+  focus,
+  onArrived,
+}: {
+  defaultSpace: string | null;
+  /** Text shared from another app (share target). */
+  initial?: string | null;
+  /** The "New idea" app shortcut: start typing at once. */
+  focus?: boolean;
+  onArrived?: () => void;
+}) {
   const create = useCreateIdea();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial ?? "");
+  const [fromShare] = useState(!!initial);
+  useEffect(() => {
+    if (initial || focus) onArrived?.();
+    // On mount only: the box has taken what arrived.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [spaceId, setSpaceId] = useState<string | null>(defaultSpace);
   const [spaceFor, setSpaceFor] = useState(defaultSpace);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -157,8 +177,15 @@ function Capture({ defaultSpace }: { defaultSpace: string | null }) {
         save();
       }}
     >
+      {fromShare && text.trim() && (
+        <p className="mb-1 flex items-center gap-1.5 px-1 text-meta text-muted-text">
+          <Share2 className="size-4" aria-hidden />
+          Shared from another app: pick a space, then Save
+        </p>
+      )}
       <Textarea
         ref={ref}
+        autoFocus={focus || !!initial}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -209,7 +236,7 @@ function FilterChips({ value }: { value: IdeaFilter }) {
       aria-pressed={pressed}
       onClick={() => go(query)}
       className={cn(
-        "flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9",
+        "flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-meta font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9",
         pressed
           ? "border-transparent bg-primary-soft text-primary-soft-fg"
           : "border-subtle bg-surface text-muted-text hover:text-text",
@@ -569,10 +596,41 @@ export function IdeasSkeleton() {
   );
 }
 
+/**
+ * Arriving from the share sheet or the "New idea" shortcut: read the URL once,
+ * then tidy it (Back or a reload shouldn't bring the text back).
+ */
+function useArrival(params: URLSearchParams, loaded: boolean) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [arrival, setArrival] = useState(() => ({
+    shared: sharedText(params, MAX),
+    focus: params.get("add") === "idea",
+  }));
+  const tidied = useRef(false);
+  // Tidy only once the page has loaded: if the session expired, the redirect
+  // to login keeps the shared text in its `next` URL.
+  useEffect(() => {
+    if (tidied.current || !loaded) return;
+    tidied.current = true;
+    const next = new URLSearchParams(params.toString());
+    if (![...SHARE_PARAMS, "add"].some((k) => next.has(k))) return;
+    for (const k of [...SHARE_PARAMS, "add"]) next.delete(k);
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }, [loaded, params, pathname, router]);
+  /** The capture box took it: switching filters later won't fill it again. */
+  const consume = () => setArrival({ shared: null, focus: false });
+  return { ...arrival, consume };
+}
+
 export function IdeasView() {
   const params = useSearchParams();
   const filter = filterFromParams(params);
   const ideas = useIdeas(filter);
+  const arrival = useArrival(params, ideas.isSuccess);
   const spaces = useSpaceMap();
   const update = useUpdateIdea();
   const remove = useDeleteIdea();
@@ -636,7 +694,12 @@ export function IdeasView() {
         }
       />
       {filter.status === "open" && (
-        <Capture defaultSpace={filter.space_id ?? null} />
+        <Capture
+          defaultSpace={filter.space_id ?? null}
+          initial={arrival.shared}
+          focus={arrival.focus}
+          onArrived={arrival.consume}
+        />
       )}
       <FilterChips value={filter} />
 

@@ -19,6 +19,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   CalendarDays,
+  CalendarPlus,
   EllipsisVertical,
   GripVertical,
   ListChecks,
@@ -49,6 +50,7 @@ import {
   useSetStepDone,
   useUpdateStep,
 } from "@/features/tasks/api";
+import { usePinToday } from "@/features/tasks/card-actions";
 import { nextWeight, reorderIds } from "@/features/tasks/logic";
 import type { Step, StepMutation, TaskDetail } from "@/lib/api";
 import { qk } from "@/lib/query";
@@ -83,6 +85,7 @@ function StepRow({
     isDragging,
   } = useSortable({ id: step.id, disabled: pending });
   const [dateOpen, setDateOpen] = useState(false);
+  const pin = usePinToday();
   const weight = WEIGHT_LABEL[step.weight] ?? WEIGHT_LABEL[1];
 
   return (
@@ -102,7 +105,7 @@ function StepRow({
         {...listeners}
         disabled={pending}
         aria-label={`Reorder ${step.title}`}
-        className="grid h-12 w-10 shrink-0 cursor-grab touch-none place-items-center rounded-md text-faint hover:text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing lg:h-10 lg:w-6"
+        className="grid h-12 w-12 shrink-0 cursor-grab touch-none place-items-center rounded-md text-faint hover:text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing lg:h-10 lg:w-6"
       >
         <GripVertical className="size-4" aria-hidden />
       </button>
@@ -188,6 +191,15 @@ function StepRow({
               onSelect={() => actions.onDue(step, null)}
             >
               <CalendarDays /> Remove due date
+            </DropdownMenuItem>
+          )}
+          {!step.done && (
+            <DropdownMenuItem
+              className="min-h-12 lg:min-h-8"
+              disabled={!pin.ready}
+              onSelect={() => pin.pinToday({ step_id: step.id })}
+            >
+              <CalendarPlus /> Pin to today
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
