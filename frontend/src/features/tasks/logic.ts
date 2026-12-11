@@ -44,6 +44,58 @@ export function patchDetail(
   };
 }
 
+/**
+ * Roll back one failed write's fields: a field goes back to `before` only if
+ * it still holds exactly what this write set (`after`), by identity. A field a
+ * later write (or the server) has changed since is left alone.
+ */
+export function revertFields<T extends object>(
+  now: T,
+  before: Partial<T>,
+  after: Partial<T>,
+): T {
+  const out = { ...now };
+  for (const k of Object.keys(after) as (keyof T)[])
+    if (Object.is(now[k], after[k])) out[k] = before[k] as T[keyof T];
+  return out;
+}
+
+const ids = (steps: Step[]) => steps.map((s) => s.id).join("|");
+
+/**
+ * Roll back one failed write's steps, step by step, the same way: the step it
+ * added goes, the step it deleted comes back where it was, the step it changed
+ * goes back, its reorder is undone. Each only while untouched since.
+ */
+export function revertSteps(
+  now: Step[],
+  before: Step[],
+  after: Step[],
+): Step[] {
+  const was = new Map(before.map((s) => [s.id, s]));
+  const set = new Map(after.map((s) => [s.id, s]));
+  const reordered =
+    ids(now) === ids(after) &&
+    ids(before) !== ids(after) &&
+    [...ids(before).split("|")].sort().join() ===
+      [...ids(after).split("|")].sort().join();
+  let out = now.flatMap((s) => {
+    const mine = set.get(s.id);
+    if (!mine || !Object.is(s, mine)) return [s];
+    const old = was.get(s.id);
+    return old ? [old] : []; // added by this write: remove
+  });
+  before.forEach((s, i) => {
+    if (set.has(s.id) || out.some((o) => o.id === s.id)) return;
+    out.splice(Math.min(i, out.length), 0, s); // deleted by this write
+  });
+  if (reordered) {
+    const at = new Map(before.map((s, i) => [s.id, i]));
+    out = [...out].sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+  }
+  return out;
+}
+
 /** A step mutation's answer folded into the detail: the step plus the task's new progress/status. */
 export function mergeStepResult(
   task: TaskDetail,

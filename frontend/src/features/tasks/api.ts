@@ -19,7 +19,13 @@ import { deleteLater } from "@/lib/delete-later";
 import { qk } from "@/lib/query";
 import { forgetRecent } from "@/lib/recent";
 
-import { mergeStepResult, patchDetail, type OptimisticPatch } from "./logic";
+import {
+  mergeStepResult,
+  patchDetail,
+  revertFields,
+  revertSteps,
+  type OptimisticPatch,
+} from "./logic";
 
 type TaskCreate = components["schemas"]["TaskCreate"];
 type TaskUpdate = components["schemas"]["TaskUpdate"];
@@ -50,7 +56,22 @@ export function invalidateTaskViews(queryClient: QueryClient) {
 
 // --- Optimistic cache helpers ------------------------------------------------
 
-type Snapshot = [readonly unknown[], unknown][];
+/**
+ * What one write changed, for ITS task only: the values its fields and steps
+ * had before, and what it set. Rolling back reverts only what still holds this
+ * write's own values, so it never undoes another write (in flight or saved).
+ * "What it set" is read back from the cache: TanStack's structural sharing
+ * stores copies, and the rollback compares by identity.
+ */
+type Change<T> = { before: T; after: T };
+type Snapshot = {
+  id: string;
+  detail?: Change<Partial<Task>> & { steps: Change<Step[]> };
+  rows: (Change<Partial<Task>> & { key: readonly unknown[] })[];
+};
+
+const pick = (t: Task, keys: (keyof Task)[]): Partial<Task> =>
+  Object.fromEntries(keys.map((k) => [k, t[k]]));
 
 /**
  * Apply `patch` to task `id` in its detail and in every task list (the board),
@@ -65,29 +86,61 @@ async function optimistic(
     queryClient.cancelQueries({ queryKey: qk.task(id) }),
     queryClient.cancelQueries({ queryKey: qk.tasksAll }),
   ]);
-  const snapshot: Snapshot = [
-    ...queryClient.getQueriesData({ queryKey: qk.task(id) }),
-    ...queryClient.getQueriesData({ queryKey: qk.tasksAll }),
-  ];
-  queryClient.setQueryData<TaskDetail>(qk.task(id), (t) =>
-    t ? patchDetail(t, patch) : t,
-  );
+  const keys = Object.keys(patch.fields ?? {}) as (keyof Task)[];
+  const row = (list?: Task[]) => list?.find((t) => t.id === id);
+  const lists = queryClient.getQueriesData<Task[]>({ queryKey: qk.tasksAll });
+  const before = queryClient.getQueryData<TaskDetail>(qk.task(id));
+
+  if (before) queryClient.setQueryData(qk.task(id), patchDetail(before, patch));
   if (patch.fields) {
     queryClient.setQueriesData<Task[]>({ queryKey: qk.tasksAll }, (list) =>
       list?.map((t) => (t.id === id ? { ...t, ...patch.fields } : t)),
     );
   }
-  return snapshot;
+
+  const after = queryClient.getQueryData<TaskDetail>(qk.task(id));
+  return {
+    id,
+    detail:
+      before && after
+        ? {
+            before: pick(before, keys),
+            after: pick(after, keys),
+            steps: { before: before.steps, after: after.steps },
+          }
+        : undefined,
+    rows: lists.flatMap(([key, list]) => {
+      const was = row(list);
+      const now = row(queryClient.getQueryData<Task[]>(key));
+      return was && now
+        ? [{ key, before: pick(was, keys), after: pick(now, keys) }]
+        : [];
+    }),
+  };
 }
 
-/**
- * Roll back a failed write. If other task writes are still in flight, the
- * snapshot would also undo their optimistic changes: skip it and let the last
- * write's refetch (invalidateTaskViews) bring the server's truth.
- */
+/** Roll back a failed write: only its own task, only what is still its own. */
 function restore(queryClient: QueryClient, snapshot?: Snapshot) {
-  if (queryClient.isMutating({ mutationKey: TASK_WRITE }) > 1) return;
-  for (const [key, data] of snapshot ?? []) queryClient.setQueryData(key, data);
+  if (!snapshot) return;
+  const { id, detail, rows } = snapshot;
+  if (detail)
+    queryClient.setQueryData<TaskDetail>(qk.task(id), (now) => {
+      if (!now) return now;
+      const t = revertFields<TaskDetail>(now, detail.before, detail.after);
+      const { before, after } = detail.steps;
+      if (before === after) return t;
+      const steps = revertSteps(now.steps, before, after);
+      return {
+        ...t,
+        steps,
+        steps_total: steps.length,
+        steps_done: steps.filter((s) => s.done).length,
+      };
+    });
+  for (const { key, before, after } of rows)
+    queryClient.setQueryData<Task[]>(key, (list) =>
+      list?.map((t) => (t.id === id ? revertFields(t, before, after) : t)),
+    );
 }
 
 /** Only the last write in flight may overwrite the cache with its answer. */
