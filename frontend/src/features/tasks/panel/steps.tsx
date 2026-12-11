@@ -226,7 +226,10 @@ function StepRow({
   );
 }
 
-/** "Add a step": Enter saves and keeps the field ready for the next one. */
+/**
+ * "Add a step": Enter or the Add button saves and keeps the field ready for
+ * the next one, like the other add fields (the button waits for text).
+ */
 function AddStep({ onAdd }: { onAdd: (title: string) => void }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLInputElement>(null);
@@ -255,6 +258,16 @@ function AddStep({ onAdd }: { onAdd: (title: string) => void }) {
         enterKeyHint="next"
         className="h-12 min-w-0 flex-1 rounded-md bg-transparent px-1.5 placeholder:text-faint focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-10"
       />
+      <Button
+        type="submit"
+        disabled={!text.trim()}
+        // Keeps focus (and the phone keyboard) in the field.
+        onMouseDown={(e) => e.preventDefault()}
+        aria-label="Add step"
+        className="shrink-0"
+      >
+        Add
+      </Button>
     </form>
   );
 }
