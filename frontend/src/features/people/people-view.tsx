@@ -281,7 +281,7 @@ function PersonCardView({
     !!today &&
     daysBetween(today, person.birthday.next) < 7;
   return (
-    <li className="flex flex-col rounded-card border border-subtle bg-surface shadow-card">
+    <li className="flex min-w-0 flex-col rounded-card border border-subtle bg-surface shadow-card">
       <div className="flex items-center">
         <Link
           href={`/people/${person.id}`}
@@ -302,7 +302,9 @@ function PersonCardView({
             {person.work && (
               <span className="flex items-center gap-1 text-meta text-muted-text">
                 <Briefcase className="size-3 shrink-0" aria-hidden />
-                <span className="truncate">{workLine(person.work)}</span>
+                <span className="min-w-0 truncate">
+                  {workLine(person.work)}
+                </span>
               </span>
             )}
             <span className="mt-1 flex items-center gap-1">
@@ -459,7 +461,7 @@ function AddPersonForm({ onDone }: { onDone: () => void }) {
           className="text-text"
         />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={fieldLabel}>
           Phone
           <Input
@@ -514,7 +516,7 @@ function AddPersonForm({ onDone }: { onDone: () => void }) {
 function PeopleGridSkeleton() {
   return (
     <div
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
       role="status"
       aria-label="Loading"
     >
@@ -605,7 +607,7 @@ export function PeopleView() {
           />
         )
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {people.data.map((p) => (
             <PersonCardView key={p.id} person={p} today={today} />
           ))}
