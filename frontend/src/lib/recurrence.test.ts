@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeRecurrence } from "./recurrence";
+import { describeRecurrence, weekdaysFrom } from "./recurrence";
 
 describe("describeRecurrence", () => {
   it("names the common rules", () => {
@@ -31,5 +31,25 @@ describe("describeRecurrence", () => {
     expect(
       describeRecurrence({ frequency: "monthly", weekdays: [], month_day: 31 }),
     ).toBe("Monthly on day 31");
+  });
+});
+
+describe("weekdaysFrom (the repeat picker follows WEEK_START)", () => {
+  it("starts on Sunday by default", () => {
+    expect(weekdaysFrom("sunday").map((d) => d.short)).toEqual([
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+    ]);
+  });
+  it("starts on Monday when configured", () => {
+    expect(weekdaysFrom("monday")[0]).toEqual({ value: 1, short: "Mon" });
+  });
+  it("an unknown value falls back to Sunday", () => {
+    expect(weekdaysFrom(undefined)[0].short).toBe("Sun");
   });
 });

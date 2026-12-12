@@ -1,6 +1,7 @@
 "use client";
 
 import { useBackToClose } from "@/lib/back-to-close";
+import { ignoreToasts } from "@/lib/ignore-toasts";
 import { cn } from "@/lib/utils";
 
 import {
@@ -42,7 +43,10 @@ export function ResponsiveDialog({
   if (isDesktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className={cn("sm:max-w-md", className)}>
+        <DialogContent
+          className={cn("sm:max-w-md", className)}
+          onInteractOutside={ignoreToasts}
+        >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription className={cn(!description && "sr-only")}>
@@ -57,7 +61,7 @@ export function ResponsiveDialog({
   }
   return (
     <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
-      <DrawerContent className={className}>
+      <DrawerContent className={className} onInteractOutside={ignoreToasts}>
         <DrawerHeader className="text-left">
           <DrawerTitle className="text-section">{title}</DrawerTitle>
           <DrawerDescription className={cn(!description && "sr-only")}>

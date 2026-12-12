@@ -9,17 +9,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useIsDesktop } from "@/hooks/use-media-query";
+import { ignoreToasts } from "@/lib/ignore-toasts";
 import { cn } from "@/lib/utils";
-
-/** A tap on a toast (its Undo) must not count as "outside" and close the sheet. */
-function ignoreToasts(e: {
-  target: EventTarget | null;
-  preventDefault: () => void;
-}) {
-  if ((e.target as Element | null)?.closest?.("[data-sonner-toaster]")) {
-    e.preventDefault();
-  }
-}
 
 /** Focus the panel itself on open (not its first button, which would show a ring). */
 function focusPanel(e: Event) {

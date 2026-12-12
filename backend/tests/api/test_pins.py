@@ -243,7 +243,9 @@ def test_carry_over_moves_only_unfinished_pins(
     response = logged_in.post("/api/pins/carry-over", json={"from_date": DAY})
 
     assert response.status_code == 200
-    assert response.json() == {"moved": 2, "to_date": "2026-12-11"}
+    body = response.json()
+    assert (body["moved"], body["to_date"]) == (2, "2026-12-11")
+    assert len(body["pin_ids"]) == 2
     db_session.expire_all()
     by_day: dict[date, list[str]] = {}
     for pin in db_session.scalars(select(Pin).order_by(Pin.date, Pin.position)):

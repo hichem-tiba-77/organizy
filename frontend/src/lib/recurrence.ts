@@ -19,3 +19,19 @@ export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
   value: n,
   short: DAY[n],
 }));
+
+const ISO_START: Record<string, number> = {
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+  sunday: 7,
+};
+
+/** The seven days in display order, starting on WEEK_START (default Sunday). */
+export function weekdaysFrom(weekStart: string | undefined) {
+  const start = ISO_START[weekStart ?? ""] ?? 7;
+  return Array.from({ length: 7 }, (_, i) => WEEKDAYS[(start - 1 + i) % 7]);
+}

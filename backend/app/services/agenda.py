@@ -99,7 +99,11 @@ def suggestions_on(db: Session, day: date) -> list[Task]:
     query = (
         select(Task)
         .join(Space, Space.id == Task.space_id)
-        .options(selectinload(Task.steps), selectinload(Task.recurrence_rule))
+        .options(
+            selectinload(Task.steps),
+            selectinload(Task.recurrence_rule),
+            selectinload(Task.people),
+        )
         .where(
             Task.due_date == day,
             Task.status != "done",
@@ -110,6 +114,65 @@ def suggestions_on(db: Session, day: date) -> list[Task]:
         .order_by(Space.position, Task.position, Task.created_at)
     )
     return list(db.scalars(query))
+
+
+PLAN_GROUPS = ("overdue", "due", "soon", "waiting", "important", "in_progress", "other")
+SOON_DAYS = 3  # "soon" reaches 3 days past the planned day
+OTHER_LIMIT = 30
+
+
+def _plan_group(task: Task, today: date, day: date) -> str:
+    """The first group that fits (decision 37): each task is listed once."""
+    due = task.due_date
+    if due is not None and due < today:
+        return "overdue"
+    if due == day:
+        return "due"
+    # Soon: due within 3 days after the planned day, or before it but not late
+    # yet (planning tomorrow, a task due today).
+    if due is not None and today <= due <= day + timedelta(days=SOON_DAYS):
+        return "soon"
+    if task.status == "waiting" and task.nudge_on is not None and task.nudge_on <= day:
+        return "waiting"
+    if task.priority == "high":
+        return "important"
+    if task.status == "in_progress":
+        return "in_progress"
+    return "other"
+
+
+def plan(db: Session, clock: Clock, day: date) -> dict[str, list[Task]]:
+    """Open tasks worth pinning to `day`, grouped (decision 37). Skips done,
+    recurring, archived-space tasks and those already pinned that day.
+    "Overdue" is relative to the real today, not the planned day."""
+    pinned = select(Pin.task_id).where(Pin.date == day, Pin.task_id.is_not(None))
+    query = (
+        select(Task)
+        .join(Space, Space.id == Task.space_id)
+        .options(
+            selectinload(Task.steps),
+            selectinload(Task.recurrence_rule),
+            selectinload(Task.people),
+        )
+        .where(
+            Task.status != "done",
+            Task.is_recurring.is_(False),
+            Space.archived_at.is_(None),
+            Task.id.not_in(pinned),
+        )
+        .order_by(
+            Task.due_date.asc().nulls_last(),
+            Space.position,
+            Task.position,
+            Task.created_at,
+        )
+    )
+    today = clock.today()
+    groups: dict[str, list[Task]] = {name: [] for name in PLAN_GROUPS}
+    for task in db.scalars(query):
+        groups[_plan_group(task, today, day)].append(task)
+    groups["other"] = groups["other"][:OTHER_LIMIT]
+    return groups
 
 
 def agenda(db: Session, clock: Clock, day: date) -> dict:

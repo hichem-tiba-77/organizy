@@ -122,20 +122,23 @@ def reorder_pins(db: Session, day: date, ids: list[uuid.UUID]) -> list[Pin]:
     return pins_on(db, day)
 
 
-def carry_over(db: Session, from_date: date) -> tuple[int, date]:
+def carry_over(db: Session, from_date: date) -> tuple[int, date, list]:
     """Move the day's unfinished pins to the next day, after its own pins.
     A target already pinned there just loses its old pin (no duplicates).
+    Returns the count, the day, and the ids of the pins that moved (for Undo).
     """
     to_date = from_date + timedelta(days=1)
     unfinished = [pin for pin in pins_on(db, from_date) if not is_done(pin)]
     position = next_position(db, Pin.position, Pin.date == to_date)
+    moved = []
     for pin in unfinished:
         if _same_target_on(db, pin, to_date) is not None:
             db.delete(pin)
             continue
+        moved.append(pin.id)
         pin.date = to_date
         pin.position = position
         position += 1
         db.flush()
     db.commit()
-    return len(unfinished), to_date
+    return len(unfinished), to_date, moved

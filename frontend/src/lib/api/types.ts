@@ -17,6 +17,7 @@ export type RecurrenceIn = S["RecurrenceIn"];
 export type Agenda = S["AgendaOut"];
 export type DayOverview = S["DayOverview"];
 export type Pin = S["PinOut"];
+export type Plan = S["PlanOut"];
 export type RoutineItem = S["RoutineItem"];
 export type AgendaBirthday = S["AgendaBirthdayOut"];
 export type EventItem = S["EventOut"];

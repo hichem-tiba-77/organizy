@@ -1,7 +1,7 @@
 // Pure helpers for the Today page: labels and optimistic copies of the agenda.
 // Which pins are done, which routine items fall on a day and what is "today"
 // all come from the server; these only mirror a change until it answers.
-import type { Agenda, Pin } from "@/lib/api";
+import type { Agenda, DayOverview, Pin, Plan, Task } from "@/lib/api";
 import { addDays, formatTime, parseISODate } from "@/lib/dates";
 
 const weekday = new Intl.DateTimeFormat("en-GB", {
@@ -82,4 +82,45 @@ export function placeBack(
     .map((id) => (id === oldId ? newId : id))
     .filter((id) => currentIds.includes(id));
   return [...back, ...currentIds.filter((id) => !back.includes(id))];
+}
+
+/**
+ * The dot on a day chip. Daily routines are left out: one would mark every
+ * day busy. Done = every pin checked.
+ */
+export function dayState(
+  o: DayOverview | undefined,
+): "empty" | "busy" | "done" {
+  if (!o) return "empty";
+  if (o.pins > 0 && o.pins_done === o.pins) return "done";
+  return o.pins + o.events + o.birthdays > 0 ? "busy" : "empty";
+}
+
+const PLAN_LABELS: [keyof Plan, string][] = [
+  ["overdue", "Overdue"],
+  ["due", "Due this day"],
+  ["soon", "Due soon"],
+  ["waiting", "Time to nudge"],
+  ["important", "High priority"],
+  ["in_progress", "In progress"],
+  ["other", "Everything else"],
+];
+
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+/** The plan's non-empty groups, in order, keeping titles that match `query`. */
+export function filterPlan(
+  plan: Plan,
+  query: string,
+): { key: keyof Plan; label: string; tasks: Task[] }[] {
+  const q = fold(query.trim());
+  return PLAN_LABELS.map(([key, label]) => ({
+    key,
+    label,
+    tasks: plan[key].filter((t) => !q || fold(t.title).includes(q)),
+  })).filter((g) => g.tasks.length > 0);
 }
