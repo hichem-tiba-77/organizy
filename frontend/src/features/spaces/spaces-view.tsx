@@ -47,6 +47,7 @@ import {
 import type { Space, SpaceSummary } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { spaceStyle } from "@/lib/spaces";
+import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
 
 function SpaceRow({
@@ -177,6 +178,7 @@ export function SpacesView() {
   const live = useSpaces(false);
   const summaries = useDashboard(null).data?.spaces;
   const create = useCreateSpace();
+  const [once, saving] = useSingleFlight();
   const reorder = useReorderSpaces();
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -295,14 +297,14 @@ export function SpacesView() {
         onOpenChange={setCreating}
         title="New space"
         submitLabel="Create space"
-        pending={create.isPending}
+        pending={saving}
         onSubmit={(draft) =>
-          create.mutate(draft, {
-            onSuccess: (space) => {
+          once(() =>
+            create.mutateAsync(draft).then((space) => {
               setCreating(false);
               router.push(`/spaces/${space.id}`);
-            },
-          })
+            }),
+          )
         }
       />
     </Page>

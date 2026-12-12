@@ -453,14 +453,11 @@ function AddDepartment({ spaceId }: { spaceId: string }) {
             label="New department name"
             submitAriaLabel="Add department"
             keepFocus={false}
-            pending={create.isPending}
             onSubmit={(value) =>
-              create.mutate(value, {
-                onSuccess: () => {
-                  refocus.current = true;
-                  setName("");
-                  setOpen(false);
-                },
+              create.mutateAsync(value).then(() => {
+                refocus.current = true;
+                setName("");
+                setOpen(false);
               })
             }
             onCancel={() => {

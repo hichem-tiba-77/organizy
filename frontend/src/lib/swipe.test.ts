@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { swipeOutcome } from "./swipe";
+import { isTap, swipeOutcome } from "./swipe";
 
 const card = { width: 380, canRight: true, canOpen: true };
 
@@ -43,5 +43,18 @@ describe("swipeOutcome (decision 29: right = done, left = reveal actions)", () =
 
   it("a drag locked to vertical (scrolling) does nothing", () => {
     expect(swipeOutcome(200, 900, { ...card, vertical: true })).toBe("close");
+  });
+});
+
+describe("isTap", () => {
+  const down = { x: 100, y: 200, t: 1000 };
+  it("a quick touch that stays put is a tap", () => {
+    expect(isTap(down, { x: 104, y: 203, t: 1120 })).toBe(true);
+  });
+  it("a slide off the button is not", () => {
+    expect(isTap(down, { x: 140, y: 200, t: 1100 })).toBe(false);
+  });
+  it("a long press is not", () => {
+    expect(isTap(down, { x: 100, y: 200, t: 1700 })).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
 import {
   CalendarClock,
@@ -48,7 +49,8 @@ function QuickAddForm({
   const createIdea = useCreateIdea();
   // Tasks need a space; default to the first one.
   const taskSpace = spaceId ?? spaces[0]?.id ?? null;
-  const pending = createTask.isPending || createIdea.isPending;
+  const [once, saving] = useSingleFlight();
+  const pending = saving;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,10 +58,10 @@ function QuickAddForm({
     if (!value || pending) return;
     if (kind === "task") {
       if (!taskSpace) return;
-      createTask.mutate(
-        { title: value, space_id: taskSpace, due_date: due },
-        {
-          onSuccess: (task) => {
+      once(() =>
+        createTask
+          .mutateAsync({ title: value, space_id: taskSpace, due_date: due })
+          .then((task) => {
             toast.success("Task added", {
               action: {
                 label: "Open",
@@ -68,18 +70,14 @@ function QuickAddForm({
               },
             });
             closeQuickAdd();
-          },
-        },
+          }),
       );
     } else {
-      createIdea.mutate(
-        { text: value, space_id: spaceId },
-        {
-          onSuccess: () => {
-            toast.success("Idea saved");
-            closeQuickAdd();
-          },
-        },
+      once(() =>
+        createIdea.mutateAsync({ text: value, space_id: spaceId }).then(() => {
+          toast.success("Idea saved");
+          closeQuickAdd();
+        }),
       );
     }
   };
