@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { Agenda, Pin } from "@/lib/api";
+import type { Agenda, DayOverview, Pin, Plan, Task } from "@/lib/api";
 
 import {
   dayChips,
+  dayState,
   eventTimeRange,
+  filterPlan,
   placeBack,
   withPinDone,
   withPinOrder,
@@ -24,6 +26,7 @@ const pin = (id: string, over: Partial<Pin> = {}): Pin => ({
   space_id: "s",
   space_archived: false,
   done: false,
+  priority: "medium",
   ...over,
 });
 
@@ -120,6 +123,61 @@ describe("placeBack (Undo puts a pin back where it was)", () => {
       "a",
       "b2",
       "d",
+    ]);
+  });
+});
+
+describe("dayState (the dot on a day chip)", () => {
+  const day = (over: Partial<DayOverview> = {}): DayOverview => ({
+    date: "2026-12-10",
+    events: 0,
+    birthdays: 0,
+    routine: 0,
+    routine_done: 0,
+    pins: 0,
+    pins_done: 0,
+    ...over,
+  });
+  it("a daily routine alone doesn't mark every day busy", () => {
+    expect(dayState(day({ routine: 2 }))).toBe("empty");
+  });
+  it("pins, events or birthdays make a day busy", () => {
+    expect(dayState(day({ pins: 2, pins_done: 1 }))).toBe("busy");
+    expect(dayState(day({ events: 1 }))).toBe("busy");
+    expect(dayState(day({ birthdays: 1 }))).toBe("busy");
+  });
+  it("done when every pin is checked, whatever the routine", () => {
+    expect(dayState(day({ pins: 2, pins_done: 2, routine: 1 }))).toBe("done");
+  });
+  it("no data is empty", () => {
+    expect(dayState(undefined)).toBe("empty");
+  });
+});
+
+describe("filterPlan", () => {
+  const task = (title: string) => ({ id: title, title }) as Task;
+  const plan = {
+    overdue: [task("Send recap email")],
+    due: [],
+    soon: [task("Print posters")],
+    waiting: [],
+    important: [task("Book the room")],
+    in_progress: [],
+    other: [task("Poster draft")],
+  } as unknown as Plan;
+  it("keeps non-empty groups in order with their labels", () => {
+    expect(filterPlan(plan, "").map((g) => g.label)).toEqual([
+      "Overdue",
+      "Due soon",
+      "High priority",
+      "Everything else",
+    ]);
+  });
+  it("filters by title, ignoring case and accents", () => {
+    const groups = filterPlan(plan, "POSTÉR");
+    expect(groups.flatMap((g) => g.tasks.map((t) => t.title))).toEqual([
+      "Print posters",
+      "Poster draft",
     ]);
   });
 });

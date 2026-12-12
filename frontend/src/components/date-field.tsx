@@ -47,6 +47,7 @@ export function DateField({
   open,
   onOpenChange,
   align = "start",
+  clearable = true,
 }: {
   value: string | null;
   onChange: (date: string | null) => void;
@@ -56,6 +57,8 @@ export function DateField({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   align?: "start" | "end" | "center";
+  /** Offer "No date" (off where a day is always needed, e.g. Today's day picker). */
+  clearable?: boolean;
 }) {
   const weekStart = WEEKDAY_INDEX[useMeta().data?.week_start ?? "sunday"] ?? 0;
   const [innerOpen, setInnerOpen] = useState(false);
@@ -77,7 +80,13 @@ export function DateField({
         aria-label={label}
         className="w-auto max-w-[calc(100vw-2rem)] gap-3 p-3"
       >
-        <DateChips value={value} onChange={pick} today={today} label={label} />
+        <DateChips
+          value={value}
+          onChange={pick}
+          today={today}
+          label={label}
+          allowNone={clearable}
+        />
         <Calendar
           mode="single"
           selected={value ? toLocal(value) : undefined}

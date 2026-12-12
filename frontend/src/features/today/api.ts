@@ -47,6 +47,23 @@ export function useAgendaOverview(start: string | undefined, days = 7) {
   });
 }
 
+/**
+ * Open tasks worth pinning to `date`, grouped (decision 37). Its own key, out
+ * of the task-write refreshes: while the Plan sheet is open its list stays put
+ * (pinned rows show "Pinned"), and it loads fresh each time the sheet opens.
+ */
+export function usePlan(date: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["agenda-plan", date],
+    queryFn: () =>
+      unwrap(api.GET("/api/agenda/plan", { params: { query: { date } } })),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
 type Snapshot = [readonly unknown[], unknown][];
 
 async function patchAgenda(
@@ -183,6 +200,25 @@ export function useRestorePinPlace() {
       oldId,
       newId,
     );
+    await reorder.mutateAsync({ date: day, ids });
+  };
+}
+
+/**
+ * Undo helper: give `day` back its old pin order (pins that are new go last).
+ * Reads the day fresh, so the order never names a pin that is gone.
+ */
+export function useRestoreDayOrder() {
+  const reorder = useReorderPins();
+  return async (day: string, oldOrder: string[]) => {
+    const fresh = await unwrap(
+      api.GET("/api/agenda", { params: { query: { date: day } } }),
+    );
+    const now = fresh.pins.map((p) => p.id);
+    const ids = [
+      ...oldOrder.filter((id) => now.includes(id)),
+      ...now.filter((id) => !oldOrder.includes(id)),
+    ];
     await reorder.mutateAsync({ date: day, ids });
   };
 }

@@ -20,9 +20,11 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   ArrowRight,
   CalendarCheck,
+  Check,
   CalendarDays,
   Cake,
   GripVertical,
+  ListPlus,
   MapPin,
   MoreVertical,
   Pin as PinIcon,
@@ -37,9 +39,10 @@ import { toast } from "sonner";
 
 import { CheckButton } from "@/components/check-button";
 import { DateField } from "@/components/date-field";
-import { RepeatIcon } from "@/components/pills";
+import { PriorityPill, RepeatIcon } from "@/components/pills";
 import { Page, PageHeader } from "@/components/shell/page-header";
 import { SpaceDot } from "@/components/space";
+import { SwipeActions } from "@/components/swipe-actions";
 import { EmptyState, SkeletonCard, SkeletonList } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,7 +60,6 @@ import {
   ApiError,
   type Agenda,
   type AgendaBirthday,
-  type DayOverview,
   type EventItem,
   type Pin,
   type RoutineItem,
@@ -82,11 +84,13 @@ import {
   useDeletePin,
   useMovePin,
   useReorderPins,
+  useRestoreDayOrder,
   useRestorePinPlace,
   useSetOccurrence,
   useSetPinDone,
 } from "./api";
-import { dayChips, eventTimeRange } from "./logic";
+import { dayChips, dayState, eventTimeRange } from "./logic";
+import { PlanSheet } from "./plan-sheet";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -109,13 +113,6 @@ function useViewedDate(today: string | undefined) {
 }
 
 // --- Day strip -----------------------------------------------------------------
-
-function dayState(o: DayOverview | undefined) {
-  if (!o) return "empty";
-  const total = o.pins + o.routine;
-  if (total > 0 && o.pins_done + o.routine_done === total) return "done";
-  return total + o.events + o.birthdays > 0 ? "busy" : "empty";
-}
 
 function DayStrip({
   today,
@@ -191,6 +188,7 @@ function DayStrip({
         onChange={(d) => d && onChange(d)}
         today={today}
         label="Pick a day"
+        clearable={false}
       >
         <button
           type="button"
@@ -428,80 +426,128 @@ function PinRow({ pin, actions }: { pin: Pin; actions: PinActions }) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(
-        "flex min-h-16 items-center rounded-card border border-subtle bg-surface pr-1 shadow-card",
-        isDragging && "relative z-10 shadow-panel",
-      )}
+      className={cn(isDragging && "relative z-10")}
     >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`Reorder ${pin.title}`}
-        className="grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing disabled:cursor-default"
+      {/* Phone: swipe right to check (or uncheck), left for next day / unpin. */}
+      <SwipeActions
+        right={
+          actions.disabled
+            ? undefined
+            : {
+                label: pin.done ? "Uncheck" : "Done",
+                icon: Check,
+                onAction: () => actions.onCheck(pin, !pin.done),
+              }
+        }
+        left={
+          actions.disabled
+            ? []
+            : [
+                ...(pin.done
+                  ? []
+                  : [
+                      {
+                        label: "Next day",
+                        icon: ArrowRight,
+                        onAction: () => actions.onTomorrow(pin),
+                      },
+                    ]),
+                {
+                  label: "Unpin",
+                  icon: PinOff,
+                  onAction: () => actions.onUnpin(pin),
+                },
+              ]
+        }
       >
-        <GripVertical className="size-4" aria-hidden />
-      </button>
-      <RowCheck
-        checked={pin.done}
-        onChange={(done) => actions.onCheck(pin, done)}
-        label={pin.title}
-        disabled={actions.disabled}
-      />
-      <button
-        type="button"
-        onClick={() => actions.onOpen(pin)}
-        className="flex min-h-12 min-w-0 flex-1 flex-col justify-center rounded-lg py-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <span
-          className={cn("truncate", pin.done && "text-muted-text line-through")}
-        >
-          {pin.title}
-        </span>
-        <MetaLine
-          spaceId={pin.space_id}
-          text={pin.kind === "step" ? `Step of ${pin.task_title}` : undefined}
-          archived={pin.space_archived}
-        />
-      </button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            aria-label={`More for ${pin.title}`}
-            className="size-12 lg:size-10"
-          >
-            <MoreVertical />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            className="min-h-12 lg:min-h-8"
-            onSelect={() => actions.onOpen(pin)}
-          >
-            <SquareArrowOutUpRight /> Open task
-          </DropdownMenuItem>
-          {!pin.done && (
-            <DropdownMenuItem
-              className="min-h-12 lg:min-h-8"
-              disabled={actions.disabled}
-              onSelect={() => actions.onTomorrow(pin)}
-            >
-              <ArrowRight /> Move to next day
-            </DropdownMenuItem>
+        <div
+          className={cn(
+            "flex min-h-16 items-center rounded-card border border-subtle bg-surface pr-1 shadow-card",
+            isDragging && "shadow-panel",
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="min-h-12 lg:min-h-8"
-            disabled={actions.disabled}
-            onSelect={() => actions.onUnpin(pin)}
+        >
+          <button
+            type="button"
+            data-no-swipe
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Reorder ${pin.title}`}
+            className="grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing disabled:cursor-default"
           >
-            <PinOff /> Unpin
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <GripVertical className="size-4" aria-hidden />
+          </button>
+          <RowCheck
+            checked={pin.done}
+            onChange={(done) => actions.onCheck(pin, done)}
+            label={pin.title}
+            disabled={actions.disabled}
+          />
+          <button
+            type="button"
+            onClick={() => actions.onOpen(pin)}
+            className="flex min-h-12 min-w-0 flex-1 flex-col justify-center rounded-lg py-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span
+              className={cn(
+                "line-clamp-2 break-words",
+                pin.done && "text-muted-text line-through",
+              )}
+            >
+              {pin.title}
+            </span>
+            <span className="flex min-w-0 items-center gap-2">
+              <MetaLine
+                spaceId={pin.space_id}
+                text={
+                  pin.kind === "step" ? `Step of ${pin.task_title}` : undefined
+                }
+                archived={pin.space_archived}
+              />
+              {pin.priority === "high" && !pin.done && (
+                <PriorityPill priority="high" className="h-5" />
+              )}
+            </span>
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                aria-label={`More for ${pin.title}`}
+                className="size-12 lg:size-10"
+              >
+                <MoreVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                className="min-h-12 lg:min-h-8"
+                onSelect={() => actions.onOpen(pin)}
+              >
+                <SquareArrowOutUpRight /> Open task
+              </DropdownMenuItem>
+              {!pin.done && (
+                <DropdownMenuItem
+                  className="min-h-12 lg:min-h-8"
+                  disabled={actions.disabled}
+                  onSelect={() => actions.onTomorrow(pin)}
+                >
+                  <ArrowRight /> Move to next day
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="min-h-12 lg:min-h-8"
+                disabled={actions.disabled}
+                onSelect={() => actions.onUnpin(pin)}
+              >
+                <PinOff /> Unpin
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </SwipeActions>
     </li>
   );
 }
@@ -633,11 +679,19 @@ function DayBody({
   const createPin = useCreatePin();
   const reorder = useReorderPins();
   const restorePlace = useRestorePinPlace();
+  const restoreOrder = useRestoreDayOrder();
   const carryOver = useCarryOver();
+  const today = useToday();
   const [bannerHidden, setBannerHidden] = useState(false);
+  const [planning, setPlanning] = useState(false);
 
   const next = addDays(date, 1);
   const nextLabel = agenda.is_today ? "tomorrow" : formatLongDate(next);
+  const dayLabel = agenda.is_today
+    ? "today"
+    : today && date === addDays(today, 1)
+      ? "tomorrow"
+      : formatLongDate(date);
   const unfinished = agenda.pins.filter((p) => !p.done);
   const order = agenda.pins.map((p) => p.id);
 
@@ -645,7 +699,20 @@ function DayBody({
     disabled: stale,
     onCheck: (pin, done) => {
       if (done) haptic(12);
-      setPinDone.mutate({ pinId: pin.id, done });
+      setPinDone
+        .mutateAsync({ pinId: pin.id, done })
+        .then(() => {
+          // Task pins only: unchecking a step never reopens a task that the
+          // check auto-completed, so a step's Undo would undo only half.
+          if (!done || pin.kind !== "task") return;
+          toast.success("Done", {
+            action: {
+              label: "Undo",
+              onClick: () => setPinDone.mutate({ pinId: pin.id, done: false }),
+            },
+          });
+        })
+        .catch(ignore); // the global error toast explains it
     },
     onOpen: (pin) => openPanel("task", pin.task_id),
     onReorder: (ids) => reorder.mutate({ date, ids }),
@@ -704,22 +771,43 @@ function DayBody({
   const pinSuggestion = (task: Task) =>
     createPin
       .mutateAsync({ date, task_id: task.id })
-      .then(() => {
+      .then((created) => {
         haptic(8);
-        toast.success("Pinned");
+        toast.success("Pinned", {
+          action: { label: "Undo", onClick: () => unpin.mutate(created.id) },
+        });
       })
       .catch((e) => toast.error(already(e) ? "Already pinned" : e.message));
+
+  // One move at a time (each takes the next position), then the old order.
+  const undoCarryOver = async (ids: string[], to: string, from: string) => {
+    try {
+      for (const pinId of ids) {
+        await movePin.mutateAsync({ pinId, from: to, to: from }).catch((e) => {
+          if (!already(e)) throw e; // already back on that day: fine
+        });
+      }
+      await restoreOrder(from, order);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
 
   const moveUnfinished = (from: string, label: string) =>
     carryOver
       .mutateAsync(from)
-      .then((res) =>
-        toast.success(
-          res.moved === 0
-            ? "Nothing left to move"
-            : `Moved ${res.moved} to ${label}`,
-        ),
-      )
+      .then((res) => {
+        if (res.moved === 0) return toast.success("Nothing left to move");
+        toast.success(`Moved ${res.moved} to ${label}`, {
+          action:
+            res.pin_ids.length > 0
+              ? {
+                  label: "Undo",
+                  onClick: () => undoCarryOver(res.pin_ids, res.to_date, from),
+                }
+              : undefined,
+        });
+      })
       .catch(ignore);
 
   const hasTimeline = agenda.birthdays.length + agenda.events.length > 0;
@@ -764,11 +852,20 @@ function DayBody({
         <EmptyState
           icon={CalendarCheck}
           title={agenda.is_today ? "A clear day" : "Nothing planned yet"}
-          hint="Pin tasks from their cards or the task panel, or add an event."
+          hint="Pick what to work on from your open tasks, or add an event."
           action={
-            <Button onClick={onAddEvent}>
-              <Plus /> Add event
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button className="h-12 lg:h-9" onClick={() => setPlanning(true)}>
+                <ListPlus /> Plan this day
+              </Button>
+              <Button
+                variant="outline"
+                className="h-12 lg:h-9"
+                onClick={onAddEvent}
+              >
+                <Plus /> Add event
+              </Button>
+            </div>
           }
         />
       )}
@@ -809,21 +906,36 @@ function DayBody({
         <Section
           title="Pinned"
           aside={
-            agenda.pins.length > 0 && (
-              <span className="text-meta text-muted-text tabular-nums">
-                {agenda.pins.length - unfinished.length}/{agenda.pins.length}
-              </span>
-            )
+            <div className="flex items-center gap-1">
+              {agenda.pins.length > 0 && (
+                <span className="text-meta text-muted-text tabular-nums">
+                  {agenda.pins.length - unfinished.length}/{agenda.pins.length}
+                </span>
+              )}
+              <Button
+                variant="ghost"
+                className="h-12 gap-1.5 text-primary lg:h-8"
+                disabled={stale}
+                onClick={() => setPlanning(true)}
+              >
+                <ListPlus /> Plan
+              </Button>
+            </div>
           }
         >
           <div className="flex flex-col gap-3">
             {agenda.pins.length > 0 ? (
               <PinnedList pins={agenda.pins} actions={actions} />
             ) : (
-              <p className="flex items-center gap-2 text-meta text-muted-text">
+              <button
+                type="button"
+                disabled={stale}
+                onClick={() => setPlanning(true)}
+                className="flex min-h-12 items-center gap-2 rounded-card border border-dashed border-strong px-4 text-left text-meta text-muted-text hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
                 <PinIcon className="size-4 shrink-0" aria-hidden />
-                Pin tasks to this day from their cards or the task panel.
-              </p>
+                Nothing pinned yet. Tap to pick tasks for this day.
+              </button>
             )}
             {agenda.suggestions.length > 0 && (
               <DueTray
@@ -846,6 +958,16 @@ function DayBody({
             )}
           </div>
         </Section>
+      )}
+
+      {today && (
+        <PlanSheet
+          open={planning}
+          onOpenChange={setPlanning}
+          date={date}
+          dayLabel={dayLabel}
+          today={today}
+        />
       )}
     </div>
   );

@@ -57,6 +57,7 @@ class CarryOverIn(BaseModel):
 class CarryOverOut(BaseModel):
     moved: int
     to_date: dt.date
+    pin_ids: list[uuid.UUID]  # the pins that moved (Undo moves them back)
 
 
 class PinOut(BaseModel):
@@ -71,6 +72,7 @@ class PinOut(BaseModel):
     space_id: uuid.UUID
     space_archived: bool  # decision 16: pins into archived spaces still show
     done: bool  # derived from the target (decision 11)
+    priority: Literal["low", "medium", "high"]  # the task's (a step's parent)
 
     @classmethod
     def of(cls, pin: "Pin") -> Self:
@@ -94,6 +96,7 @@ class PinOut(BaseModel):
             space_id=task.space_id,
             space_archived=task.space.archived_at is not None,
             done=done,
+            priority=task.priority,
         )
 
 
@@ -127,6 +130,18 @@ class AgendaOut(BaseModel):
     pins: list[PinOut]
     suggestions: list[TaskOut]  # due that day, not pinned (decision 14)
     previous_day_unfinished: int  # banner when yesterday has open pins (dec. 17)
+
+
+class PlanOut(BaseModel):
+    """Open tasks to pin to a day, each listed once in the first group that fits."""
+
+    overdue: list[TaskOut]
+    due: list[TaskOut]  # due that day
+    soon: list[TaskOut]  # not late, due within 3 days after (or before) it
+    waiting: list[TaskOut]  # waiting, nudge due by that day
+    important: list[TaskOut]  # high priority
+    in_progress: list[TaskOut]
+    other: list[TaskOut]  # the rest (at most 30)
 
 
 class DayOverview(BaseModel):

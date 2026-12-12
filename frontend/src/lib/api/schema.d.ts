@@ -472,6 +472,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agenda/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["get_plan_api_agenda_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agenda/overview": {
         parameters: {
             query?: never;
@@ -1023,6 +1040,8 @@ export interface components {
              * Format: date
              */
             to_date: string;
+            /** Pin Ids */
+            pin_ids: string[];
         };
         /** ContactIn */
         ContactIn: {
@@ -1796,6 +1815,11 @@ export interface components {
             space_archived: boolean;
             /** Done */
             done: boolean;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high";
         };
         /** PinUpdate */
         PinUpdate: {
@@ -1803,6 +1827,26 @@ export interface components {
             done?: boolean | null;
             /** Date */
             date?: string | null;
+        };
+        /**
+         * PlanOut
+         * @description Open tasks to pin to a day, each listed once in the first group that fits.
+         */
+        PlanOut: {
+            /** Overdue */
+            overdue: components["schemas"]["TaskOut"][];
+            /** Due */
+            due: components["schemas"]["TaskOut"][];
+            /** Soon */
+            soon: components["schemas"]["TaskOut"][];
+            /** Waiting */
+            waiting: components["schemas"]["TaskOut"][];
+            /** Important */
+            important: components["schemas"]["TaskOut"][];
+            /** In Progress */
+            in_progress: components["schemas"]["TaskOut"][];
+            /** Other */
+            other: components["schemas"]["TaskOut"][];
         };
         /** RecurrenceIn */
         RecurrenceIn: {
@@ -3743,6 +3787,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgendaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_api_agenda_plan_get: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
                 };
             };
             /** @description Validation Error */

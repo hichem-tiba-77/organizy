@@ -17,6 +17,7 @@ from app.schemas.agenda import (
     PinOrder,
     PinOut,
     PinUpdate,
+    PlanOut,
 )
 from app.schemas.events import EventOut
 from app.schemas.tasks import TaskOut
@@ -51,6 +52,16 @@ def get_agenda(
     )
 
 
+@router.get("/agenda/plan", response_model=PlanOut, tags=["agenda"])
+def get_plan(
+    db: DbDep, clock: ClockDep, day: Annotated[date | None, Query(alias="date")] = None
+):
+    groups = agenda_service.plan(db, clock, day or clock.today())
+    return PlanOut(
+        **{name: [TaskOut.of(t) for t in tasks] for name, tasks in groups.items()}
+    )
+
+
 @router.get("/agenda/overview", response_model=list[DayOverview], tags=["agenda"])
 def get_overview(
     db: DbDep,
@@ -82,8 +93,8 @@ def reorder_pins(body: PinOrder, db: DbDep):
 
 @router.post("/pins/carry-over", response_model=CarryOverOut, tags=["pins"])
 def carry_over(body: CarryOverIn, db: DbDep):
-    moved, to_date = pin_service.carry_over(db, body.from_date)
-    return CarryOverOut(moved=moved, to_date=to_date)
+    moved, to_date, pin_ids = pin_service.carry_over(db, body.from_date)
+    return CarryOverOut(moved=moved, to_date=to_date, pin_ids=pin_ids)
 
 
 @router.patch(

@@ -10,14 +10,16 @@ export function DateChips({
   onChange,
   today,
   label = "Due date",
+  allowNone = true,
 }: {
   value: string | null;
   onChange: (date: string | null) => void;
   today: string | undefined;
   label?: string;
+  allowNone?: boolean;
 }) {
   const options: { label: string; value: string | null }[] = [
-    { label: "No date", value: null },
+    ...(allowNone ? [{ label: "No date", value: null }] : []),
     ...(today
       ? [
           { label: "Today", value: today },

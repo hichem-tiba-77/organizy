@@ -14,7 +14,8 @@ import {
 } from "@/features/tasks/logic";
 import type { Recurrence, RecurrenceIn } from "@/lib/api";
 import { formatShortDate } from "@/lib/dates";
-import { describeRecurrence, WEEKDAYS } from "@/lib/recurrence";
+import { useMeta } from "@/features/meta/api";
+import { describeRecurrence, weekdaysFrom } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 
 const FREQUENCIES: { value: Frequency; label: string }[] = [
@@ -77,6 +78,7 @@ export function RecurrenceEditor({
   onCancel?: () => void;
   pending?: boolean;
 }) {
+  const weekStart = useMeta().data?.week_start;
   const [draft, setDraft] = useState<RuleDraft>(() => draftFromRule(rule));
   const result = ruleFromDraft(draft);
   const saved = rule ? ruleFromDraft(draftFromRule(rule)) : null;
@@ -123,7 +125,7 @@ export function RecurrenceEditor({
 
       {draft.frequency === "weekly" && (
         <div role="group" aria-label="Days of the week" className="flex gap-1">
-          {WEEKDAYS.map((d) => {
+          {weekdaysFrom(weekStart).map((d) => {
             const on = draft.weekdays.includes(d.value);
             return (
               <button
