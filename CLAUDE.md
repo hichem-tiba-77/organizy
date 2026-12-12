@@ -22,7 +22,7 @@ Single-user personal productivity app (only me): spaces → departments → task
   - regenerate API types: `npm run gen:api`
 - Full stack (Phase 3+): `docker compose up --build`
 - Quality gate: `/check` (skill: frontend lint, typecheck, tests, format, build in one table; `/check backend` adds pytest, ruff, black)
-- Agents (`.claude/agents`): `code-reviewer` and `ui-reviewer` before each commit; `test-writer` to add tests for a module
+- Agents (`.claude/agents`): `code-reviewer` and `ui-reviewer` before each commit; `test-writer` to add tests for a module; `user-tester` uses the app as a persona on the sandbox and reports usability feedback (run several in parallel)
 
 ## Android-first
 - Organizy is mainly an Android phone app, delivered as an installable PWA (Chrome WebAPK). It is not a native app.
