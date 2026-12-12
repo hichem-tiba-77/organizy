@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { haptic } from "@/lib/haptics";
-import { rightThreshold, swipeOutcome } from "@/lib/swipe";
+import { isTap, rightThreshold, swipeOutcome } from "@/lib/swipe";
 import { cn } from "@/lib/utils";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -54,6 +54,14 @@ export function SwipeActions({
   const [active, setActive] = useState(false);
   const [armed, setArmed] = useState(false);
   const moved = useRef(false);
+  // The action button a finger went down on (see the buttons below).
+  const pressed = useRef<{
+    label: string;
+    x: number;
+    y: number;
+    t: number;
+  } | null>(null);
+  const firedAt = useRef(0);
   const vertical = useRef(false);
   const revealW = left.length * BUTTON_W;
   const rightCue = useTransform(x, [0, 120], [0, 1]);
@@ -150,7 +158,37 @@ export function SwipeActions({
               key={a.label}
               type="button"
               tabIndex={open ? 0 : -1}
+              // Right after a swipe, Chrome can take the next quick tap as
+              // "stop the fling" and never send a click. So a finger acts on
+              // lift (down and up on this button); click stays for mouse and
+              // keyboard, and never runs the action a second time.
+              onPointerDown={(e) => {
+                pressed.current =
+                  e.pointerType === "mouse"
+                    ? null
+                    : {
+                        label: a.label,
+                        x: e.clientX,
+                        y: e.clientY,
+                        t: e.timeStamp,
+                      };
+              }}
+              onPointerUp={(e) => {
+                const down = pressed.current;
+                pressed.current = null;
+                if (e.pointerType === "mouse" || down?.label !== a.label)
+                  return;
+                if (
+                  !isTap(down, { x: e.clientX, y: e.clientY, t: e.timeStamp })
+                )
+                  return;
+                firedAt.current = Date.now();
+                close();
+                a.onAction();
+              }}
+              onPointerCancel={() => (pressed.current = null)}
               onClick={() => {
+                if (Date.now() - firedAt.current < 800) return;
                 close();
                 a.onAction();
               }}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackToClose } from "@/lib/back-to-close";
 import { cn } from "@/lib/utils";
 
 import {
@@ -35,6 +36,9 @@ export function ResponsiveDialog({
   className?: string;
 }) {
   const isDesktop = useIsDesktop();
+  // Phone only: on desktop, Escape already closes it (and would close the
+  // sheet too when it was meant for a menu inside it).
+  useBackToClose(open && !isDesktop, () => onOpenChange(false));
   if (isDesktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>

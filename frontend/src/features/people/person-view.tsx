@@ -62,6 +62,7 @@ import {
 import { formatAgo, formatShortDate, localDate } from "@/lib/dates";
 import { useOpenPanel } from "@/lib/panel";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
+import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
 
 import {
@@ -559,11 +560,12 @@ function LogForm({
     setValue(initial);
     if (collapsible) setOpen(false);
   };
+  // A double tap on "Log it" must not log the conversation twice.
+  const [once, saving] = useSingleFlight();
   const submit = () => {
     if (!value.text.trim() || pending) return;
-    onSubmit(value)
-      .then(close)
-      .catch(() => {}); // keep what was typed; the error toast says why
+    // On error, keep what was typed; the error toast says why.
+    once(() => onSubmit(value).then(close));
   };
   return (
     <form
@@ -634,7 +636,7 @@ function LogForm({
               type="submit"
               size={inSheet ? "lg" : "default"}
               className={cn("max-lg:flex-1", !collapsible && "ml-auto")}
-              disabled={!value.text.trim() || pending}
+              disabled={!value.text.trim() || pending || saving}
             >
               {submitLabel}
             </Button>

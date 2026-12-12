@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -114,5 +114,30 @@ describe("AddField blur", () => {
       screen.getByLabelText("New department name").closest("form")!,
     );
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe("AddField with a slow save", () => {
+  it("a double tap adds once while the save is in flight", async () => {
+    let finish!: () => void;
+    const onSubmit = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    render(
+      <AddField
+        value="Design"
+        onChange={() => {}}
+        onSubmit={onSubmit}
+        label="New department name"
+        submitAriaLabel="Add department"
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Add department" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(button).toBeDisabled();
+    await act(async () => finish());
+    expect(button).not.toBeDisabled();
   });
 });

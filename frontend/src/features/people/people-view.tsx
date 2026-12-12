@@ -28,6 +28,7 @@ import { useSpaceMap, useSpaces } from "@/features/spaces/api";
 import { useHydrated } from "@/hooks/use-hydrated";
 import type { PersonCard } from "@/lib/api";
 import { daysBetween, formatAgo } from "@/lib/dates";
+import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
 
 import { useCreatePerson, usePeople, useTagSuggestions } from "./api";
@@ -386,6 +387,7 @@ function PersonCardView({
 function AddPersonForm({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const create = useCreatePerson();
+  const [once, saving] = useSingleFlight();
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
   const [phone, setPhone] = useState("");
@@ -404,39 +406,40 @@ function AddPersonForm({ onDone }: { onDone: () => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim() || !bday.ok) return;
-        create
-          .mutateAsync({
-            full_name: name.trim(),
-            nickname: nickname.trim() || null,
-            birthday: bday.value,
-            contacts: [
-              ...(phone.trim()
-                ? [
-                    {
-                      kind: "phone" as const,
-                      value: phone.trim(),
-                      is_main: true,
-                    },
-                  ]
-                : []),
-              ...(email.trim()
-                ? [
-                    {
-                      kind: "email" as const,
-                      value: email.trim(),
-                      is_main: true,
-                    },
-                  ]
-                : []),
-            ],
-            space_ids: spaceIds,
-          })
-          .then((person) => {
-            toast.success(`${person.full_name} added`);
-            onDone();
-            router.push(`/people/${person.id}`);
-          })
-          .catch(() => {}); // the error toast says what's wrong; the form stays
+        once(() =>
+          create
+            .mutateAsync({
+              full_name: name.trim(),
+              nickname: nickname.trim() || null,
+              birthday: bday.value,
+              contacts: [
+                ...(phone.trim()
+                  ? [
+                      {
+                        kind: "phone" as const,
+                        value: phone.trim(),
+                        is_main: true,
+                      },
+                    ]
+                  : []),
+                ...(email.trim()
+                  ? [
+                      {
+                        kind: "email" as const,
+                        value: email.trim(),
+                        is_main: true,
+                      },
+                    ]
+                  : []),
+              ],
+              space_ids: spaceIds,
+            })
+            .then((person) => {
+              toast.success(`${person.full_name} added`);
+              onDone();
+              router.push(`/people/${person.id}`);
+            }),
+        ); // on error the toast says what's wrong; the form stays
       }}
     >
       <label className={fieldLabel}>
@@ -502,7 +505,7 @@ function AddPersonForm({ onDone }: { onDone: () => void }) {
           type="submit"
           size="lg"
           className="flex-1"
-          disabled={!name.trim() || !bday.ok || create.isPending}
+          disabled={!name.trim() || !bday.ok || saving}
         >
           Add person
         </Button>

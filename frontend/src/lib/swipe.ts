@@ -44,3 +44,15 @@ export function swipeOutcome(
     return "open";
   return "close";
 }
+
+/**
+ * A finger on a swipe action counts as a tap only if it stayed put and let go
+ * soon: a long press or a slide off the button must not run the action
+ * (Android sends pointerup, but no click, for those).
+ */
+export function isTap(
+  down: { x: number; y: number; t: number },
+  up: { x: number; y: number; t: number },
+): boolean {
+  return Math.hypot(up.x - down.x, up.y - down.y) < 10 && up.t - down.t < 500;
+}

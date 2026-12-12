@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,8 +33,11 @@ export function AddField({
 }: {
   value: string;
   onChange: (value: string) => void;
-  /** Gets the trimmed text; never called with an empty one. */
-  onSubmit: (value: string) => void;
+  /**
+   * Gets the trimmed text; never called with an empty one. Return the save's
+   * promise to block a second add until it settles (a double tap).
+   */
+  onSubmit: (value: string) => void | Promise<unknown>;
   /** Shows a Cancel button; Escape does the same. */
   onCancel?: () => void;
   label: string;
@@ -56,6 +59,10 @@ export function AddField({
   className?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  // Set at once on submit (state alone would let a double tap through).
+  const inFlight = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const busy = pending || saving;
   const empty = !value.trim();
   const noBlur = (e: React.MouseEvent) => e.preventDefault();
   return (
@@ -63,8 +70,18 @@ export function AddField({
       className={cn("flex items-center gap-2", className)}
       onSubmit={(e) => {
         e.preventDefault();
-        if (empty || pending) return;
-        onSubmit(value.trim());
+        if (empty || busy || inFlight.current) return;
+        const result = onSubmit(value.trim());
+        if (result instanceof Promise) {
+          inFlight.current = true;
+          setSaving(true);
+          result
+            .catch(() => {}) // the mutation's toast explains it
+            .finally(() => {
+              inFlight.current = false;
+              setSaving(false);
+            });
+        }
         if (keepFocus) ref.current?.focus();
       }}
     >
@@ -92,7 +109,7 @@ export function AddField({
       />
       <Button
         type="submit"
-        disabled={empty || pending}
+        disabled={empty || busy}
         onMouseDown={noBlur}
         size={compact ? "icon" : "default"}
         aria-label={submitAriaLabel ?? (compact ? submitLabel : undefined)}
