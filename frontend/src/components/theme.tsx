@@ -63,7 +63,14 @@ const OPTIONS = [
 ] as const;
 
 /** Three-way switch: light / dark / follow the system (the default). */
-export function ThemeSwitch({ className }: { className?: string }) {
+export function ThemeSwitch({
+  className,
+  withLabels = false,
+}: {
+  className?: string;
+  /** Show the words too (the phone settings sheet has the room). */
+  withLabels?: boolean;
+}) {
   const { theme, setTheme } = useTheme();
   // The stored theme is only known on the client; render neutral on the server.
   const mounted = useSyncExternalStore(
@@ -85,14 +92,18 @@ export function ThemeSwitch({ className }: { className?: string }) {
             type="button"
             role="radio"
             aria-checked={active}
-            aria-label={label}
+            aria-label={withLabels ? undefined : label}
             onClick={() => setTheme(value)}
             className={cn(
-              "grid size-11 place-items-center rounded-md text-muted-text transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-9",
+              "rounded-md text-muted-text transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              withLabels
+                ? "flex h-12 flex-1 items-center justify-center gap-2 text-meta font-medium lg:h-10"
+                : "grid size-11 place-items-center lg:size-9",
               active && "bg-surface text-text shadow-card",
             )}
           >
             <Icon className="size-4" aria-hidden />
+            {withLabels && label}
           </button>
         );
       })}

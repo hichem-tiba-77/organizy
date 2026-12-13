@@ -12,7 +12,6 @@ import {
   SquareCheckBig,
   User,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -34,6 +33,7 @@ import { usePeople } from "@/features/people/api";
 import { useSpaces } from "@/features/spaces/api";
 import { useCreateTask } from "@/features/tasks/api";
 import { useDebounced } from "@/hooks/use-debounced";
+import { useOpenPanel } from "@/lib/panel";
 import { WaitingBlock } from "@/features/tasks/panel/waiting";
 import {
   keepOpen,
@@ -105,7 +105,7 @@ function QuickAddForm({
   initialSpace?: string;
 }) {
   const { closeQuickAdd, openPalette } = useShell();
-  const router = useRouter();
+  const openPanel = useOpenPanel();
   const today = useToday();
   const { data: spaces = [] } = useSpaces();
   const { data: people, isPending: peopleLoading } = usePeople();
@@ -155,13 +155,13 @@ function QuickAddForm({
   const pick = (field: "spaceId" | "priority") =>
     setText((t) => dropTokens(t, field, ctx));
 
-  const added = (message: string, href?: string) => {
-    const action = href
+  const added = (message: string, taskId?: string) => {
+    const action = taskId
       ? {
           label: "Open",
           onClick: () => {
             closeQuickAdd();
-            router.push(href);
+            openPanel("task", taskId);
           },
         }
       : undefined;
@@ -196,10 +196,7 @@ function QuickAddForm({
           })
           .then((task) => {
             rememberSpace(task.space_id);
-            added(
-              keep ? `Added “${task.title}”` : "Task added",
-              `/spaces/${task.space_id}?task=${task.id}`,
-            );
+            added(keep ? `Added “${task.title}”` : "Task added", task.id);
           }),
       );
     } else {

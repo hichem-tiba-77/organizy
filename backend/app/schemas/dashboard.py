@@ -77,6 +77,7 @@ class DashboardOut(BaseModel):
     this_week: list[DueItem]
     waiting: list[WaitingItem]
     active: list[TaskOut]
+    important: list[TaskOut]  # high priority, no due date, not started
     birthdays: list[UpcomingBirthday]
     spaces: list[SpaceSummary]
     today_preview: TodayPreview

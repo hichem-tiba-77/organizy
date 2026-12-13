@@ -35,6 +35,7 @@ def get_dashboard(
         **{
             **data,
             "active": [TaskOut.of(t) for t in data["active"]],
+            "important": [TaskOut.of(t) for t in data["important"]],
             "today_preview": {
                 "events": [EventOut.of(e) for e in preview["events"]],
                 "pins": [PinOut.of(p) for p in preview["pins"]],

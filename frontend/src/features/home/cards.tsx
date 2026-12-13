@@ -142,6 +142,31 @@ export function DueItemCard({
   );
 }
 
+/** A high-priority task with no date (the section title says "High priority"). */
+export function ImportantTaskCard({
+  task,
+  space,
+  onOpen,
+}: {
+  task: Task;
+  space?: Space;
+  onOpen: () => void;
+}) {
+  return (
+    <RowCard space={space} onOpen={onOpen}>
+      <span className="line-clamp-2 font-medium">{task.title}</span>
+      <span className="flex flex-wrap items-center gap-1.5 text-micro text-muted-text">
+        {space && <span className="truncate">{space.name}</span>}
+        {task.steps_total > 0 && (
+          <span className="ml-auto tabular-nums">
+            {task.steps_total} {task.steps_total === 1 ? "step" : "steps"}
+          </span>
+        )}
+      </span>
+    </RowCard>
+  );
+}
+
 /** Active task with its progress bar. */
 export function ActiveTaskCard({
   task,
