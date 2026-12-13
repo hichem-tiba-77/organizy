@@ -97,7 +97,13 @@ export function Sidebar() {
                 href={href}
                 style={spaceStyle(space.color)}
                 aria-current={isActive(pathname, href) ? "page" : undefined}
-                className={linkClass(isActive(pathname, href))}
+                // A board card dropped here moves to this space (sidebar-drop.ts).
+                data-space-drop={space.id}
+                data-space-name={space.name}
+                className={cn(
+                  linkClass(isActive(pathname, href)),
+                  "data-[drop-over]:bg-space/15 data-[drop-over]:ring-2 data-[drop-over]:ring-space",
+                )}
               >
                 <span className="grid size-[18px] place-items-center">
                   <span className="size-2.5 rounded-full bg-space" />

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { SpacePicker } from "@/components/space-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { useSpace } from "@/features/spaces/api";
+import { useSpace, useSpaceMap } from "@/features/spaces/api";
 import type { MoveTarget } from "@/features/tasks/api";
 import { spaceStyle } from "@/lib/spaces";
 import { cn } from "@/lib/utils";
@@ -64,11 +64,19 @@ export function MoveView({
   onBack,
 }: {
   current: MoveTarget;
-  onMove: (to: MoveTarget) => void;
+  /** names: for the toast ("Moved to Horizon · Events"). */
+  onMove: (
+    to: MoveTarget,
+    names: { space: string; department: string | null },
+  ) => void;
   onBack: () => void;
 }) {
   const [spaceId, setSpaceId] = useState(current.spaceId);
   const [departmentId, setDepartmentId] = useState(current.departmentId);
+  // Departments: loaded by DepartmentChips below (same query); the name from
+  // the space list, which is there even before that loads.
+  const target = useSpace(spaceId).data;
+  const spaceName = useSpaceMap().get(spaceId)?.name;
   const unchanged =
     spaceId === current.spaceId && departmentId === current.departmentId;
   return (
@@ -108,7 +116,17 @@ export function MoveView({
       <Button
         size="lg"
         disabled={unchanged}
-        onClick={() => onMove({ spaceId, departmentId })}
+        onClick={() =>
+          onMove(
+            { spaceId, departmentId },
+            {
+              space: spaceName ?? target?.name ?? "space",
+              department:
+                target?.departments.find((d) => d.id === departmentId)?.name ??
+                null,
+            },
+          )
+        }
       >
         Move here
       </Button>

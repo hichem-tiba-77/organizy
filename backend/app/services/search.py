@@ -1,7 +1,9 @@
 """Global search for the command palette (PROPOSAL §3: GET /api/search).
 
 A row matches when the query is a substring (ILIKE, wildcards escaped) or a close
-fuzzy match by pg_trgm's word_similarity, which tolerates typos ("partnrship").
+fuzzy match by pg_trgm's strict_word_similarity, which tolerates typos
+("partnrship") within one word. Plain word_similarity also matched letters
+spread across words ("chassis" found "the thesis chapter").
 Each group is ranked best match first and capped. Archived spaces and their
 items are included, with an ``archived`` flag (decision 16).
 """
@@ -11,8 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.models import Event, Idea, Person, Space, Step, Task
 
-# word_similarity threshold: 0.5 keeps one-letter typos, drops noise.
-FUZZY_THRESHOLD = 0.5
+# strict_word_similarity threshold: 0.4 keeps one-letter typos in short words
+# ("samra" for Samira scores 0.44) and drops cross-word noise ("chassis" vs
+# "the thesis chapter" scores 0.28).
+FUZZY_THRESHOLD = 0.4
 
 
 def like_pattern(q: str) -> str:
@@ -34,7 +38,7 @@ def _score(q: str, *columns) -> ColumnElement[float]:
                     text.ilike(like_pattern(q), escape="\\"),
                     1.0 + func.similarity(needle, text),
                 ),
-                else_=func.word_similarity(needle, text),
+                else_=func.strict_word_similarity(needle, text),
             )
         )
     return func.greatest(*parts) if len(parts) > 1 else parts[0]
@@ -46,7 +50,7 @@ def _matches(q: str, *columns) -> ColumnElement[bool]:
         *[
             or_(
                 column.ilike(like_pattern(q), escape="\\"),
-                func.word_similarity(needle, column) >= FUZZY_THRESHOLD,
+                func.strict_word_similarity(needle, column) >= FUZZY_THRESHOLD,
             )
             for column in columns
         ]

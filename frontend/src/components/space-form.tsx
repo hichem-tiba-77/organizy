@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { Button } from "@/components/ui/button";
+import { CharsLeft } from "@/components/chars-left";
 import { Input } from "@/components/ui/input";
 import type { SpaceColor } from "@/lib/api";
 import { SPACE_COLORS, spaceStyle } from "@/lib/spaces";
@@ -67,7 +68,9 @@ function SpaceFormBody({
           value={draft.name}
           onChange={(e) => set({ name: e.target.value })}
           placeholder="e.g. Horizon"
+          aria-describedby="space-name-left"
         />
+        <CharsLeft id="space-name-left" value={draft.name} max={60} />
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-meta font-medium text-muted-text">

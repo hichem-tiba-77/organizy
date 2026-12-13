@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Step, StepMutation, Task, TaskDetail } from "@/lib/api";
 
 import {
+  movedLabel,
   draftFromRule,
   isAutoDone,
   mergeStepResult,
@@ -398,5 +399,25 @@ describe("revertSteps (rollback of one failed step write)", () => {
       "c",
       "a",
     ]);
+  });
+});
+
+describe("movedLabel", () => {
+  it("names the space, and the department when there is one", () => {
+    expect(movedLabel({ space: "Horizon", department: "Events" }, false)).toBe(
+      "Moved to Horizon · Events",
+    );
+    expect(movedLabel({ space: "Horizon", department: null }, false)).toBe(
+      "Moved to Horizon",
+    );
+  });
+
+  it("within the same space, names only the department", () => {
+    expect(movedLabel({ space: "Horizon", department: "Events" }, true)).toBe(
+      "Moved to Events",
+    );
+    expect(movedLabel({ space: "Horizon", department: null }, true)).toBe(
+      "Moved to No department",
+    );
   });
 });

@@ -202,3 +202,14 @@ export function ruleFromDraft(
     },
   };
 }
+
+/** The toast after a move: the department matters as much as the space. */
+export function movedLabel(
+  to: { space: string; department: string | null },
+  sameSpace: boolean,
+): string {
+  if (sameSpace) return `Moved to ${to.department ?? "No department"}`;
+  return to.department
+    ? `Moved to ${to.space} · ${to.department}`
+    : `Moved to ${to.space}`;
+}

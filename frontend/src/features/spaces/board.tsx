@@ -12,6 +12,7 @@ import {
   useSensors,
   type Announcements,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
   type UniqueIdentifier,
@@ -24,8 +25,10 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   ArrowRightLeft,
   CalendarPlus,
   Check,
@@ -38,10 +41,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AddField } from "@/components/add-field";
+import { CharsLeft } from "@/components/chars-left";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useShell } from "@/components/shell/shell-context";
 import { EmptyState } from "@/components/states";
@@ -60,7 +64,9 @@ import {
   useRenameDepartment,
   useReorderDepartments,
 } from "@/features/spaces/api";
-import { useBoardDrop, useCreateTask } from "@/features/tasks/api";
+import { useBoardDrop, useCreateTask, useMoveTask } from "@/features/tasks/api";
+import { movedLabel } from "@/features/tasks/logic";
+import { pointerOf, spaceDropAt } from "@/features/spaces/sidebar-drop";
 import type { Department, Task } from "@/lib/api";
 import {
   applyLayout,
@@ -72,6 +78,7 @@ import {
   type Column,
   type Layout,
 } from "@/lib/board";
+import { useIsDesktop } from "@/hooks/use-media-query";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { SwipeActions } from "@/components/swipe-actions";
@@ -231,6 +238,7 @@ function ColumnMenu({
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
 }) {
+  const isDesktop = useIsDesktop();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -252,11 +260,14 @@ function ColumnMenu({
         <DropdownMenuItem onSelect={onRename}>
           <Pencil /> Rename
         </DropdownMenuItem>
+        {/* Columns run left to right on desktop, top to bottom on phone. */}
         <DropdownMenuItem disabled={isFirst} onSelect={() => onMove(-1)}>
-          <ArrowLeft /> Move earlier
+          {isDesktop ? <ArrowLeft /> : <ArrowUp />}
+          {isDesktop ? "Move left" : "Move up"}
         </DropdownMenuItem>
         <DropdownMenuItem disabled={isLast} onSelect={() => onMove(1)}>
-          <ArrowRight /> Move later
+          {isDesktop ? <ArrowRight /> : <ArrowDown />}
+          {isDesktop ? "Move right" : "Move down"}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onDelete}>
@@ -440,10 +451,22 @@ function AddDepartment({ spaceId }: { spaceId: string }) {
   const [name, setName] = useState("");
   const create = useCreateDepartment(spaceId);
   const refocus = useRef(false);
+  const slot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open)
+      slot.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [open]);
   return (
-    <div className="lg:w-[300px] lg:shrink-0">
+    // Closed, it's narrow so it fits beside the columns on desktop instead of
+    // being cut off at the board's edge; open, it scrolls itself into view.
+    <div
+      className={cn("lg:shrink-0", open ? "lg:w-[300px]" : "lg:w-44")}
+      ref={slot}
+    >
       {open ? (
         <div className="rounded-card bg-surface-sunken/70 p-3">
+          {/* Stays open for the next one (several departments in a row);
+              Cancel, Escape or tapping away with it empty closes it. */}
           <AddField
             autoFocus
             value={name}
@@ -452,12 +475,11 @@ function AddDepartment({ spaceId }: { spaceId: string }) {
             placeholder="Department name"
             label="New department name"
             submitAriaLabel="Add department"
-            keepFocus={false}
+            enterKeyHint="next"
             onSubmit={(value) =>
-              create.mutateAsync(value).then(() => {
-                refocus.current = true;
+              create.mutateAsync(value).then((d) => {
                 setName("");
-                setOpen(false);
+                toast.success(`“${d.name}” added`, { id: "department-added" });
               })
             }
             onCancel={() => {
@@ -467,6 +489,7 @@ function AddDepartment({ spaceId }: { spaceId: string }) {
             }}
             onBlur={() => !name.trim() && setOpen(false)}
           />
+          <CharsLeft value={name} max={60} />
         </div>
       ) : (
         <Button
@@ -519,6 +542,33 @@ export function Board({
   const layout = dragLayout ?? serverLayout;
 
   const drop = useBoardDrop(spaceId);
+  const move = useMoveTask();
+  // The sidebar space row under the pointer (desktop), lit while dragging.
+  const sidebarTarget = useRef<HTMLElement | null>(null);
+  // For the screen-reader line after a drop on the sidebar.
+  const droppedOnSpace = useRef<string | null>(null);
+  // The real pointer: dnd-kit's delta also counts auto-scroll, so start + delta
+  // drifts once the board or page scrolls during the drag.
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const stopTracking = useRef<(() => void) | null>(null);
+  const [overSidebar, setOverSidebar] = useState(false);
+  // Where the card was grabbed: it shrinks around that point over the sidebar.
+  const [grab, setGrab] = useState<{ x: number; y: number } | null>(null);
+  const setSidebarTarget = (el: HTMLElement | null) => {
+    if (sidebarTarget.current === el) return;
+    setOverSidebar(!!el);
+    sidebarTarget.current?.removeAttribute("data-drop-over");
+    el?.setAttribute("data-drop-over", "true");
+    sidebarTarget.current = el;
+  };
+  // Left mid-drag (e.g. a shortcut to another page): unlight the row, stop tracking.
+  useEffect(
+    () => () => {
+      stopTracking.current?.();
+      sidebarTarget.current?.removeAttribute("data-drop-over");
+    },
+    [],
+  );
   const rename = useRenameDepartment(spaceId);
   const remove = useDeleteDepartment();
   const reorderDepartments = useReorderDepartments(spaceId);
@@ -534,25 +584,75 @@ export function Board({
     }),
   );
 
-  const onDragStart = ({ active }: DragStartEvent) => {
+  const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
     haptic(8);
+    droppedOnSpace.current = null;
+    pointer.current = pointerOf(activatorEvent, { x: 0, y: 0 });
+    const rect = active.rect.current.initial;
+    setGrab(
+      pointer.current && rect
+        ? { x: pointer.current.x - rect.left, y: pointer.current.y - rect.top }
+        : null,
+    );
+    const track = (e: PointerEvent) => {
+      pointer.current = { x: e.clientX, y: e.clientY };
+    };
+    // Capture on window: runs before dnd-kit's own move handler.
+    window.addEventListener("pointermove", track, { capture: true });
+    stopTracking.current = () =>
+      window.removeEventListener("pointermove", track, { capture: true });
     setActiveId(String(active.id));
     setFromColumn(findColumn(serverLayout, String(active.id)) ?? null);
     setDragLayout(serverLayout);
   };
+  const onDragMove = ({ activatorEvent, delta }: DragMoveEvent) => {
+    const point = pointer.current ?? pointerOf(activatorEvent, delta);
+    setSidebarTarget(point ? spaceDropAt(point, spaceId) : null);
+  };
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over) return;
+    // Over the sidebar: leave the columns as they are.
+    if (!over || sidebarTarget.current) return;
     setDragLayout((l) =>
       moveInLayout(l ?? serverLayout, String(active.id), String(over.id)),
     );
   };
   const reset = () => {
+    stopTracking.current?.();
+    stopTracking.current = null;
+    pointer.current = null;
+    setSidebarTarget(null);
     setActiveId(null);
     setFromColumn(null);
     setDragLayout(null);
   };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const id = String(active.id);
+    const space = sidebarTarget.current;
+    if (space) {
+      const task = tasksById.get(id);
+      const to = { spaceId: space.dataset.spaceDrop!, departmentId: null };
+      const name = space.dataset.spaceName ?? "space";
+      droppedOnSpace.current = name;
+      reset();
+      if (!task) return;
+      const from = { spaceId, departmentId: task.department_id };
+      move.mutate(
+        { taskId: id, to },
+        {
+          onSuccess: () =>
+            toast.success(
+              movedLabel({ space: name, department: null }, false),
+              {
+                action: {
+                  label: "Undo",
+                  onClick: () => move.mutate({ taskId: id, to: from }),
+                },
+              },
+            ),
+        },
+      );
+      return;
+    }
     // Let go outside every column: cancel, even if it crossed one on the way.
     const final =
       over && dragLayout ? moveInLayout(dragLayout, id, String(over.id)) : null;
@@ -593,10 +693,15 @@ export function Board({
       over
         ? `${titleOf(active.id)} is over ${columnName(over.id)}.`
         : undefined,
-    onDragEnd: ({ active, over }) =>
-      over
+    onDragEnd: ({ active, over }) => {
+      // Dropped on a sidebar space ("over" is still the nearest column then).
+      const space =
+        droppedOnSpace.current ?? sidebarTarget.current?.dataset.spaceName;
+      if (space) return `${titleOf(active.id)} moved to ${space}.`;
+      return over
         ? `${titleOf(active.id)} dropped in ${columnName(over.id)}.`
-        : `${titleOf(active.id)} put back.`,
+        : `${titleOf(active.id)} put back.`;
+    },
     onDragCancel: ({ active }) => `Moving ${titleOf(active.id)} cancelled.`,
   };
 
@@ -641,6 +746,7 @@ export function Board({
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
         onDragCancel={reset}
+        onDragMove={onDragMove}
         accessibility={{
           announcements,
           screenReaderInstructions: {
@@ -695,12 +801,25 @@ export function Board({
         </div>
         <DragOverlay dropAnimation={reduceMotion ? null : undefined}>
           {activeTask && (
-            <TaskCard
-              task={activeTask}
-              today={today}
-              onOpen={() => {}}
-              dragging
-            />
+            // Over a sidebar space: small and see-through, so the lit row shows.
+            <div
+              style={
+                grab
+                  ? { transformOrigin: `${grab.x}px ${grab.y}px` }
+                  : undefined
+              }
+              className={cn(
+                "motion-safe:transition-[scale,opacity] motion-safe:duration-150",
+                overSidebar && "scale-50 opacity-70",
+              )}
+            >
+              <TaskCard
+                task={activeTask}
+                today={today}
+                onOpen={() => {}}
+                dragging
+              />
+            </div>
           )}
         </DragOverlay>
       </DndContext>

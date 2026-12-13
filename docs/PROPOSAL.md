@@ -248,7 +248,7 @@ Mutating requests also check the `Origin` header as CSRF protection, on top of S
 
 **Dashboard / search**
 - `GET /api/dashboard?space_id=`: overdue, today, this week, waiting (with an `is_late` flag), active tasks, high-priority tasks with no date (`important`), birthdays, space summaries and a Today preview, all in one request. This is a "backend-for-frontend" endpoint: one round-trip for Home, so it renders fast on a phone.
-- `GET /api/search?q=`: results grouped as tasks / spaces / people / ideas / events (pg_trgm)
+- `GET /api/search?q=`: results grouped as tasks / spaces / people / ideas / events (substring, or pg_trgm `strict_word_similarity` ≥ 0.4 for typos within a word; changed 2026-12-13 because plain `word_similarity` matched letters across words, e.g. "chassis" found "thesis")
 
 **Spaces & departments**
 - `GET /api/spaces?include_archived=` · `POST /api/spaces` · `GET /api/spaces/{id}` (departments, task groups, ideas, people, progress) · `PATCH /api/spaces/{id}`

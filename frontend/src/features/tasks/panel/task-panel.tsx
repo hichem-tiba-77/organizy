@@ -37,7 +37,7 @@ import {
   type MoveTarget,
 } from "@/features/tasks/api";
 import { usePinToday } from "@/features/tasks/card-actions";
-import { isAutoDone } from "@/features/tasks/logic";
+import { isAutoDone, movedLabel } from "@/features/tasks/logic";
 import { ApiError, type StepMutation, type TaskDetail } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import {
@@ -192,14 +192,13 @@ function TaskBody({
       <MoveView
         current={from}
         onBack={() => setView("main")}
-        onMove={(to) => {
+        onMove={(to, names) => {
           setView("main");
           move.mutate(
             { taskId: task.id, to },
             {
               onSuccess: () => {
-                const name = spaces.get(to.spaceId)?.name ?? "space";
-                toast.success(`Moved to ${name}`, {
+                toast.success(movedLabel(names, to.spaceId === from.spaceId), {
                   action: {
                     label: "Undo",
                     onClick: () => move.mutate({ taskId: task.id, to: from }),
