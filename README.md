@@ -3,7 +3,7 @@
 A single-user personal productivity app: **spaces → departments → tasks → steps**, a Today planner, recurring tasks, an ideas inbox and a People book. It's mainly an Android phone app, shipped as an installable PWA. It's also a DevOps portfolio project.
 
 - Spec: [`docs/SPEC.md`](docs/SPEC.md) · approved design (data model, API, UI, decisions): [`docs/PROPOSAL.md`](docs/PROPOSAL.md)
-- Status: **Phase 1 (backend) done.** Phase 2 (Next.js frontend), Phase 3 (Docker) and Phase 4 (CI) are next.
+- Status: **Phases 1–3 done** (backend, frontend PWA, Docker). Phase 4 (GitHub Actions CI) is next.
 
 ## Repository layout
 
@@ -23,10 +23,54 @@ frontend/                Next.js 16 PWA (TypeScript, Tailwind, shadcn/ui)
   src/components/        shared UI (ui/ = shadcn primitives)
   src/lib/api/           typed API client + generated OpenAPI types
   scripts/gen-api.mjs    regenerates the types from the backend code
-docker/postgres/init/    creates the test database on first start
-docker-compose.dev.yml   PostgreSQL 17 for development
+backend/Dockerfile       API image (uv builder -> python:3.12-slim, non-root)
+frontend/Dockerfile      web image (Next.js standalone -> node:24-alpine, non-root)
+docker/postgres/init/    creates the test database on first start (dev stack)
+docker-compose.yml       full stack: db, migrate, backend, frontend
+docker-compose.dev.yml   PostgreSQL 17 only, for development
 docs/                    spec and proposal
 ```
+
+## Run everything with Docker
+
+Requirements: Docker Desktop. Nothing else (no Python, no Node).
+
+```bash
+# 1. Config: copy the example, then set POSTGRES_PASSWORD (URL-safe) in .env
+cp .env.example .env
+
+# 2. Login password: builds the backend image, asks for a password and prints
+#    ADMIN_PASSWORD_HASH='...' (already in single quotes). Paste it into .env.
+docker compose run --rm --no-deps --build backend python -m app.cli hash-password
+
+# 3. Start everything
+docker compose up -d --build
+docker compose ps -a        # wait for "healthy"; migrate shows "Exited (0)"
+```
+
+Open **http://localhost:3000** and log in.
+
+How it fits together:
+
+```mermaid
+flowchart LR
+  B[Browser / phone] -->|":3000 (localhost only)"| F[frontend<br/>Next.js standalone]
+  F -->|"/api, /health<br/>private network"| A[backend<br/>FastAPI + uvicorn]
+  M[migrate<br/>alembic + seed base<br/>runs once] --> D[(db<br/>PostgreSQL 17)]
+  A --> D
+  A --- U[(uploads volume<br/>person photos)]
+  D --- P[(pgdata volume)]
+```
+
+- **One public port.** Only the frontend is published (on `127.0.0.1`). It forwards `/api` and `/health` to `http://backend:8000` over the compose network, so the browser sees one origin (no CORS) and the database is never reachable from outside.
+- **Start order:** `db` healthy → `migrate` applies migrations and runs `seed base` (it skips once spaces exist), then exits 0 → `backend` healthy → `frontend`. Migrations run in their own job so several backend replicas would never race (the same shape as an Azure Container Apps job later).
+- **Small, non-root images.** Both Dockerfiles are multi-stage. The backend image holds only the locked venv and the app code (user `app`, uid 10001); the frontend image holds only Next's standalone server (user `node`). App files belong to root, so the running process can't change its own code. Compressed sizes: backend ~100 MB, frontend ~77 MB.
+- **Health checks** in both Dockerfiles: the backend calls `GET /health` (which checks the database), the frontend fetches `/manifest.webmanifest`.
+- **Data:** volumes `organizy_pgdata` and `organizy_uploads`. `docker compose down` keeps them; `down -v` **deletes them**. This stack does not share the dev database (`organizy-dev_pgdata`). To move your dev data over, `pg_dump` from the dev DB and `pg_restore` into this one.
+- **Phone:** the session cookie is `Secure`, so a phone on the LAN can't log in over plain `http://`. Use `chrome://inspect` port forwarding to `localhost:3000` (see below), or HTTPS once it's deployed.
+- **`BACKEND_URL` is a build argument** of the frontend image: Next.js writes its `/api` rewrite into the build.
+- The login rate limit (5/min) is one shared bucket behind the proxy, because the backend only sees the frontend container's address. Trusting `X-Forwarded-For` would let anyone fake an IP and skip the limit. For a one-user app, a shared limit is the safer choice.
+- Check it all in one go with **`/phase-check`** (a Claude Code skill): lint, tests, then a throwaway stack that is health-checked, smoke-tested and removed.
 
 ## Backend: run it locally
 
@@ -94,14 +138,16 @@ All of them are documented in [`.env.example`](.env.example). The main ones:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | — | SQLAlchemy URL (`postgresql+psycopg://...`) |
+| `DATABASE_URL` | — | SQLAlchemy URL (`postgresql+psycopg://...`); built by compose in Docker |
 | `TEST_DATABASE_URL` | — | database used by pytest |
 | `TZ` | `Africa/Algiers` | time zone for "today", overdue, nudges, birthdays |
 | `WEEK_START` | `sunday` | first day of the week for Home's "This week" |
 | `ADMIN_PASSWORD_HASH` | empty (no login) | argon2id hash from `app.cli hash-password`, in **single quotes** |
 | `SESSION_TTL_DAYS` | `30` | sliding session lifetime |
-| `ALLOWED_ORIGINS` | `http://localhost:3000` | origins allowed to send mutations (CSRF check) |
-| `UPLOADS_DIR` | `<repo>/uploads` | person photos (a mounted volume in Docker) |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` | origins allowed to send mutations (CSRF check); must include the URL you open |
+| `UPLOADS_DIR` | `<repo>/uploads` | person photos (`/data/uploads`, a volume, in Docker) |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `organizy` | database login, used by both compose files; keep the password URL-safe |
+| `APP_PORT` | `3000` | host port of the Docker stack (`docker-compose.yml`) |
 | `SEED_DEMO` | `false` | lets `seed demo` add fake people. Dev only, never prod |
 
 ## Backend design in short
