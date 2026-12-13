@@ -179,11 +179,17 @@ def main() -> int:
     if built:
         ps = compose("ps", "-a", "--format", "{{.Service}} {{.Status}}")
         status = dict(line.split(" ", 1) for line in ps.stdout.strip().splitlines())
-        check(
-            "migrate exited 0",
-            status.get("migrate", "").startswith("Exited (0)"),
-            status.get("migrate", "?"),
-        )
+        # Right after `up --wait` Docker can still report migrate as "Up" for a
+        # moment (seen once). Read its state and exit code, retrying up to 15 s.
+        state = ""
+        for _ in range(15):
+            state = compose(
+                "ps", "-a", "migrate", "--format", "{{.State}} {{.ExitCode}}"
+            ).stdout.strip()
+            if state.startswith("exited"):
+                break
+            time.sleep(1)
+        check("migrate exited 0", state == "exited 0", state or "?")
         for svc in ("db", "backend", "frontend"):
             check(
                 f"{svc} healthy",
