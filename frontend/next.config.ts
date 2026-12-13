@@ -7,6 +7,10 @@ import type { NextConfig } from "next";
 const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
+  // The build writes a self-contained server (.next/standalone) with only the
+  // node_modules it really uses. The Docker image ships just that (Phase 3).
+  // Note: rewrites() runs at build time, so BACKEND_URL is a Docker build arg.
+  output: "standalone",
   // Cache Components is off on purpose: every screen is personal data behind a
   // login, fetched on the client with TanStack Query, so a prerendered static
   // shell buys little and complicates useSearchParams-driven panels.
