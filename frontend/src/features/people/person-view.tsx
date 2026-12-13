@@ -59,7 +59,7 @@ import {
   type Person,
   type PersonNote,
 } from "@/lib/api";
-import { formatAgo, formatShortDate, localDate } from "@/lib/dates";
+import { addDays, formatAgo, formatShortDate, localDate } from "@/lib/dates";
 import { useOpenPanel } from "@/lib/panel";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -553,9 +553,11 @@ function LogForm({
   const dayLabel =
     !value.date || value.date === today
       ? "Today"
-      : today
-        ? formatShortDate(value.date, today)
-        : value.date;
+      : today && value.date === addDays(today, -1)
+        ? "Yesterday"
+        : today
+          ? formatShortDate(value.date, today)
+          : value.date;
   const close = () => {
     setValue(initial);
     if (collapsible) setOpen(false);
@@ -602,7 +604,8 @@ function LogForm({
             maxLength={10000}
             placeholder="Details: what was said, decisions, next steps (optional)"
             aria-label="Details"
-            className="resize-y text-text"
+            // In the sheet, a focused box scrolls clear of the sticky save bar.
+            className={cn("resize-y text-text", inSheet && "scroll-mb-24")}
           />
           <div
             className={cn("flex items-center gap-2", inSheet && sheetActions)}
@@ -612,6 +615,8 @@ function LogForm({
               onChange={(date) => set({ date })}
               today={today}
               label="Date"
+              past
+              clearable={false}
             >
               <Button
                 type="button"
@@ -1036,7 +1041,7 @@ function FamilySection({
       editLabel="Edit family and friends"
       onEdit={onEdit}
     >
-      {person.family.length === 0 ? (
+      {person.family.length === 0 && person.linked_from.length === 0 ? (
         <p className={muted}>Parents, cousins, close friends…</p>
       ) : (
         <ul className="flex flex-col">
@@ -1083,6 +1088,31 @@ function FamilySection({
               </li>
             );
           })}
+          {/* Others who list this person ("Best friend of Rania"), read-only
+              here: edit them from that person's profile. */}
+          {person.linked_from.map((b) => (
+            <li key={`from-${b.person_id}-${b.relation}`}>
+              <Link
+                href={`/people/${b.person_id}`}
+                className={cn(
+                  row,
+                  "hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                )}
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="text-muted-text">
+                    {relationLabel(b.relation)} of{" "}
+                  </span>
+                  <span className="font-medium">{b.full_name}</span>
+                </span>
+                <Link2
+                  className="size-3.5 shrink-0 text-primary"
+                  role="img"
+                  aria-label="In your book"
+                />
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
     </Section>
@@ -1141,7 +1171,7 @@ function WorkSection({
 type Editing = "about" | "contacts" | "family" | "jobs" | "fields" | null;
 
 const sheetActions =
-  "sticky bottom-0 flex bg-surface pt-2 max-lg:-mx-4 max-lg:-mb-4 max-lg:border-t max-lg:border-subtle max-lg:px-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]";
+  "sticky bottom-0 flex bg-surface pt-2 max-lg:-bottom-4 max-lg:-mx-4 max-lg:-mb-4 max-lg:border-t max-lg:border-subtle max-lg:px-4 max-lg:pb-4";
 
 function SaveBar({ disabled }: { disabled?: boolean }) {
   return (
@@ -1153,7 +1183,14 @@ function SaveBar({ disabled }: { disabled?: boolean }) {
   );
 }
 
-function AboutForm({ person, onDone }: { person: Person; onDone: () => void }) {
+function AboutForm({
+  person,
+  onDone,
+}: {
+  person: Person;
+  /** changed: false when Save had nothing to save. */
+  onDone: (changed?: boolean) => void;
+}) {
   const update = useUpdatePerson(person.id);
   const spaces = useReplace(person.id, "spaces");
   const [birthday, setBirthday] = useState<BirthdayDraft>(
@@ -1174,7 +1211,7 @@ function AboutForm({ person, onDone }: { person: Person; onDone: () => void }) {
         if ([...spaceIds].sort().join() !== [...person.space_ids].sort().join())
           writes.push(spaces.mutateAsync(spaceIds));
         Promise.all(writes)
-          .then(onDone)
+          .then(() => onDone(writes.length > 0))
           .catch(() => {}); // stay open; the error toast says why
       }}
     >
@@ -1218,7 +1255,7 @@ function ListForm<T>({
         e.preventDefault();
         setPending(true);
         save(clean(value))
-          .then(onDone)
+          .then(() => onDone())
           .catch(() => {})
           .finally(() => setPending(false));
       }}
@@ -1249,7 +1286,7 @@ function JobsForm({
         if (!parsed.ok) return;
         setPending(true);
         save(parsed.value)
-          .then(onDone)
+          .then(() => onDone())
           .catch(() => {})
           .finally(() => setPending(false));
       }}
@@ -1286,13 +1323,18 @@ function EditSheet({
     jobs: "Work",
     fields: "More info",
   };
+  // A sheet that closes on its own needs a word that the save went through.
+  const saved = (changed = true) => {
+    if (editing && changed) toast.success(`${titles[editing]} saved`);
+    onClose();
+  };
   return (
     <ResponsiveDialog
       open={editing !== null}
       onOpenChange={(open) => !open && onClose()}
       title={editing ? titles[editing] : ""}
     >
-      {editing === "about" && <AboutForm person={person} onDone={onClose} />}
+      {editing === "about" && <AboutForm person={person} onDone={saved} />}
       {editing === "contacts" && (
         <ListForm<ContactDraft>
           initial={person.contacts.map((c) => ({
@@ -1307,7 +1349,7 @@ function EditSheet({
               .map((c) => ({ ...c, value: c.value.trim() }))
           }
           save={(items) => contacts.mutateAsync(items)}
-          onDone={onClose}
+          onDone={saved}
         >
           {(value, set) => <ContactsEditor value={value} onChange={set} />}
         </ListForm>
@@ -1328,7 +1370,7 @@ function EditSheet({
               }))
           }
           save={(items) => family.mutateAsync(items)}
-          onDone={onClose}
+          onDone={saved}
         >
           {(value, set) => (
             <FamilyEditor value={value} onChange={set} selfId={person.id} />
@@ -1339,7 +1381,7 @@ function EditSheet({
         <JobsForm
           initial={person.jobs.map(jobDraftOf)}
           save={(items) => jobs.mutateAsync(items)}
-          onDone={onClose}
+          onDone={saved}
         />
       )}
       {editing === "fields" && (
@@ -1351,7 +1393,7 @@ function EditSheet({
               .map((f) => ({ label: f.label.trim(), value: f.value.trim() }))
           }
           save={(items) => fields.mutateAsync(items)}
-          onDone={onClose}
+          onDone={saved}
         >
           {(value, set) => <CustomFieldsEditor value={value} onChange={set} />}
         </ListForm>

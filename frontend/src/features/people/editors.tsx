@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useMeta } from "@/features/meta/api";
 import { useSpaces } from "@/features/spaces/api";
 import type { FamilyEntry, JobEntry, TagEntry, TagKind } from "@/lib/api";
 import { spaceStyle } from "@/lib/spaces";
@@ -29,6 +30,7 @@ import {
   setMain,
   type ContactDraft,
   type ContactKind,
+  missingCountryCode,
 } from "./logic";
 
 export const fieldLabel =
@@ -233,8 +235,13 @@ export function ContactsEditor({
   value: ContactDraft[];
   onChange: (value: ContactDraft[]) => void;
 }) {
-  const set = (i: number, patch: Partial<ContactDraft>) =>
+  const prefix = useMeta().data?.phone_prefix;
+  // The country-code hint is for numbers typed now, not every saved one.
+  const [typed, setTyped] = useState<Set<number>>(new Set());
+  const set = (i: number, patch: Partial<ContactDraft>) => {
+    if (patch.value !== undefined) setTyped((t) => new Set(t).add(i));
     onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  };
   const add = (kind: ContactKind) =>
     onChange([
       ...value,
@@ -295,6 +302,7 @@ export function ContactsEditor({
                 label={`Remove ${c.value.trim() || meta.label}`}
                 onClick={() => {
                   const rest = value.filter((_, j) => j !== i);
+                  setTyped(new Set()); // indexes shift
                   // Keep a main one of that kind if any is left.
                   const other = rest.findIndex((o) => o.kind === c.kind);
                   onChange(
@@ -303,6 +311,15 @@ export function ContactsEditor({
                 }}
               />
             </div>
+            {c.kind === "phone" &&
+              typed.has(i) &&
+              missingCountryCode(c.value) &&
+              prefix && (
+                <p className="-mt-1 px-1 text-micro text-muted-text">
+                  No country code: read as a {prefix} number (WhatsApp too).
+                  Start with + for another country.
+                </p>
+              )}
             {labelled && (
               <div className="flex items-center gap-2">
                 <Input

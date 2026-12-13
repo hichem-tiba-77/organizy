@@ -5,6 +5,7 @@ import {
   contactLinks,
   jobYears,
   matchPerson,
+  missingCountryCode,
   peopleFilterFromParams,
   profileHref,
   profileText,
@@ -79,15 +80,15 @@ describe("contactLinks", () => {
 
 describe("birthdayLabel (from the server's next date)", () => {
   const today = "2026-12-10";
-  it("says today, tomorrow, in N days, then the date", () => {
+  it("says today, tomorrow, in N days (with the date), then the date", () => {
     expect(birthdayLabel({ next: today, age_next: 24 }, today)).toBe(
       "Birthday today · turns 24",
     );
     expect(birthdayLabel({ next: "2026-12-11", age_next: null }, today)).toBe(
-      "Birthday tomorrow",
+      "Birthday tomorrow, 11 Dec",
     );
     expect(birthdayLabel({ next: "2026-12-15", age_next: 30 }, today)).toBe(
-      "Birthday in 5 days · turns 30",
+      "Birthday in 5 days, 15 Dec · turns 30",
     );
     expect(birthdayLabel({ next: "2027-03-02", age_next: null }, today)).toBe(
       "Birthday 2 Mar",
@@ -230,5 +231,19 @@ describe("people: round-2 review fixes", () => {
       "https://facebook.com/profile.php?id=100012345",
     );
     expect(profileText("facebook", v)).toBe("Facebook profile");
+  });
+});
+
+describe("missingCountryCode", () => {
+  it("is true for a number typed without + or 00", () => {
+    expect(missingCountryCode("0555 12 34 56")).toBe(true);
+    expect(missingCountryCode(" 555123456")).toBe(true);
+  });
+
+  it("is false with a country code, or with no digits yet", () => {
+    expect(missingCountryCode("+33 6 12 34 56 78")).toBe(false);
+    expect(missingCountryCode("0033 6 12 34 56 78")).toBe(false);
+    expect(missingCountryCode("")).toBe(false);
+    expect(missingCountryCode("  ")).toBe(false);
   });
 });

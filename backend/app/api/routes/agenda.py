@@ -22,6 +22,7 @@ from app.schemas.agenda import (
 from app.schemas.events import EventOut
 from app.schemas.tasks import TaskOut
 from app.services import agenda as agenda_service
+from app.services import people as people_service
 from app.services import pins as pin_service
 
 router = APIRouter()
@@ -33,7 +34,10 @@ CONFLICT = {409: {"description": "Already pinned to that day"}}
 @router.get("/meta", response_model=MetaOut, tags=["meta"])
 def meta(settings: SettingsDep, clock: ClockDep):
     return MetaOut(
-        timezone=settings.tz, week_start=settings.week_start, today=clock.today()
+        timezone=settings.tz,
+        week_start=settings.week_start,
+        today=clock.today(),
+        phone_prefix=people_service.default_phone_prefix(),
     )
 
 

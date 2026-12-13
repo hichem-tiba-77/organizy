@@ -18,6 +18,7 @@ from app.schemas.people import (
     ContactsIn,
     CustomField,
     CustomFieldsIn,
+    FamilyBacklink,
     FamilyEntry,
     FamilyIn,
     JobEntry,
@@ -108,6 +109,10 @@ def _profile(db, person: Person, today: date) -> PersonOut:
         notes=[NoteOut.model_validate(n) for n in person.notes],
         contacts=[ContactOut.model_validate(c) for c in person.contacts],
         family=_family(person),
+        linked_from=[
+            FamilyBacklink(person_id=owner.id, full_name=owner.full_name, relation=rel)
+            for owner, rel in service.family_backlinks(db, person)
+        ],
         jobs=[JobEntry.model_validate(j) for j in person.jobs],
         tags=[TagEntry.model_validate(t) for t in person.tags],
         custom_fields=[CustomField.model_validate(f) for f in person.custom_fields],
@@ -255,8 +260,8 @@ def add_log(person_id: uuid.UUID, body: ContactLogCreate, db: DbDep, clock: Cloc
 @router.patch(
     "/contact-logs/{log_id}", response_model=ContactLogOut, responses=NOT_FOUND
 )
-def update_log(log_id: uuid.UUID, body: ContactLogUpdate, db: DbDep):
-    return service.update_log(db, log_id, body.changes())
+def update_log(log_id: uuid.UUID, body: ContactLogUpdate, db: DbDep, clock: ClockDep):
+    return service.update_log(db, clock, log_id, body.changes())
 
 
 @router.delete(
