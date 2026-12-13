@@ -1,0 +1,101 @@
+# Phase 3: the full stack in containers.
+#   Start:  docker compose up -d --build      then open http://localhost:3000
+#   Status: docker compose ps -a               (every service "healthy"; migrate "Exited (0)")
+#   Logs:   docker compose logs -f backend
+#   Stop:   docker compose down                (add -v ONLY to wipe the data volumes)
+#
+# Start order: db (healthy) -> migrate (runs once, exits 0) -> backend (healthy)
+# -> frontend. Only the frontend publishes a port; it forwards /api and /health
+# to the backend over the private compose network, so the browser sees one
+# origin (no CORS) and the database is never reachable from outside.
+#
+# Values come from .env (see .env.example). This stack uses its own volumes
+# (organizy_pgdata, organizy_uploads): it never touches the dev database
+# volume of docker-compose.dev.yml (organizy-dev_pgdata).
+name: organizy
+
+# Settings shared by the backend and the one-shot migrate job.
+x-backend-env: &backend-env
+  # psycopg 3 URL to the "db" service. Keep POSTGRES_PASSWORD URL-safe
+  # (letters, digits, - and _), or it breaks this URL.
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-organizy}:${POSTGRES_PASSWORD:-organizy}@db:5432/${POSTGRES_DB:-organizy}
+  DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-5}
+  TZ: ${TZ:-Africa/Algiers}
+  WEEK_START: ${WEEK_START:-sunday}
+  UPLOADS_DIR: /data/uploads
+  SEED_DEMO: ${SEED_DEMO:-false}
+  ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+  SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+  # Must list the URL you open in the browser (CSRF check on POST/PUT/...).
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-organizy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-organizy}
+      POSTGRES_DB: ${POSTGRES_DB:-organizy}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1: check over TCP. On a fresh volume the image first runs a
+      # socket-only temporary server; a socket check would pass too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # One-shot job: apply migrations, then add the first-run data (seed base is a
+  # no-op once spaces exist). Separate from the backend so several backend
+  # replicas never race on migrations (maps to an Azure Container Apps job).
+  migrate:
+    # Same image as the backend (built once, by the backend service below).
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli seed base"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    # The image's HTTP health check makes no sense for a job that exits.
+    healthcheck:
+      disable: true
+
+  backend:
+    build: ./backend
+    # Named per project (organizy-backend), so a throwaway project like
+    # organizy-check never replaces this stack's image.
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    restart: unless-stopped
+    environment: *backend-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # No "ports": reachable only by the frontend, as http://backend:8000.
+    # Health check: see backend/Dockerfile (GET /health, checks the database).
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Localhost only by default. The session cookie is Secure, so the phone
+      # can't log in over plain http on the LAN anyway; that needs HTTPS (Azure).
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    # Health check: see frontend/Dockerfile (GET /manifest.webmanifest).
+
+volumes:
+  pgdata:
+  uploads:

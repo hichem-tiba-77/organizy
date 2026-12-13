@@ -20,7 +20,9 @@ Single-user personal productivity app (only me): spaces → departments → task
 - Frontend: `cd frontend && npm run dev`
   - checks: `npm run lint` · `npm run typecheck` · `npm test`
   - regenerate API types: `npm run gen:api`
-- Full stack (Phase 3+): `docker compose up --build`
+- Full stack (Phase 3+): `docker compose up -d --build` → http://localhost:3000 (own volumes `organizy_pgdata`/`organizy_uploads`, separate from the dev DB). `down -v` wipes them: never on real data.
+  - `/phase-check`: lint + tests + a throwaway stack (`-p organizy-check`, port 3300) health- and smoke-tested, then removed
+  - `frontend` `BACKEND_URL` is a build arg (Next bakes rewrites at build time)
 - Quality gate: `/check` (skill: frontend lint, typecheck, tests, format, build in one table; `/check backend` adds pytest, ruff, black)
 - Agents (`.claude/agents`): `code-reviewer` and `ui-reviewer` before each commit; `test-writer` to add tests for a module; `user-tester` uses the app as a persona on the sandbox and reports usability feedback (run several in parallel)
 
