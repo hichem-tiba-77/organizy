@@ -18,7 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Kbd } from "@/components/kbd";
@@ -29,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCreateEvent } from "@/features/events/api";
 import { useCreateIdea } from "@/features/ideas/api";
 import { useToday } from "@/features/meta/api";
-import { useCreatePerson } from "@/features/people/api";
+import { useCreatePerson, usePeople } from "@/features/people/api";
 import { useSpaceMap, useSpaces } from "@/features/spaces/api";
 import { useCreateTask } from "@/features/tasks/api";
 import { useIsDesktop } from "@/hooks/use-media-query";
@@ -37,6 +37,8 @@ import { describeDue } from "@/lib/dates";
 import { rememberRecent, useRecent, type RecentItem } from "@/lib/recent";
 
 import { useAddStepTo, useSearch, type SearchHit, type SearchOut } from "./api";
+import { useDebounced } from "@/hooks/use-debounced";
+
 import { parseInput, parseQuickAdd, type AddKind } from "./parse";
 
 const ICONS: Record<RecentItem["type"] | "step", typeof Search> = {
@@ -58,7 +60,7 @@ const ADD_KINDS: {
     kind: "task",
     prefix: "t",
     label: "Task",
-    hint: "t Call the admin #horizon fri !high",
+    hint: "t Call the admin #horizon fri !high @sam",
   },
   {
     kind: "event",
@@ -210,15 +212,6 @@ function PreviewItem({
   );
 }
 
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return debounced;
-}
-
 function PaletteBody({
   initial,
   onDone,
@@ -233,6 +226,7 @@ function PaletteBody({
   const inputRef = useRef<HTMLInputElement>(null);
   const today = useToday();
   const spaces = useSpaces(false).data ?? [];
+  const people = usePeople().data;
   const spaceMap = useSpaceMap();
   const recent = useRecent();
   const [value, setValue] = useState(initial);
@@ -247,7 +241,7 @@ function PaletteBody({
     input.mode === "add" && today
       ? {
           kind: input.kind,
-          ...parseQuickAdd(input.kind, input.rest, { spaces, today }),
+          ...parseQuickAdd(input.kind, input.rest, { spaces, today, people }),
         }
       : null;
   const stepSearch = useSearch(
@@ -294,6 +288,7 @@ function PaletteBody({
             space_id: taskSpace,
             due_date: add.due ?? null,
             ...(add.priority ? { priority: add.priority } : {}),
+            ...(add.personIds ? { person_ids: add.personIds } : {}),
           })
           .then((task) => {
             const href = `/spaces/${task.space_id}?task=${task.id}`;
@@ -373,6 +368,10 @@ function PaletteBody({
       );
     if (add.start) bits.push(add.end ? `${add.start}–${add.end}` : add.start);
     if (add.priority) bits.push(`${add.priority} priority`);
+    for (const id of add.personIds ?? []) {
+      const name = people?.find((p) => p.id === id)?.full_name;
+      if (name) bits.push(`with ${name}`);
+    }
     return bits.length ? (
       <span className="inline-flex items-center gap-2">
         {bits.map((b, i) => (

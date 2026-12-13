@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseInput, parseQuickAdd } from "./parse";
+import { dropTokens, parseInput, parseQuickAdd } from "./parse";
 
 const spaces = [
   { id: "h", name: "Horizon" },
@@ -151,5 +151,92 @@ describe("parseQuickAdd", () => {
       taskQuery: "english",
       errors: [],
     });
+  });
+
+  const people = [
+    { id: "a", full_name: "Sam Lee", nickname: null },
+    { id: "b", full_name: "Samira Haddad", nickname: "Mira" },
+    { id: "c", full_name: "Jo Brown", nickname: null },
+  ];
+  const withPeople = { ...ctx, people };
+
+  it("reads @person by first name, nickname or name prefix", () => {
+    expect(parseQuickAdd("task", "Call @jo", withPeople)).toEqual({
+      title: "Call",
+      personIds: ["c"],
+      errors: [],
+    });
+    expect(parseQuickAdd("task", "Lunch @mira", withPeople).personIds).toEqual([
+      "b",
+    ]);
+    expect(parseQuickAdd("task", "Ask @samlee", withPeople).personIds).toEqual([
+      "a",
+    ]);
+  });
+
+  it("prefers an exact name word over a prefix", () => {
+    // "sam" is a whole word of Sam Lee and only a prefix of Samira.
+    expect(parseQuickAdd("task", "Call @sam", withPeople).personIds).toEqual([
+      "a",
+    ]);
+  });
+
+  it("reports an ambiguous @person and keeps an unknown @word as text", () => {
+    expect(parseQuickAdd("task", "Call @sa", withPeople).errors).toEqual([
+      "@sa matches more than one person",
+    ]);
+    expect(parseQuickAdd("task", "Mail @nobody", withPeople)).toEqual({
+      title: "Mail @nobody",
+      errors: [],
+    });
+  });
+
+  it("links each person once and reads @person only for tasks", () => {
+    expect(
+      parseQuickAdd("task", "Meet @jo and @JO", withPeople).personIds,
+    ).toEqual(["c"]);
+    expect(parseQuickAdd("idea", "Ask @jo", withPeople).title).toBe("Ask @jo");
+  });
+
+  it("can leave date words in the title (quick add sheet has date chips)", () => {
+    expect(
+      parseQuickAdd("task", "Prepare friday meeting !high", {
+        ...ctx,
+        dates: false,
+      }),
+    ).toEqual({
+      title: "Prepare friday meeting",
+      priority: "high",
+      errors: [],
+    });
+  });
+});
+
+describe("dropTokens", () => {
+  const two = {
+    ...ctx,
+    spaces: [...spaces, { id: "s2", name: "Sport" }],
+  };
+
+  it("drops the words that set the picked field, and only those", () => {
+    expect(dropTokens("Print posters !high #hor @jo", "priority", ctx)).toBe(
+      "Print posters #hor @jo",
+    );
+    expect(dropTokens("Print posters !high #hor @jo", "spaceId", ctx)).toBe(
+      "Print posters !high @jo",
+    );
+  });
+
+  it("drops an ambiguous #space but keeps unknown #words and !words", () => {
+    expect(dropTokens("Gym #s", "spaceId", two)).toBe("Gym ");
+    expect(dropTokens("Room #12 #nowhere", "spaceId", two)).toBe(
+      "Room #12 #nowhere",
+    );
+    expect(dropTokens("Wow !great", "priority", ctx)).toBe("Wow !great");
+  });
+
+  it("keeps the text as typed otherwise", () => {
+    expect(dropTokens("", "priority", ctx)).toBe("");
+    expect(dropTokens("!low first", "priority", ctx)).toBe("first");
   });
 });

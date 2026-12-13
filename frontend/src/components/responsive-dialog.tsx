@@ -2,6 +2,7 @@
 
 import { useBackToClose } from "@/lib/back-to-close";
 import { ignoreToasts } from "@/lib/ignore-toasts";
+import { useSheetOpen } from "@/lib/open-sheets";
 import { cn } from "@/lib/utils";
 
 import {
@@ -40,6 +41,8 @@ export function ResponsiveDialog({
   // Phone only: on desktop, Escape already closes it (and would close the
   // sheet too when it was meant for a menu inside it).
   useBackToClose(open && !isDesktop, () => onOpenChange(false));
+  // Toasts move to the top while this sheet covers the bottom.
+  useSheetOpen(open && !isDesktop);
   if (isDesktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useEffect, useRef } from "react";
 
 import { SpaceIcon } from "@/components/space";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,6 +25,31 @@ export function SpacePicker({
 }) {
   const { data: spaces = [], isPending } = useSpaces();
   const hydrated = useHydrated();
+  const row = useRef<HTMLDivElement>(null);
+  const ready = !isPending && hydrated;
+  const moved = useRef(false);
+  // The chosen chip may sit past the edge of the row (a remembered space, a
+  // task's current space, a #space typed in quick add): bring it into view.
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const first = !moved.current;
+    moved.current = true;
+    const chip = el.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!chip) return;
+    const r = el.getBoundingClientRect();
+    const c = chip.getBoundingClientRect();
+    const by =
+      c.left < r.left
+        ? c.left - r.left - 16
+        : c.right > r.right
+          ? c.right - r.right + 16
+          : 0;
+    if (by === 0) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The first time is instant: the row should simply open in the right place.
+    el.scrollBy({ left: by, behavior: first || calm ? "auto" : "smooth" });
+  }, [value, ready, spaces.length]);
   const chip = (selected: boolean) =>
     cn(
       "inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none lg:h-10",
@@ -49,6 +75,7 @@ export function SpacePicker({
   }
   return (
     <div
+      ref={row}
       role="radiogroup"
       aria-label={label}
       className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1"

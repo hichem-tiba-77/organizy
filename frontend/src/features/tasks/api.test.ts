@@ -3,6 +3,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
   api: {
@@ -24,7 +26,14 @@ import {
 } from "@/lib/api";
 import { qk } from "@/lib/query";
 
-import { useAddStep, useSetStepDone, useUpdateTask } from "./api";
+import { toast } from "sonner";
+
+import {
+  useAddStep,
+  useCreateTask,
+  useSetStepDone,
+  useUpdateTask,
+} from "./api";
 
 // --- Fixtures (fake data only) ------------------------------------------------
 
@@ -400,5 +409,62 @@ describe("invalidateTaskViews on settle", () => {
     await waitFor(() => expect(invalidated(BOARD)).toBe(true));
     for (const key of [qk.task("t1"), qk.task("t2"), DUE_SOON, qk.dashboard()])
       expect(invalidated(key)).toBe(true);
+  });
+});
+
+describe("useCreateTask with people", () => {
+  const created = { ...t1Detail, id: "t9", person_ids: [] };
+  const linked = { ...created, person_ids: ["p1"] };
+  const reply = (data: unknown) => ({ data, response: new Response(null) });
+
+  it("creates, then links the people, and returns the linked task", async () => {
+    vi.mocked(api.POST).mockResolvedValueOnce(reply(created) as never);
+    vi.mocked(api.PUT).mockResolvedValueOnce(reply(linked) as never);
+    const result = setup(() => useCreateTask());
+    let out: unknown;
+    await act(async () => {
+      out = await result.current.mutateAsync({
+        title: "Plan the poster session",
+        space_id: "s1",
+        person_ids: ["p1"],
+      });
+    });
+    expect(vi.mocked(api.POST).mock.calls[0][1]).toEqual({
+      body: { title: "Plan the poster session", space_id: "s1" },
+    });
+    expect(vi.mocked(api.PUT).mock.calls[0][1]).toMatchObject({
+      params: { path: { task_id: "t9" } },
+      body: { person_ids: ["p1"] },
+    });
+    expect(out).toEqual(linked);
+  });
+
+  it("still succeeds with the created task when linking fails", async () => {
+    vi.mocked(api.POST).mockResolvedValueOnce(reply(created) as never);
+    vi.mocked(api.PUT).mockResolvedValueOnce({
+      error: { detail: "Server exploded" },
+      response: new Response(null, { status: 500 }),
+    } as never);
+    const result = setup(() => useCreateTask());
+    let out: unknown;
+    await act(async () => {
+      out = await result.current.mutateAsync({
+        title: "Plan the poster session",
+        space_id: "s1",
+        person_ids: ["p1"],
+      });
+    });
+    // Resolved, not rejected: a retry would create the task twice.
+    expect(out).toEqual(created);
+    expect(toast.error).toHaveBeenCalledOnce();
+  });
+
+  it("skips the link call when nobody is named", async () => {
+    vi.mocked(api.POST).mockResolvedValueOnce(reply(created) as never);
+    const result = setup(() => useCreateTask());
+    await act(async () => {
+      await result.current.mutateAsync({ title: "Solo", space_id: "s1" });
+    });
+    expect(api.PUT).not.toHaveBeenCalled();
   });
 });
