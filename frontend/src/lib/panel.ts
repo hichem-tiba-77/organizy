@@ -46,21 +46,23 @@ export function forgetPanelPush() {
  */
 export function useOpenPanel() {
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
   return useCallback(
     (key: PanelKey, id: string, options?: { view?: string }) => {
       requestedView = options?.view ?? null;
-      const href = panelHref(pathname, params.toString(), key, id);
+      // The URL is read when opening, not when rendering: overlays outside a
+      // Suspense boundary (quick add, the palette) can use this too, and a
+      // toast's Open tapped after moving to another page opens it there.
+      const { pathname, search } = window.location;
+      const href = panelHref(pathname, search, key, id);
       // Switching panels while one is open replaces it, so one Back closes it.
-      if (params.get(key)) {
+      if (new URLSearchParams(search).get(key)) {
         router.replace(href, { scroll: false });
       } else {
         pushedHref = href;
         router.push(href, { scroll: false });
       }
     },
-    [router, pathname, params],
+    [router],
   );
 }
 

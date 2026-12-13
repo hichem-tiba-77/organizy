@@ -38,6 +38,7 @@ import { rememberRecent, useRecent, type RecentItem } from "@/lib/recent";
 
 import { useAddStepTo, useSearch, type SearchHit, type SearchOut } from "./api";
 import { useDebounced } from "@/hooks/use-debounced";
+import { useOpenPanel } from "@/lib/panel";
 
 import { parseInput, parseQuickAdd, type AddKind } from "./parse";
 
@@ -253,6 +254,7 @@ function PaletteBody({
   const createIdea = useCreateIdea();
   const createPerson = useCreatePerson();
   const addStep = useAddStepTo();
+  const openPanel = useOpenPanel();
 
   // On a space page, new tasks go there unless #space says otherwise.
   const pageSpace = /^\/spaces\/([^/?]+)/.exec(pathname)?.[1];
@@ -261,7 +263,9 @@ function PaletteBody({
   const go = (item: RecentItem) => {
     rememberRecent(item);
     onDone();
-    router.push(item.href);
+    // A task opens over the current page, like everywhere else.
+    if (item.type === "task") openPanel("task", item.id);
+    else router.push(item.href);
   };
   // The global toast explains a failure; the palette comes back with the text.
   const retry = () => openPalette(value);
@@ -299,7 +303,10 @@ function PaletteBody({
               href,
             });
             toast.success("Task added", {
-              action: { label: "Open", onClick: () => router.push(href) },
+              action: {
+                label: "Open",
+                onClick: () => openPanel("task", task.id),
+              },
             });
           }, retry);
         return;

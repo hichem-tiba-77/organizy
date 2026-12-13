@@ -187,6 +187,41 @@ def test_active_tasks_are_the_in_progress_ones(logged_in: TestClient, db_session
     assert active["progress"] == 50
 
 
+def test_important_lists_high_priority_tasks_without_a_date(
+    logged_in: TestClient, db_session
+):
+    space = make_space(db_session)
+    # Oldest first: the older one's title sorts last, so the title can't decide.
+    make_task(
+        db_session,
+        space,
+        "Renew the passport",
+        priority="high",
+        created_at=datetime(2026, 11, 1, tzinfo=UTC),
+    )
+    make_task(
+        db_session,
+        space,
+        "Apply for the visa",
+        priority="high",
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+    # Shown elsewhere or not urgent: dated, in progress, waiting, done, not high.
+    make_task(db_session, space, "Dated", priority="high", due_date=date(2026, 12, 20))
+    make_task(db_session, space, "Going", priority="high", status="in_progress")
+    make_task(db_session, space, "Blocked", priority="high", status="waiting")
+    make_task(db_session, space, "Over", priority="high", status="done")
+    make_task(db_session, space, "Someday", priority="medium")
+    make_recurring(db_session, space, "Daily high").priority = "high"
+    archived = make_space(db_session, "Old", archived=True)
+    make_task(db_session, archived, "Hidden", priority="high")
+
+    assert _titles(_dashboard(logged_in)["important"]) == [
+        "Renew the passport",
+        "Apply for the visa",
+    ]
+
+
 # --- Birthdays ---------------------------------------------------------------------------
 
 

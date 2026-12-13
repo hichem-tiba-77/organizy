@@ -227,6 +227,14 @@ def dashboard(
     waiting = _waiting(db, tasks, today)
     active = [t for t in tasks if t.status == "in_progress"]
     active.sort(key=lambda t: (t.due_date or date.max, -t.progress, t.title.lower()))
+    # High priority with no date: nothing else on Home would surface them
+    # (in progress → Active, waiting → Waiting, dated → the date sections).
+    important = [
+        t
+        for t in tasks
+        if t.priority == "high" and t.due_date is None and t.status == "todo"
+    ]
+    important.sort(key=lambda t: (t.created_at, t.title.lower()))
 
     return {
         "today": today,
@@ -241,6 +249,7 @@ def dashboard(
         "this_week": this_week,
         "waiting": waiting,
         "active": active,
+        "important": important,
         "birthdays": _birthdays(db, today),
         "spaces": _space_summaries(db, tasks, space_id),
         "today_preview": _today_preview(db, today, space_id),

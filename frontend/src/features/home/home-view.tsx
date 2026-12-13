@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowRightLeft,
   Cake,
+  CalendarCheck,
   CalendarDays,
   CalendarPlus,
   Check,
@@ -17,6 +18,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { SectionHeader } from "@/components/card";
 import { Page, PageHeader } from "@/components/shell/page-header";
+import { SettingsButton } from "@/components/shell/settings-sheet";
 import { useShell } from "@/components/shell/shell-context";
 import { SpacePicker } from "@/components/space-picker";
 import { SwipeActions } from "@/components/swipe-actions";
@@ -38,15 +40,17 @@ import {
   ActiveTaskCard,
   BirthdayRow,
   DueItemCard,
+  ImportantTaskCard,
   SpaceSummaryCard,
   TodayPreviewCard,
   WaitingCard,
 } from "./cards";
+import { nothingDue } from "./logic";
 import { canQuickDone, useQuickDone } from "./use-quick-done";
 
 const PREVIEW = 4; // items per section before "Show all"
 
-type SectionId = "overdue" | "today" | "week" | "waiting";
+type SectionId = "overdue" | "today" | "week" | "waiting" | "important";
 
 function FocusCounter({
   label,
@@ -155,7 +159,11 @@ export function HomeView() {
 
   const focus = (id: SectionId) => {
     setExpanded((s) => new Set(s).add(id));
-    document.getElementById(`section-${id}`)?.scrollIntoView({
+    // An empty date section isn't shown: go to the "Nothing due" line instead.
+    (
+      document.getElementById(`section-${id}`) ??
+      document.getElementById("section-clear")
+    )?.scrollIntoView({
       behavior: reduceMotion ? "auto" : "smooth",
       block: "start",
     });
@@ -193,12 +201,9 @@ export function HomeView() {
   const today = data.today;
   const open = (taskId: string) => openPanel("task", taskId);
 
-  const dueSection = (
-    id: SectionId,
-    title: string,
-    items: DueItem[],
-    emptyHint: string,
-  ) => {
+  const dueSection = (id: SectionId, title: string, items: DueItem[]) => {
+    // Empty sections fold into one line (nothingDue) above the others.
+    if (items.length === 0) return null;
     const all = expanded.has(id);
     const shown = all ? items : items.slice(0, PREVIEW);
     return (
@@ -208,99 +213,107 @@ export function HomeView() {
         className="scroll-mt-4"
       >
         <SectionHeader id={`h-${id}`} title={title} count={items.length} />
-        {items.length === 0 ? (
-          <p className="text-meta text-muted-text">{emptyHint}</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <AnimatePresence initial={false}>
-              {shown.map((item) => (
-                <motion.div
-                  key={`${item.kind}-${item.step_id ?? item.task_id}`}
-                  layout={!reduceMotion}
-                  exit={
-                    reduceMotion
-                      ? { opacity: 0 }
-                      : {
-                          opacity: 0,
-                          height: 0,
-                          marginTop: -8,
-                          transition: { duration: 0.2 },
-                        }
-                  }
-                >
-                  <SwipeActions
-                    right={
-                      canQuickDone(item)
-                        ? {
-                            label: item.kind === "step" ? "Check" : "Done",
-                            icon: Check,
-                            onAction: () => quickDone(item),
-                          }
-                        : undefined
-                    }
-                    left={[
-                      ...(pin.ready
-                        ? [
-                            {
-                              label: "Pin to today",
-                              icon: CalendarPlus,
-                              onAction: () =>
-                                pin.pinToday(
-                                  item.kind === "step" && item.step_id
-                                    ? { step_id: item.step_id }
-                                    : { task_id: item.task_id },
-                                ),
-                            },
-                          ]
-                        : []),
-                      ...(item.kind === "task"
-                        ? [
-                            {
-                              label: "Move",
-                              icon: ArrowRightLeft,
-                              onAction: () => move(item.task_id),
-                            },
-                          ]
-                        : []),
-                    ]}
-                  >
-                    <DueItemCard
-                      item={item}
-                      space={spaces.get(item.space_id)}
-                      today={today}
-                      canDone={canQuickDone(item)}
-                      onOpen={() => open(item.task_id)}
-                      onDone={() => quickDone(item)}
-                    />
-                  </SwipeActions>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-            {items.length > PREVIEW && (
-              <Button
-                variant="ghost"
-                className="self-start text-muted-text"
-                onClick={() =>
-                  setExpanded((s) => {
-                    const n = new Set(s);
-                    if (all) n.delete(id);
-                    else n.add(id);
-                    return n;
-                  })
+        <div className="flex flex-col gap-2">
+          <AnimatePresence initial={false}>
+            {shown.map((item) => (
+              <motion.div
+                key={`${item.kind}-${item.step_id ?? item.task_id}`}
+                layout={!reduceMotion}
+                exit={
+                  reduceMotion
+                    ? { opacity: 0 }
+                    : {
+                        opacity: 0,
+                        height: 0,
+                        marginTop: -8,
+                        transition: { duration: 0.2 },
+                      }
                 }
               >
-                {all ? "Show less" : `Show all ${items.length}`}
-              </Button>
-            )}
-          </div>
-        )}
+                <SwipeActions
+                  right={
+                    canQuickDone(item)
+                      ? {
+                          label: item.kind === "step" ? "Check" : "Done",
+                          icon: Check,
+                          onAction: () => quickDone(item),
+                        }
+                      : undefined
+                  }
+                  left={[
+                    ...(pin.ready
+                      ? [
+                          {
+                            label: "Pin to today",
+                            icon: CalendarPlus,
+                            onAction: () =>
+                              pin.pinToday(
+                                item.kind === "step" && item.step_id
+                                  ? { step_id: item.step_id }
+                                  : { task_id: item.task_id },
+                              ),
+                          },
+                        ]
+                      : []),
+                    ...(item.kind === "task"
+                      ? [
+                          {
+                            label: "Move",
+                            icon: ArrowRightLeft,
+                            onAction: () => move(item.task_id),
+                          },
+                        ]
+                      : []),
+                  ]}
+                >
+                  <DueItemCard
+                    item={item}
+                    space={spaces.get(item.space_id)}
+                    today={today}
+                    canDone={canQuickDone(item)}
+                    onOpen={() => open(item.task_id)}
+                    onDone={() => quickDone(item)}
+                  />
+                </SwipeActions>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+          {items.length > PREVIEW && (
+            <Button
+              variant="ghost"
+              className="self-start text-muted-text"
+              onClick={() => showAll(id, all)}
+            >
+              {all ? "Show less" : `Show all ${items.length}`}
+            </Button>
+          )}
+        </div>
       </section>
     );
   };
 
+  function showAll(id: SectionId, all: boolean) {
+    setExpanded((s) => {
+      const n = new Set(s);
+      if (all) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  const clear = nothingDue({
+    overdue: data.overdue.length,
+    today: data.due_today.length,
+    week: data.this_week.length,
+  });
+  const importantAll = expanded.has("important");
+
   return (
     <Page className="max-w-6xl">
-      <PageHeader title={hello} subtitle={formatLongDate(today)} />
+      <PageHeader
+        title={hello}
+        subtitle={formatLongDate(today)}
+        actions={<SettingsButton />}
+      />
 
       <div className="mb-4 flex gap-3">
         <FocusCounter
@@ -335,22 +348,24 @@ export function HomeView() {
         />
       </div>
 
-      {/* Phone order: due → today/waiting/birthdays → active. Desktop: two columns. */}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Phone order: due → waiting/today/birthdays → high priority → active.
+          Desktop: two columns. */}
+      {/* Desktop: the aside spans the left column's rows; the last row (1fr)
+          takes any extra height, so no gap opens between left-column sections. */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_auto_1fr]">
         <div className="flex min-w-0 flex-col gap-8 lg:col-start-1">
-          {dueSection(
-            "overdue",
-            "Overdue",
-            data.overdue,
-            "Nothing overdue. 🎉",
+          {clear && (
+            <p
+              id="section-clear"
+              className="flex scroll-mt-4 items-center gap-2 text-meta text-muted-text"
+            >
+              <CalendarCheck className="size-4 shrink-0" aria-hidden />
+              {clear}
+            </p>
           )}
-          {dueSection("today", "Today", data.due_today, "Nothing due today.")}
-          {dueSection(
-            "week",
-            "This week",
-            data.this_week,
-            "Nothing else due this week.",
-          )}
+          {dueSection("overdue", "Overdue", data.overdue)}
+          {dueSection("today", "Today", data.due_today)}
+          {dueSection("week", "This week", data.this_week)}
           {data.overdue.length +
             data.due_today.length +
             data.this_week.length ===
@@ -365,12 +380,8 @@ export function HomeView() {
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-8 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <section aria-labelledby="h-preview">
-            <SectionHeader id="h-preview" title="Today's list" />
-            <TodayPreviewCard preview={data.today_preview} />
-          </section>
-
+        <aside className="flex min-w-0 flex-col gap-8 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          {/* Waiting first: a late nudge needs action; the full day is one tap away (Today). */}
           <section
             id="section-waiting"
             aria-labelledby="h-waiting"
@@ -400,6 +411,11 @@ export function HomeView() {
             )}
           </section>
 
+          <section aria-labelledby="h-preview">
+            <SectionHeader id="h-preview" title="Today's list" />
+            <TodayPreviewCard preview={data.today_preview} />
+          </section>
+
           <section aria-labelledby="h-birthdays">
             <SectionHeader
               id="h-birthdays"
@@ -420,6 +436,68 @@ export function HomeView() {
             )}
           </section>
         </aside>
+
+        {data.important.length > 0 && (
+          <section
+            id="section-important"
+            aria-labelledby="h-important"
+            className="min-w-0 scroll-mt-4 lg:col-start-1"
+          >
+            <SectionHeader
+              id="h-important"
+              title="High priority, no date"
+              count={data.important.length}
+            />
+            <div className="flex flex-col gap-2">
+              {(importantAll
+                ? data.important
+                : data.important.slice(0, PREVIEW)
+              ).map((t) => (
+                <SwipeActions
+                  key={t.id}
+                  right={{
+                    label: "Done",
+                    icon: Check,
+                    onAction: () => done(t.id),
+                  }}
+                  left={[
+                    ...(pin.ready
+                      ? [
+                          {
+                            label: "Pin to today",
+                            icon: CalendarPlus,
+                            onAction: () => pin.pinToday({ task_id: t.id }),
+                          },
+                        ]
+                      : []),
+                    {
+                      label: "Move",
+                      icon: ArrowRightLeft,
+                      onAction: () => move(t.id),
+                    },
+                  ]}
+                >
+                  <ImportantTaskCard
+                    task={t}
+                    space={spaces.get(t.space_id)}
+                    onOpen={() => open(t.id)}
+                  />
+                </SwipeActions>
+              ))}
+              {data.important.length > PREVIEW && (
+                <Button
+                  variant="ghost"
+                  className="self-start text-muted-text"
+                  onClick={() => showAll("important", importantAll)}
+                >
+                  {importantAll
+                    ? "Show less"
+                    : `Show all ${data.important.length}`}
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
 
         <section aria-labelledby="h-active" className="min-w-0 lg:col-start-1">
           <SectionHeader

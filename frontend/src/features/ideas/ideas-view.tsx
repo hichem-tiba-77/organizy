@@ -47,6 +47,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import type { Idea } from "@/lib/api";
 import { formatAgo, localDate } from "@/lib/dates";
+import { useOpenPanel } from "@/lib/panel";
 import { spaceStyle } from "@/lib/spaces";
 import { cn } from "@/lib/utils";
 import { SHARE_PARAMS, sharedText } from "@/lib/share";
@@ -505,7 +506,7 @@ function EditForm({
 }
 
 function ConvertForm({ idea, onDone }: { idea: Idea; onDone: () => void }) {
-  const router = useRouter();
+  const openPanel = useOpenPanel();
   const convert = useConvertIdea();
   // An inbox idea has no space yet: pick one on purpose.
   const [spaceId, setSpaceId] = useState<string | null>(idea.space_id);
@@ -530,8 +531,7 @@ function ConvertForm({ idea, onDone }: { idea: Idea; onDone: () => void }) {
             toast.success("Task created", {
               action: {
                 label: "Open",
-                onClick: () =>
-                  router.push(`/spaces/${task.space_id}?task=${task.id}`),
+                onClick: () => openPanel("task", task.id),
               },
             }),
           )

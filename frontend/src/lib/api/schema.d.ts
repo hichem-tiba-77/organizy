@@ -1177,6 +1177,8 @@ export interface components {
             waiting: components["schemas"]["WaitingItem"][];
             /** Active */
             active: components["schemas"]["TaskOut"][];
+            /** Important */
+            important: components["schemas"]["TaskOut"][];
             /** Birthdays */
             birthdays: components["schemas"]["UpcomingBirthday"][];
             /** Spaces */

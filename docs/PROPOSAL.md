@@ -101,6 +101,7 @@ Each item has my recommendation **in bold**. Reply only on the ones you disagree
 35. **Notes become a list.** A new `person_notes` table (text, pinned, timestamps) replaces `people.notes`; the migration moves every existing note over (blank ones dropped) and the downgrade joins them back. Pinned notes first, then newest. Deleting a note has Undo (decision 27). Quick add's `notes` still works: it becomes the first note.
 36. **Richer contact log.** `contact_logs` gains `kind` (call/meeting/message/other, default other) and `details` (long text). `text` stays the one-line summary. The composer offers the kind, summary, details and a date (default the server's today).
 37. **Plan a day (added 2026-12-12).** `GET /api/agenda/plan?date=` lists the open tasks worth pinning to that day, each once, in the first group that fits: overdue (before the real today), due that day, soon (not late, due up to 3 days after), waiting with a nudge due by then, high priority, in progress, then the rest (at most 30). Done, recurring, archived-space tasks and those already pinned that day are left out. Pins carry their task's `priority`; carry-over returns the moved `pin_ids` so its toast can Undo. Day-chip dots ignore routines (a daily one would mark every day).
+38. **High priority with no date on Home (added 2026-12-13).** The dashboard adds `important`: open (`todo`) high-priority tasks with no due date, in visible spaces (or the filtered one), oldest first. In-progress, waiting and dated tasks are left out because Home already shows them in Active, Waiting and the date sections. Empty date sections fold into one "Nothing due…" line, and Waiting comes before Today's list, so on phone Waiting stays near the top.
 
 **Added during Phase 2**
 32. **Display-only date comparisons on the client.** The due chip's colour (overdue / today / soon) and labels like "Tomorrow" compare a date with the **server's** today (`/api/meta`), never the device clock. That is presentation, not a rule: every list that decides *what* is overdue, due today, this week, waiting-late or a birthday still comes from the backend.
@@ -245,7 +246,7 @@ Mutating requests also check the `Origin` header as CSRF protection, on top of S
 - `GET /api/meta`: timezone, week_start, server "today". The frontend uses this instead of the device clock, so a phone set to another time zone still shows the right day.
 
 **Dashboard / search**
-- `GET /api/dashboard?space_id=`: overdue, today, this week, waiting (with an `is_late` flag), active tasks, birthdays, space summaries and a Today preview, all in one request. This is a "backend-for-frontend" endpoint: one round-trip for Home, so it renders fast on a phone.
+- `GET /api/dashboard?space_id=`: overdue, today, this week, waiting (with an `is_late` flag), active tasks, high-priority tasks with no date (`important`), birthdays, space summaries and a Today preview, all in one request. This is a "backend-for-frontend" endpoint: one round-trip for Home, so it renders fast on a phone.
 - `GET /api/search?q=`: results grouped as tasks / spaces / people / ideas / events (pg_trgm)
 
 **Spaces & departments**
