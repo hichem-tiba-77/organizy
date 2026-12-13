@@ -57,6 +57,18 @@ def test_typos_still_match(logged_in: TestClient, db_session):
     assert _titles(_search(logged_in, "samra")["people"]) == ["Samira Example"]
 
 
+def test_fuzzy_match_stays_within_one_word(logged_in: TestClient, db_session):
+    """ "chassis" shares letters with "the thesis chapter" across words; that is
+    noise, not a typo. One-word typos still match ("cofee", "englsh")."""
+    space = make_space(db_session)
+    make_task(db_session, space, "Write the thesis chapter")
+    make_task(db_session, space, "English Coffee")
+
+    assert _search(logged_in, "chassis")["tasks"] == []
+    assert _titles(_search(logged_in, "cofee")["tasks"]) == ["English Coffee"]
+    assert _titles(_search(logged_in, "englsh")["tasks"]) == ["English Coffee"]
+
+
 def test_best_matches_first(logged_in: TestClient, db_session):
     space = make_space(db_session)
     make_task(db_session, space, "Write the poster text for the coffee")

@@ -6,6 +6,7 @@ type S = components["schemas"];
 export type Space = S["SpaceOut"];
 export type SpaceColor = Space["color"];
 export type Department = S["DepartmentOut"];
+export type SpaceDeletePreview = S["SpaceDeletePreview"];
 export type Task = S["TaskOut"];
 export type TaskDetail = S["TaskDetailOut"];
 export type TaskStatus = Task["status"];

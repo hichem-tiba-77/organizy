@@ -56,10 +56,7 @@ import { describeRecurrence } from "@/lib/recurrence";
 import { spaceStyle } from "@/lib/spaces";
 
 import { Board } from "./board";
-
-function plural(n: number, word: string) {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
+import { deleteSummary, plural } from "./logic";
 
 function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
   const router = useRouter();
@@ -67,6 +64,9 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
   const remove = useDeleteSpace(space.id);
   const [confirming, setConfirming] = useState(false);
   const preview = useSpaceDeletePreview(space.id, confirming);
+  // The page's Ideas section shows open ones; the preview counts every idea.
+  const openIdeas = useIdeas({ space_id: space.id, status: "open" }).data
+    ?.length;
   const archived = !!space.archived_at;
   const p = preview.data;
 
@@ -124,18 +124,9 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
             </p>
             {p ? (
               <ul className="list-disc pl-5">
-                <li>
-                  {plural(p.tasks, "task")} and {plural(p.steps, "step")}{" "}
-                  deleted
-                </li>
-                <li>{plural(p.ideas, "idea")} deleted</li>
-                <li>{plural(p.departments, "department")} deleted</li>
-                {p.events_unlinked > 0 && (
-                  <li>{plural(p.events_unlinked, "event")} kept, unlinked</li>
-                )}
-                {p.people_unlinked > 0 && (
-                  <li>{plural(p.people_unlinked, "person")} kept, unlinked</li>
-                )}
+                {deleteSummary(p, openIdeas).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
               </ul>
             ) : (
               <p>Counting what will be removed…</p>
@@ -349,7 +340,9 @@ export function SpaceView({ id }: { id: string }) {
   return (
     <div style={spaceStyle(s.color)}>
       <Page className="max-w-none">
-        <header className="mb-6 flex items-center gap-3 rounded-card bg-space/10 p-3 lg:p-4">
+        {/* Dark: 10% of the colour on near-black reads as grey; more tint and a
+            hairline in the space colour keep it recognisable. */}
+        <header className="mb-6 flex items-center gap-3 rounded-card border border-transparent bg-space/10 p-3 lg:p-4 dark:border-space/25 dark:bg-space/20">
           <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-surface text-2xl shadow-card">
             <SpaceIcon icon={s.icon} className="size-7 text-space" />
           </span>
