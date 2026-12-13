@@ -1,6 +1,6 @@
 // Command palette input: a search, or quick add when it starts with a prefix
 // ("t " task, "s " step, "e " event, "i " idea, "p " person). Light parsing of
-// #space, !priority, today/tomorrow/weekday and event times. Pure: dates are
+// #space, !priority, @person (tasks), today/tomorrow/weekday and event times. Pure: dates are
 // computed from the server's today passed in.
 import { addDays, parseISODate } from "@/lib/dates";
 
@@ -35,6 +35,8 @@ export type QuickAdd = {
   /** Event start / end, "HH:MM". */
   start?: string;
   end?: string;
+  /** Task: people named with @name, to link once it exists. */
+  personIds?: string[];
   /** Step: text to find its task. */
   taskQuery?: string;
   errors: string[];
@@ -99,14 +101,41 @@ const squash = (s: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f\s]/g, "");
 
+export type PersonRef = {
+  id: string;
+  full_name: string;
+  nickname?: string | null;
+};
+
+/** @word → people: a whole name word or nickname first, then a prefix. */
+function matchPeople(key: string, people: PersonRef[]): PersonRef[] {
+  const words = (p: PersonRef) => [
+    squash(p.full_name),
+    ...`${p.full_name} ${p.nickname ?? ""}`
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(squash),
+  ];
+  const exact = people.filter((p) => words(p).includes(key));
+  return exact.length
+    ? exact
+    : people.filter((p) => words(p).some((w) => w.startsWith(key)));
+}
+
 export function parseQuickAdd(
   kind: AddKind,
   rest: string,
-  ctx: { spaces: { id: string; name: string }[]; today: string },
+  ctx: {
+    spaces: { id: string; name: string }[];
+    today: string;
+    people?: PersonRef[];
+    /** false: leave today / fri… in the title (a form with its own date). */
+    dates?: boolean;
+  },
 ): QuickAdd {
   const out: QuickAdd = { title: "", errors: [] };
   const words: string[] = [];
-  const dated = kind === "task" || kind === "event";
+  const dated = (kind === "task" || kind === "event") && ctx.dates !== false;
 
   for (const word of rest.trim().split(/\s+/).filter(Boolean)) {
     // #space (not for steps or people); "#12" or an unknown #word stays text.
@@ -139,6 +168,18 @@ export function parseQuickAdd(
       out.priority = PRIORITIES[word.slice(1).toLowerCase()];
       continue;
     }
+    if (kind === "task" && word.length > 1 && word.startsWith("@")) {
+      const hits = matchPeople(squash(word.slice(1)), ctx.people ?? []);
+      if (hits.length === 1) {
+        if (!out.personIds?.includes(hits[0].id))
+          out.personIds = [...(out.personIds ?? []), hits[0].id];
+        continue;
+      }
+      if (hits.length > 1) {
+        out.errors.push(`${word} matches more than one person`);
+        continue;
+      }
+    }
     if (kind === "step" && word.length > 1 && word.startsWith("^")) {
       out.taskQuery = [out.taskQuery, word.slice(1)].filter(Boolean).join(" ");
       continue;
@@ -168,4 +209,28 @@ export function parseQuickAdd(
   if (out.start && out.end && out.end <= out.start)
     out.errors.push("The end is before the start");
   return out;
+}
+
+/**
+ * The text without the words that set `field` (a chip was picked instead, so
+ * the chip wins). For a space, an ambiguous #word goes too: the chip settles it.
+ */
+export function dropTokens(
+  text: string,
+  field: "spaceId" | "priority",
+  ctx: Parameters<typeof parseQuickAdd>[2],
+): string {
+  const sets = (word: string) => {
+    const one = parseQuickAdd("task", word, ctx);
+    return (
+      one[field] !== undefined ||
+      (field === "spaceId" && word.startsWith("#") && one.errors.length > 0)
+    );
+  };
+  return text
+    .split(/(\s+)/)
+    .filter((w) => !w.trim() || !sets(w))
+    .join("")
+    .replace(/\s{2,}/g, " ")
+    .trimStart();
 }

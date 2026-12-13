@@ -42,10 +42,13 @@ export function WaitingBlock({
   task,
   today,
   onChange,
+  live = false,
 }: {
-  task: TaskDetail;
+  task: Required<WaitingPatch>;
   today: string | undefined;
   onChange: (patch: WaitingPatch) => void;
+  /** Report the free text on every keystroke (a form that saves later). */
+  live?: boolean;
 }) {
   const people = usePeopleMap();
   const person = task.waiting_on_person_id
@@ -144,7 +147,11 @@ export function WaitingBlock({
       ) : (
         <Input
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (live)
+              onChange(waitingFields({ kind: "text", text: e.target.value }));
+          }}
           onBlur={saveText}
           onKeyDown={(e) => {
             if (e.key === "Enter") {

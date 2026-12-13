@@ -4,6 +4,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import {
   api,
@@ -204,7 +205,26 @@ export function useCreateTask() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: TASK_WRITE,
-    mutationFn: (body: TaskCreate) => unwrap(api.POST("/api/tasks", { body })),
+    mutationFn: async ({
+      person_ids,
+      ...body
+    }: TaskCreate & { person_ids?: string[] }) => {
+      const task = await unwrap(api.POST("/api/tasks", { body }));
+      if (!person_ids?.length) return task;
+      // The task exists now: a failed link must not look like a failed add
+      // (a retry would create it twice).
+      try {
+        return await unwrap(
+          api.PUT("/api/tasks/{task_id}/people", {
+            params: { path: { task_id: task.id } },
+            body: { person_ids },
+          }),
+        );
+      } catch {
+        toast.error("Task added, but the people couldn't be linked");
+        return task;
+      }
+    },
     onSuccess: (task) => queryClient.setQueryData(qk.task(task.id), task),
     onSettled: () => invalidateTaskViews(queryClient),
   });
