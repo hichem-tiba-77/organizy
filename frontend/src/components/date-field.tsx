@@ -48,6 +48,7 @@ export function DateField({
   onOpenChange,
   align = "start",
   clearable = true,
+  past = false,
 }: {
   value: string | null;
   onChange: (date: string | null) => void;
@@ -59,6 +60,8 @@ export function DateField({
   align?: "start" | "end" | "center";
   /** Offer "No date" (off where a day is always needed, e.g. Today's day picker). */
   clearable?: boolean;
+  /** Something that already happened (a contact log): past chips, no future days. */
+  past?: boolean;
 }) {
   const weekStart = WEEKDAY_INDEX[useMeta().data?.week_start ?? "sunday"] ?? 0;
   const [innerOpen, setInnerOpen] = useState(false);
@@ -86,6 +89,7 @@ export function DateField({
           today={today}
           label={label}
           allowNone={clearable}
+          past={past}
         />
         <Calendar
           mode="single"
@@ -95,6 +99,7 @@ export function DateField({
           }
           onSelect={(d) => pick(d ? fromLocal(d) : null)}
           weekStartsOn={weekStart}
+          disabled={past && today ? { after: toLocal(today) } : undefined}
           className="mx-auto p-0 [--cell-size:--spacing(11)] lg:[--cell-size:--spacing(9)]"
         />
       </PopoverContent>

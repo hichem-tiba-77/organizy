@@ -145,6 +145,15 @@ class FamilyEntry(BaseModel):
     person_id: uuid.UUID | None = None
 
 
+class FamilyBacklink(BaseModel):
+    """Someone who lists this person in their own family and friends: on this
+    profile it reads "<relation> of <full_name>" (e.g. "Best friend of Rania")."""
+
+    person_id: uuid.UUID
+    full_name: str
+    relation: Relation
+
+
 class FamilyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     family: list[FamilyEntry]
@@ -341,6 +350,7 @@ class PersonOut(BaseModel):
     notes: list[NoteOut]
     contacts: list[ContactOut]
     family: list[FamilyEntry]
+    linked_from: list[FamilyBacklink]  # who lists this person as family/friend
     jobs: list[JobEntry]
     tags: list[TagEntry]
     custom_fields: list[CustomField]

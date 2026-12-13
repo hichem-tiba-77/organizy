@@ -273,6 +273,18 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
       settle(queryClient, id);
     },
     onSuccess: (person) => settle(queryClient, id, person),
+    onSettled: () => {
+      // Other profiles show "Best friend of …" back-links from this list.
+      if (kind === "family") invalidateOtherProfiles(queryClient, id);
+    },
+  });
+}
+
+/** Every cached profile but this one (its own data comes back with the write). */
+function invalidateOtherProfiles(queryClient: QueryClient, id: string) {
+  void queryClient.invalidateQueries({
+    queryKey: qk.personAll,
+    predicate: (q) => q.queryKey[1] !== id,
   });
 }
 
@@ -603,6 +615,8 @@ export function useDeletePerson(id: string) {
       invalidatePeople(queryClient);
       invalidateTaskViews(queryClient);
       void queryClient.invalidateQueries({ queryKey: qk.eventsAll });
+      // Their family entries elsewhere lose the link (and the back-link goes).
+      void queryClient.invalidateQueries({ queryKey: qk.personAll });
     },
   });
 }

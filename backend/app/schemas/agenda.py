@@ -17,6 +17,7 @@ class MetaOut(BaseModel):
     timezone: str
     week_start: str
     today: dt.date  # the server's "today" in TZ: the UI never trusts the device clock
+    phone_prefix: str  # what a phone without a country code is read as, e.g. "+213"
 
 
 # --- Pins --------------------------------------------------------------------

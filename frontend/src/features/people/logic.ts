@@ -77,14 +77,16 @@ export function birthdayLabel(
   today: string,
 ): string {
   const days = daysBetween(today, birthday.next);
+  const date = dayMonth.format(parseISODate(birthday.next));
+  // Relative words for the coming week, with the date so it can be planned for.
   const when =
     days === 0
       ? "today"
       : days === 1
-        ? "tomorrow"
+        ? `tomorrow, ${date}`
         : days < 7
-          ? `in ${days} days`
-          : dayMonth.format(parseISODate(birthday.next));
+          ? `in ${days} days, ${date}`
+          : date;
   return `Birthday ${when}${birthday.age_next !== null ? ` · turns ${birthday.age_next}` : ""}`;
 }
 
@@ -235,3 +237,12 @@ export function jobYears({ start_year, end_year, is_current }: Years): string {
 /** "Engineer at Example Labs", or just the company. */
 export const workLine = (w: { company: string; role?: string | null }) =>
   w.role ? `${w.role} at ${w.company}` : w.company;
+
+/**
+ * A phone typed without "+" or "00": the server reads it as a local number
+ * (meta.phone_prefix), so WhatsApp gets that country code.
+ */
+export function missingCountryCode(value: string): boolean {
+  const v = value.trim();
+  return /\d/.test(v) && !/^(\+|00)/.test(v);
+}

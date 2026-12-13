@@ -92,6 +92,30 @@ def test_family_entry_has_a_note_and_an_optional_link(logged_in: TestClient, per
     assert second["note"] is None and second["person_id"] is None
 
 
+def test_profile_shows_who_lists_them_as_family(logged_in: TestClient, person):
+    """Rania lists Sam as her best friend: Sam's profile says "Best friend of
+    Rania". Someone Sam already lists back is not repeated."""
+    sam = _create(logged_in, full_name="Sam Example")
+    rania = _create(logged_in, full_name="Rania Example")
+    entry = {"name": "Sam Example", "relation": "best_friend", "person_id": sam["id"]}
+    _put(logged_in, rania, "family", {"family": [entry]})
+    _put(logged_in, person, "family", {"family": [{**entry, "relation": "cousin"}]})
+    # Sam lists Alex back already: only Rania is a back-link.
+    back = {"name": "Alex Example", "relation": "cousin", "person_id": person["id"]}
+    _put(logged_in, sam, "family", {"family": [back]})
+
+    profile = logged_in.get(f"/api/people/{sam['id']}").json()
+
+    assert profile["linked_from"] == [
+        {
+            "person_id": rania["id"],
+            "full_name": "Rania Example",
+            "relation": "best_friend",
+        }
+    ]
+    assert logged_in.get(f"/api/people/{rania['id']}").json()["linked_from"] == []
+
+
 def test_family_link_to_self_or_unknown_person_is_422(logged_in: TestClient, person):
     url = f"/api/people/{person['id']}/family"
     for target in (person["id"], "00000000-0000-0000-0000-000000000000"):
@@ -463,3 +487,52 @@ def test_unknown_log_kind_is_422(logged_in: TestClient, person):
         f"/api/people/{person['id']}/logs", json={"text": "x", "kind": "carrier pigeon"}
     )
     assert response.status_code == 422
+
+
+def test_a_contact_log_cannot_be_dated_in_the_future(logged_in: TestClient, person):
+    """It records a conversation that happened (the FakeClock's today is
+    2026-12-10): today and earlier are fine, tomorrow is 422."""
+    url = f"/api/people/{person['id']}/logs"
+    future = logged_in.post(url, json={"date": "2026-12-11", "text": "Not yet"})
+    assert future.status_code == 422
+
+    ok = logged_in.post(url, json={"date": "2026-12-10", "text": "Today"})
+    assert ok.status_code == 201, ok.text
+    log = ok.json()
+
+    moved = logged_in.patch(
+        f"/api/contact-logs/{log['id']}", json={"date": "2026-12-12"}
+    )
+    assert moved.status_code == 422
+    past = logged_in.patch(
+        f"/api/contact-logs/{log['id']}", json={"date": "2026-12-03"}
+    )
+    assert past.status_code == 200
+
+
+def test_an_old_future_dated_log_can_still_be_edited(
+    logged_in: TestClient, person, db_session
+):
+    """Logs saved before the rule may carry a future date: editing their text
+    (the sheet sends the same date back) must still work."""
+    import uuid
+    from datetime import date
+
+    from app.models import ContactLog
+
+    log = ContactLog(
+        person_id=uuid.UUID(person["id"]),
+        date=date(2026, 12, 20),
+        kind="other",
+        text="Planned call",
+    )
+    db_session.add(log)
+    db_session.flush()
+
+    response = logged_in.patch(
+        f"/api/contact-logs/{log.id}",
+        json={"text": "Planned call, fixed", "date": "2026-12-20"},
+    )
+    assert response.status_code == 200, response.text
+    moved = logged_in.patch(f"/api/contact-logs/{log.id}", json={"date": "2026-12-21"})
+    assert moved.status_code == 422

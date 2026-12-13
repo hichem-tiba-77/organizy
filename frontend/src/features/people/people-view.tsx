@@ -88,7 +88,8 @@ function TagFilter({ filter }: { filter: PeopleFilter }) {
         setParams({ kind: v.slice(0, at) || null, tag: v.slice(at + 1) });
       }}
       className={cn(
-        "max-w-48 shrink-0 rounded-full border-subtle px-3 text-meta font-medium",
+        // lg: the height of the bordered Sort group beside it.
+        "h-12 max-w-48 shrink-0 rounded-full border-subtle px-3 text-meta font-medium lg:h-[34px]",
         value
           ? "border-transparent bg-primary-soft text-primary-soft-fg"
           : "text-muted-text",
@@ -207,9 +208,10 @@ function Toolbar({ filter }: { filter: PeopleFilter }) {
             s.id,
           ),
         )}
-        <TagFilter filter={filter} />
       </div>
-      <div className="flex items-center gap-2">
+      {/* The tag filter sits with Sort, not at the end of the scrolling space
+          chips, where a phone never showed it. */}
+      <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
           aria-label="Sort by"
@@ -234,6 +236,7 @@ function Toolbar({ filter }: { filter: PeopleFilter }) {
             </button>
           ))}
         </div>
+        <TagFilter filter={filter} />
       </div>
     </div>
   );

@@ -34,6 +34,8 @@ def test_meta_gives_server_today_timezone_and_week_start(
         "timezone": "Africa/Algiers",
         "week_start": "sunday",
         "today": "2026-12-11",
+        # Phones typed without a country code are read as Algerian numbers.
+        "phone_prefix": "+213",
     }
 
 

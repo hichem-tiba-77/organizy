@@ -46,6 +46,11 @@ from app.services.search import like_pattern
 DEFAULT_PHONE_REGION = "DZ"
 
 
+def default_phone_prefix() -> str:
+    """The country code a phone typed without one gets ("+213")."""
+    return f"+{phonenumbers.country_code_for_region(DEFAULT_PHONE_REGION)}"
+
+
 # --- Loading -----------------------------------------------------------------
 
 
@@ -115,6 +120,27 @@ def linked_tasks(db: Session, person_id: uuid.UUID) -> list[Task]:
         .order_by(Task.status == "done", Task.due_date.nulls_last(), Task.title)
     )
     return list(db.scalars(query))
+
+
+def family_backlinks(db: Session, person: Person) -> list[tuple[Person, str]]:
+    """(owner, relation) for each family entry elsewhere that links to this
+    person, leaving out people this person already lists back (the profile
+    shows those in its own family list)."""
+    listed = {f.linked_person_id for f in person.family if f.linked_person_id}
+    rows = db.execute(
+        select(Person, PersonFamily.relation)
+        .join(PersonFamily, PersonFamily.person_id == Person.id)
+        .where(PersonFamily.linked_person_id == person.id)
+        .order_by(Person.full_name, PersonFamily.position)
+    ).all()
+    seen: set[tuple[uuid.UUID, str]] = set()
+    links = []
+    for owner, relation in rows:
+        if owner.id in listed or (owner.id, relation) in seen:
+            continue  # listed back, or the same entry twice
+        seen.add((owner.id, relation))
+        links.append((owner, relation))
+    return links
 
 
 def linked_events(db: Session, person_id: uuid.UUID) -> list[Event]:
@@ -416,6 +442,12 @@ def get_log(db: Session, log_id: uuid.UUID) -> ContactLog:
     return log
 
 
+def _not_future(on: date | None, clock: Clock) -> None:
+    """A log records a conversation that happened: today or earlier."""
+    if on is not None and on > clock.today():
+        raise InvalidError("A contact log can't be dated in the future")
+
+
 def add_log(
     db: Session,
     clock: Clock,
@@ -426,6 +458,7 @@ def add_log(
     kind: str = "other",
     details: str | None = None,
 ) -> ContactLog:
+    _not_future(on, clock)
     get_person(db, person_id)
     log = ContactLog(
         person_id=person_id,
@@ -439,8 +472,13 @@ def add_log(
     return get_log(db, log.id)
 
 
-def update_log(db: Session, log_id: uuid.UUID, changes: dict[str, Any]) -> ContactLog:
+def update_log(
+    db: Session, clock: Clock, log_id: uuid.UUID, changes: dict[str, Any]
+) -> ContactLog:
     log = get_log(db, log_id)
+    # Only a new date is checked: an older log may already sit in the future.
+    if changes.get("date") not in (None, log.date):
+        _not_future(changes["date"], clock)
     for field, value in changes.items():
         setattr(log, field, value)
     db.commit()

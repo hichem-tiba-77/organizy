@@ -1362,6 +1362,25 @@ export interface components {
             space_id?: string | null;
         };
         /**
+         * FamilyBacklink
+         * @description Someone who lists this person in their own family and friends: on this
+         *     profile it reads "<relation> of <full_name>" (e.g. "Best friend of Rania").
+         */
+        FamilyBacklink: {
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "father" | "mother" | "brother" | "sister" | "spouse" | "fiance" | "child" | "grandfather" | "grandmother" | "uncle" | "aunt" | "cousin" | "nephew" | "niece" | "in_law" | "friend" | "best_friend" | "other";
+        };
+        /**
          * FamilyEntry
          * @description A family member or friend: a name, the relation, an optional short note
          *     ("mother's side") and an optional link to their own profile in the book.
@@ -1523,6 +1542,8 @@ export interface components {
              * Format: date
              */
             today: string;
+            /** Phone Prefix */
+            phone_prefix: string;
         };
         /** NoteCreate */
         NoteCreate: {
@@ -1721,6 +1742,8 @@ export interface components {
             contacts: components["schemas"]["ContactOut"][];
             /** Family */
             family: components["schemas"]["FamilyEntry"][];
+            /** Linked From */
+            linked_from: components["schemas"]["FamilyBacklink"][];
             /** Jobs */
             jobs: components["schemas"]["JobEntry"][];
             /** Tags */
