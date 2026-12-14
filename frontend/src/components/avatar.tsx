@@ -30,11 +30,15 @@ export function Avatar({
   photoUrl,
   size = "md",
   className,
+  decorative = false,
 }: {
   name: string;
   photoUrl?: string | null;
   size?: keyof typeof SIZES;
   className?: string;
+  /** Inside a control that has its own name (e.g. "Change photo"): hide the
+   * avatar from screen readers so the control's name and content agree. */
+  decorative?: boolean;
 }) {
   const base = cn(
     "inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold select-none",
@@ -46,7 +50,27 @@ export function Avatar({
     // optimizer (which fetches without the cookie) can't be used here.
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={photoUrl} alt={name} className={cn(base, "object-cover")} />
+      <img
+        src={photoUrl}
+        alt={decorative ? "" : name}
+        className={cn(base, "object-cover")}
+      />
+    );
+  }
+  const letters = size === "xs" ? initials(name).slice(0, 1) : initials(name);
+  if (decorative) {
+    // Drawn with CSS, not as text: the initials aren't part of the control's
+    // content, so its name ("Add a photo") matches what it contains (WCAG 2.5.3).
+    return (
+      <span
+        aria-hidden
+        data-initials={letters}
+        style={spaceStyle(avatarColor(name))}
+        className={cn(
+          base,
+          "bg-space/20 text-text before:content-[attr(data-initials)]",
+        )}
+      />
     );
   }
   return (
@@ -56,7 +80,7 @@ export function Avatar({
       role="img"
       aria-label={name}
     >
-      {size === "xs" ? initials(name).slice(0, 1) : initials(name)}
+      {letters}
     </span>
   );
 }

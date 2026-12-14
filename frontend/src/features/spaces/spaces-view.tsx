@@ -222,6 +222,13 @@ export function SpacesView() {
 
       {live.isPending ? (
         <SkeletonList count={3} lines={1} />
+      ) : live.isLoadingError ? (
+        <EmptyState
+          icon={Shapes}
+          title="Spaces didn’t load"
+          hint={live.error.message}
+          action={<Button onClick={() => live.refetch()}>Try again</Button>}
+        />
       ) : active.length === 0 ? (
         <EmptyState
           icon={Shapes}

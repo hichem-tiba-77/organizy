@@ -1,14 +1,31 @@
 "use client";
 
 import * as React from "react";
+import { useBackClosableOpen } from "@/lib/back-to-close";
 import { cn } from "@/lib/utils";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
 function DropdownMenu({
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+  // Android Back closes it (Radix only listens for Escape).
+  const [open, setOpen] = useBackClosableOpen(
+    openProp,
+    defaultOpen,
+    onOpenChange,
+  );
+  return (
+    <DropdownMenuPrimitive.Root
+      data-slot="dropdown-menu"
+      open={open}
+      onOpenChange={setOpen}
+      {...props}
+    />
+  );
 }
 
 function DropdownMenuPortal({

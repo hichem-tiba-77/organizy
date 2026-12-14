@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { SpaceIcon } from "@/components/space";
+import { InlineError } from "@/components/states";
 import { ThemeSwitch } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -84,6 +85,13 @@ export function Sidebar() {
             Array.from({ length: 4 }, (_, i) => (
               <Skeleton key={i} className="mx-3 my-2 h-5" />
             ))}
+          {spaces.isLoadingError && (
+            <InlineError
+              what="Spaces"
+              onRetry={() => spaces.refetch()}
+              className="px-3"
+            />
+          )}
           {spaces.data?.length === 0 && (
             <Link href="/spaces" className={linkClass(false)}>
               <Plus className="size-[18px]" aria-hidden /> Add a space

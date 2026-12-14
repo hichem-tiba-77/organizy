@@ -3,9 +3,11 @@ import {
   useQuery,
   useQueryClient,
   type QueryClient,
+  type QueryKey,
 } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { revertFields } from "@/features/tasks/logic";
 import { api, unwrap, type Space, type SpaceColor } from "@/lib/api";
 import { qk } from "@/lib/query";
 import { forgetRecent } from "@/lib/recent";
@@ -59,19 +61,69 @@ function patchSpaceEverywhere(
   );
 }
 
-/** Every cached copy of the spaces, for rollback. */
-function snapshotSpaces(queryClient: QueryClient) {
+/**
+ * Field-level optimistic write for ONE space (same idea as tasks/api.ts):
+ * remember only the fields this write changes, in every cached copy, and on
+ * error revert only those that still hold this write's values. A failed rename
+ * then never undoes another write that is still in flight or already saved.
+ */
+type SpaceRollback = {
+  id: string;
+  changes: { key: QueryKey; before: Partial<Space>; after: Partial<Space> }[];
+  removed: { key: QueryKey; index: number; row: Space }[];
+};
+
+function cachedSpace(data: unknown, id: string): Space | undefined {
+  if (Array.isArray(data)) return (data as Space[]).find((s) => s.id === id);
+  const one = data as Space | undefined;
+  return one && one.id === id ? one : undefined;
+}
+
+function spaceKeys(queryClient: QueryClient): QueryKey[] {
   return [
     ...queryClient.getQueriesData({ queryKey: qk.spaceAll }),
     ...queryClient.getQueriesData({ queryKey: qk.spacesAll }),
-  ];
+  ].map(([key]) => key);
 }
 
-function restoreSpaces(
+async function patchSpaceFields(
   queryClient: QueryClient,
-  snapshot?: ReturnType<typeof snapshotSpaces>,
-) {
-  for (const [key, data] of snapshot ?? []) queryClient.setQueryData(key, data);
+  id: string,
+  fields: Partial<Space>,
+): Promise<SpaceRollback> {
+  await cancelSpaces(queryClient);
+  const fieldKeys = Object.keys(fields) as (keyof Space)[];
+  const pick = (s: Space) =>
+    Object.fromEntries(fieldKeys.map((k) => [k, s[k]])) as Partial<Space>;
+  const keys = spaceKeys(queryClient);
+  const before = keys.flatMap((key) => {
+    const s = cachedSpace(queryClient.getQueryData(key), id);
+    return s ? [{ key, before: pick(s) }] : [];
+  });
+  patchSpaceEverywhere(queryClient, id, (s) => ({ ...s, ...fields }));
+  const changes = before.flatMap(({ key, before }) => {
+    const s = cachedSpace(queryClient.getQueryData(key), id);
+    return s ? [{ key, before, after: pick(s) }] : [];
+  });
+  return { id, changes, removed: [] };
+}
+
+function rollbackSpace(queryClient: QueryClient, rb?: SpaceRollback) {
+  if (!rb) return;
+  const revert = (s: Space, before: Partial<Space>, after: Partial<Space>) =>
+    s.id === rb.id ? revertFields(s, before, after) : s;
+  for (const { key, before, after } of rb.changes)
+    queryClient.setQueryData<Space | Space[]>(key, (data) =>
+      Array.isArray(data)
+        ? data.map((s) => revert(s, before, after))
+        : data && revert(data, before, after),
+    );
+  for (const { key, index, row } of rb.removed)
+    queryClient.setQueryData<Space[]>(key, (list) =>
+      !list || list.some((s) => s.id === rb.id)
+        ? list
+        : [...list.slice(0, index), row, ...list.slice(index)],
+    );
 }
 
 async function cancelSpaces(queryClient: QueryClient) {
@@ -101,14 +153,11 @@ export function useUpdateSpace(id: string) {
           body,
         }),
       ),
-    onMutate: async (body) => {
-      // Optimistic: the header and the sidebar update at once.
-      await cancelSpaces(queryClient);
-      const snapshot = snapshotSpaces(queryClient);
-      patchSpaceEverywhere(queryClient, id, (s) => ({ ...s, ...body }));
-      return { snapshot };
-    },
-    onError: (_e, _v, ctx) => restoreSpaces(queryClient, ctx?.snapshot),
+    // Optimistic: the header and the sidebar update at once.
+    onMutate: async (body) => ({
+      rollback: await patchSpaceFields(queryClient, id, body),
+    }),
+    onError: (_e, _v, ctx) => rollbackSpace(queryClient, ctx?.rollback),
     onSettled: () => invalidateSpaces(queryClient),
   });
 }
@@ -129,22 +178,22 @@ export function useArchiveSpace(id: string) {
             }),
           ),
     onMutate: async (archive) => {
-      await cancelSpaces(queryClient);
-      const snapshot = snapshotSpaces(queryClient);
-      const archivedAt = archive ? new Date().toISOString() : null;
-      patchSpaceEverywhere(queryClient, id, (s) => ({
-        ...s,
-        archived_at: archivedAt,
-      }));
+      const active = queryClient.getQueryData<Space[]>(qk.spaces(false));
+      const index = active?.findIndex((s) => s.id === id) ?? -1;
+      const row = index >= 0 ? active![index] : undefined;
+      const rollback = await patchSpaceFields(queryClient, id, {
+        archived_at: archive ? new Date().toISOString() : null,
+      });
       // The active list (sidebar) drops an archived space at once.
-      if (archive) {
+      if (archive && row) {
         queryClient.setQueryData<Space[]>(qk.spaces(false), (list) =>
           list?.filter((s) => s.id !== id),
         );
+        rollback.removed.push({ key: qk.spaces(false), index, row });
       }
-      return { snapshot };
+      return { rollback };
     },
-    onError: (_e, _v, ctx) => restoreSpaces(queryClient, ctx?.snapshot),
+    onError: (_e, _v, ctx) => rollbackSpace(queryClient, ctx?.rollback),
     onSettled: () => invalidateSpaces(queryClient),
   });
 }

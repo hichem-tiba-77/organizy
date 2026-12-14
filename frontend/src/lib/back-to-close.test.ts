@@ -1,7 +1,7 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { useBackToClose } from "./back-to-close";
+import { useBackClosableOpen, useBackToClose } from "./back-to-close";
 
 class FakeWatcher {
   static all: FakeWatcher[] = [];
@@ -54,5 +54,31 @@ describe("useBackToClose", () => {
     expect(() =>
       renderHook(() => useBackToClose(true, () => {})),
     ).not.toThrow();
+  });
+});
+
+describe("useBackClosableOpen (menus, popovers)", () => {
+  it("uncontrolled: opening then Back closes it and tells the caller", () => {
+    (window as unknown as { CloseWatcher: unknown }).CloseWatcher = FakeWatcher;
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(() =>
+      useBackClosableOpen(undefined, false, onOpenChange),
+    );
+    act(() => result.current[1](true));
+    expect(result.current[0]).toBe(true);
+    act(() => FakeWatcher.all[0].back());
+    expect(result.current[0]).toBe(false);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("controlled: Back asks the owner to close; the owner decides", () => {
+    (window as unknown as { CloseWatcher: unknown }).CloseWatcher = FakeWatcher;
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(() =>
+      useBackClosableOpen(true, undefined, onOpenChange),
+    );
+    act(() => FakeWatcher.all[0].back());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(result.current[0]).toBe(true); // still the owner's value
   });
 });

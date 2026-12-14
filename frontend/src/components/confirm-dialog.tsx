@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useBackToClose } from "@/lib/back-to-close";
 
 /** Only for permanent deletes (spec: confirmation dialogs only there). */
 export function ConfirmDialog({
@@ -29,6 +30,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   pending?: boolean;
 }) {
+  // Android Back cancels, like the Cancel button.
+  useBackToClose(open, () => onOpenChange(false));
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>

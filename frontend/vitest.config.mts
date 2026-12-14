@@ -23,8 +23,9 @@ export default defineConfig({
         "src/app/design/**",
       ],
       reporter: ["text-summary", "html", "json-summary"],
-      // Measured 2026-12-14: statements 24.2, branches 24.6, functions 16.9, lines 23.0.
-      thresholds: { statements: 24, branches: 24, functions: 16, lines: 22 },
+      // Measured 2026-12-14 after the review: statements 43.0, branches 39.2,
+      // functions 37.3, lines 42.4 (was 24/25/17/23 before).
+      thresholds: { statements: 42, branches: 38, functions: 36, lines: 41 },
     },
   },
 });

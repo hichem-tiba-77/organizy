@@ -3,6 +3,37 @@ import type { LucideIcon } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
+/** A small section (sidebar list, a block on a page) failed to load: say so
+ * and offer a retry, instead of looking empty. Big screens use EmptyState. */
+export function InlineError({
+  what,
+  onRetry,
+  className,
+}: {
+  what: string;
+  onRetry: () => void;
+  className?: string;
+}) {
+  return (
+    <p
+      role="alert"
+      className={cn(
+        "flex flex-wrap items-center gap-x-2 text-meta text-muted-text",
+        className,
+      )}
+    >
+      {what} didn’t load.
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex min-h-12 items-center rounded-md px-1 font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+      >
+        Try again
+      </button>
+    </p>
+  );
+}
+
 /** Friendly empty state: icon, one line, and an action. Never a blank screen. */
 export function EmptyState({
   icon: Icon,

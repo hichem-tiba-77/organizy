@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Watcher = { onclose: (() => void) | null; destroy: () => void };
 type WatcherCtor = new () => Watcher;
@@ -35,4 +35,28 @@ export function useBackToClose(open: boolean, close: () => void) {
     watcher.onclose = () => closeRef.current();
     return () => watcher.destroy();
   }, [open]);
+}
+
+/**
+ * Open state for Radix menus and popovers that Back also closes. Works both
+ * controlled (`open` given: Back calls onOpenChange(false), the owner decides)
+ * and uncontrolled (kept here). Returns [open, setOpen] for the Radix Root.
+ */
+export function useBackClosableOpen(
+  openProp: boolean | undefined,
+  defaultOpen: boolean | undefined,
+  onOpenChange: ((open: boolean) => void) | undefined,
+): [boolean, (open: boolean) => void] {
+  const [inner, setInner] = useState(defaultOpen ?? false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : inner;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (!controlled) setInner(next);
+      onOpenChange?.(next);
+    },
+    [controlled, onOpenChange],
+  );
+  useBackToClose(open, () => setOpen(false));
+  return [open, setOpen];
 }
