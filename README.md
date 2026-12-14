@@ -43,6 +43,9 @@ frontend/                Next.js 16 PWA (TypeScript, Tailwind, shadcn/ui)
   scripts/gen-api.mjs    regenerates the types from the backend code
 backend/Dockerfile       API image (uv builder -> python:3.12-slim, non-root)
 frontend/Dockerfile      web image (Next.js standalone -> node:24-alpine, non-root)
+e2e/                     Playwright + axe end-to-end tests (run on the sandbox)
+scripts/sandbox.py       throwaway stack with fake data on :3100 (e2e, user tests)
+.github/workflows/       ci.yml (lint, tests, images, e2e) and security.yml (scans)
 docker/postgres/init/    creates the test database on first start (dev stack)
 docker-compose.yml       full stack: db, migrate, backend, frontend
 docker-compose.dev.yml   PostgreSQL 17 only, for development
@@ -82,7 +85,7 @@ flowchart LR
 
 - **One public port.** Only the frontend is published (on `127.0.0.1`). It forwards `/api` and `/health` to `http://backend:8000` over the compose network, so the browser sees one origin (no CORS) and the database is never reachable from outside.
 - **Start order:** `db` healthy → `migrate` applies migrations and runs `seed base` (it skips once spaces exist), then exits 0 → `backend` healthy → `frontend`. Migrations run in their own job so several backend replicas would never race (the same shape as an Azure Container Apps job later).
-- **Small, non-root images.** Both Dockerfiles are multi-stage. The backend image holds only the locked venv and the app code (user `app`, uid 10001); the frontend image holds only Next's standalone server (user `node`). App files belong to root, so the running process can't change its own code. Compressed sizes: backend ~100 MB, frontend ~77 MB.
+- **Small, non-root images.** Both Dockerfiles are multi-stage. The backend image holds only the locked venv and the app code (user `app`, uid 10001); the frontend image holds only Next's standalone server (user `node`). App files belong to root, so the running process can't change its own code. Both apply the OS security updates at build time, and the frontend image drops the unused npm/yarn. Compressed sizes: backend ~100 MB, frontend ~77 MB.
 - **Health checks** in both Dockerfiles: the backend calls `GET /health` (which checks the database), the frontend fetches `/manifest.webmanifest`.
 - **Data:** volumes `organizy_pgdata` and `organizy_uploads`. `docker compose down` keeps them; `down -v` **deletes them**. This stack does not share the dev database (`organizy-dev_pgdata`). To move your dev data over, `pg_dump` from the dev DB and `pg_restore` into this one.
 - **Phone:** the session cookie is `Secure`, so a phone on the LAN can't log in over plain `http://`. Use `chrome://inspect` port forwarding to `localhost:3000` (see below), or HTTPS once it's deployed.
@@ -100,13 +103,17 @@ flowchart LR
   backend["backend<br/>uv sync --locked · ruff · black · pytest<br/>(Postgres 17 service)"] --> docker
   frontend["frontend<br/>npm ci · eslint · tsc · vitest · prettier<br/>API types up to date"] --> docker
   docker["docker<br/>build both images<br/>(buildx + GHA cache)"]
+  backend --> e2e
+  frontend --> e2e
+  e2e["e2e<br/>sandbox stack · Playwright<br/>phone + desktop · axe"]
 ```
 
-- **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images only once both pass. Images are built, not pushed (no registry until deployment).
+- **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images and **`e2e`** runs the end-to-end suite only once both pass. Images are built, not pushed (no registry until deployment).
 - **No secrets in CI.** Every backend setting has a safe default; the tests use a throwaway Postgres service container.
 - **Frontend/backend drift check:** the `frontend` job regenerates `schema.d.ts` from the backend code and fails if it differs from the committed file. Fix: `cd frontend && npm run gen:api`, then commit.
 - **Caches:** uv and npm downloads, and Docker layers (`type=gha`), so a run with no dependency change is faster.
-- **`main` is protected:** a PR merges only when `backend`, `frontend` and `docker` are green.
+- **`main` is protected:** a PR merges only when `backend`, `frontend`, `docker` and `e2e` are green.
+- **Security scans** ([`.github/workflows/security.yml`](.github/workflows/security.yml)) run on PRs, on `main` and every Monday: `pip-audit` and `npm audit` (dependencies), `gitleaks` (secrets in the whole history), Trivy (HIGH/CRITICAL in both images). They are not required for merging, so a CVE published today doesn't block an unrelated PR; a red scan gets its own fix PR.
 - **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly PRs for uv, npm, GitHub Actions and Docker base images; minor and patch updates are grouped into one PR per ecosystem.
 - Read a failure from the terminal: `gh pr checks`, then `gh run view --log-failed`.
 
@@ -137,7 +144,7 @@ uv run python -m app.cli seed demo   # 3 FAKE people, only when SEED_DEMO=true
 uv run fastapi dev app/main.py
 ```
 
-In `/docs`, call `POST /api/auth/login` first. The session cookie is `Secure`, so use a browser on `localhost`, or the HTTPS dev proxy that Phase 2 adds.
+In `/docs`, call `POST /api/auth/login` first. The session cookie is `Secure`, so use a browser on `localhost` (browsers treat it as a secure origin).
 
 ### Tests and lint
 
@@ -169,6 +176,27 @@ npm run dev            # http://localhost:3000, proxies /api to http://127.0.0.1
 - **`/dev/preview`**: Android phone frames (412 × 915) side by side, each with its own light/dark switch and a zoom slider. They hot-reload as files change.
 - **`/design`** (from Phase 2 step 2): every design token and component in both themes.
 - **On a real Android phone over USB:** turn on USB debugging, open `chrome://inspect` on the PC → *Port forwarding* → `3000` → `localhost:3000`, then open `localhost:3000` on the phone. The phone treats it as localhost, so the secure session cookie works and the app can be installed.
+
+## Testing
+
+| Level | Tool | Where it runs | Command |
+|---|---|---|---|
+| Backend unit + API | pytest on real Postgres (`organizy_test`), coverage floor | CI `backend` | `cd backend && uv run pytest --cov` |
+| Frontend unit + components | Vitest + Testing Library, coverage floors | CI `frontend` | `cd frontend && npm run test:coverage` |
+| End-to-end | Playwright, phone 412×915 first, `@desktop` specs at 1440×900 | CI `e2e` | see below |
+| Accessibility + screenshots | axe (WCAG A/AA) on every screen, light and dark, inside the e2e run | CI `e2e` | same |
+| Whole stack | throwaway compose stack, health + smoke calls | local | `/phase-check` (Claude Code skill) |
+| Security | pip-audit, npm audit, gitleaks, Trivy | `security.yml` | see Continuous integration |
+
+**The sandbox.** E2E tests and usability tests never touch real data. They run on a separate copy of the stack with fake people only (compose project `organizy-e2e`, http://localhost:3100):
+
+```bash
+uv run --project backend python scripts/sandbox.py up      # build + start; reset | status | stop | destroy
+cd e2e && npm ci && npx playwright install chromium
+npx playwright test          # report: npm run report
+```
+
+The e2e config refuses port 3000 (the real app). Safety nets: pytest stops unless the database name ends in `_test`, and a Claude Code hook blocks commands that would delete the real volumes.
 
 ## Environment variables
 
