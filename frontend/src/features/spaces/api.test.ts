@@ -212,6 +212,29 @@ describe("useArchiveSpace", () => {
     expect(list(ACTIVE)).toEqual([s1, s2, s3]);
     expect(page()?.archived_at).toBeNull();
   });
+
+  // Review nit (PR #55): the space came back with the name it had BEFORE the
+  // archive, hiding a rename that succeeded meanwhile.
+  it("a failed archive brings the space back with a rename made meanwhile", async () => {
+    const archive = hold("POST");
+    const rename = hold("PATCH");
+    const hook = setup(() => ({
+      archive: useArchiveSpace("s1"),
+      rename: useUpdateSpace("s1"),
+    }));
+    act(() => hook.current.archive.mutate(true));
+    await waitFor(() => expect(list(ACTIVE)).toHaveLength(2));
+    act(() => hook.current.rename.mutate({ name: "Robotics Society" }));
+    await waitFor(() => expect(page()?.name).toBe("Robotics Society"));
+    await rename.ok(space({ name: "Robotics Society" }));
+
+    await archive.fail();
+
+    await waitFor(() => expect(hook.current.archive.isError).toBe(true));
+    expect(list(ACTIVE)?.map((s) => s.id)).toEqual(["s1", "s2", "s3"]);
+    expect(named(ACTIVE, "s1")).toBe("Robotics Society");
+    expect(list(ACTIVE)?.[0].archived_at).toBeNull();
+  });
 });
 
 describe("useReorderSpaces", () => {

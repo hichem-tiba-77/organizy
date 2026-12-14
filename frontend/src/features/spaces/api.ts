@@ -118,11 +118,19 @@ function rollbackSpace(queryClient: QueryClient, rb?: SpaceRollback) {
         ? data.map((s) => revert(s, before, after))
         : data && revert(data, before, after),
     );
+  // Put a removed row back as it is NOW (the full list or the space page,
+  // already reverted above), not as it was: an edit that succeeded meanwhile
+  // (e.g. a rename) must survive. The saved row is only the fallback.
+  const current =
+    queryClient
+      .getQueryData<Space[]>(qk.spaces(true))
+      ?.find((s) => s.id === rb.id) ??
+    queryClient.getQueryData<Space>(qk.space(rb.id));
   for (const { key, index, row } of rb.removed)
     queryClient.setQueryData<Space[]>(key, (list) =>
       !list || list.some((s) => s.id === rb.id)
         ? list
-        : [...list.slice(0, index), row, ...list.slice(index)],
+        : [...list.slice(0, index), current ?? row, ...list.slice(index)],
     );
 }
 
