@@ -10,7 +10,7 @@
 # its PR changes both lines together.
 
 # --- 1. builder ---------------------------------------------------------------
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 # Pinned to an exact version so builds are repeatable.
 COPY --from=ghcr.io/astral-sh/uv:0.12.22 /uv /bin/uv
 
@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 
 # --- 2. runtime ---------------------------------------------------------------
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
