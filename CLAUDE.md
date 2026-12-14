@@ -30,8 +30,8 @@ Single-user personal productivity app (only me): spaces → departments → task
 - Sandbox (fake data, for e2e and user-testers): `/sandbox` → `scripts/sandbox.py up|reset|status|stop|destroy`, compose project `organizy-e2e` on http://localhost:3100, password in `.sandbox/password`. Port 3000 is the REAL app.
 - E2E (Playwright + axe, sandbox only): `/sandbox up`, then `cd e2e && npx playwright test` (phone 412×915; `@desktop` specs also at 1440×900; report: `npm run report`). Refuses port 3000. CI job `e2e` runs the same on a fresh sandbox. New flows: the `e2e-writer` agent
 - Safety nets: `tests/db_guard.py` stops pytest unless the DB name ends in `_test`; the PreToolUse hook `.claude/hooks/guard_volumes.py` blocks any command that would delete non-throwaway volumes (tests: `uv run --project backend pytest .claude/hooks`)
-- Quality gate: `/check` (skill: frontend lint, typecheck, tests, format, build in one table; `/check backend` adds pytest, ruff, black)
-- Agents (`.claude/agents`): `code-reviewer` and `ui-reviewer` before each commit; `test-writer` to add tests for a module; `user-tester` uses the app as a persona on the sandbox and reports usability feedback (run several in parallel)
+- Quality gate: `/check` (skill: frontend lint, typecheck, tests, format, build in one table; `/check backend` adds pytest, ruff, black); `/goodnight` writes the local `NEXT_SESSION.md` handoff (gitignored)
+- Agents (`.claude/agents`): `code-reviewer` and `ui-reviewer` before each commit; `test-writer` to add tests for a module; `e2e-writer` to add a Playwright flow; `user-tester` uses the app as a persona on the sandbox and reports usability feedback (run several in parallel)
 
 ## Android-first
 - Organizy is mainly an Android phone app, delivered as an installable PWA (Chrome WebAPK). It is not a native app.
