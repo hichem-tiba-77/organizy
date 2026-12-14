@@ -1,8 +1,8 @@
 # Organizy CI: runs on every pull request and on every push to main.
 #
-#   backend ──┐
-#             ├──> docker (only builds images once the code is proven good)
-#   frontend ─┘
+#   backend ──┐   ┌──> docker (only builds images once the code is proven good)
+#             ├───┤
+#   frontend ─┘   └──> e2e    (Playwright + axe on the sandbox stack)
 #
 # backend and frontend run in parallel for fast feedback. No secrets are needed:
 # every backend setting has a safe default, and the tests use their own database.
@@ -124,6 +124,51 @@ jobs:
           npm run gen:api
           git diff --exit-code -- src/lib/api/schema.d.ts \
             || { echo "::error::schema.d.ts is out of date. Run 'npm run gen:api' in frontend/ and commit it."; exit 1; }
+
+  # End-to-end: the real stack (sandbox, fake data) driven by Playwright in a
+  # phone-size Chromium, plus axe accessibility scans of every screen in both
+  # themes. The HTML report (with the screenshots) is kept as an artifact.
+  e2e:
+    name: e2e
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2 # exact version: the runner failed to resolve "@v10"
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+          save-cache: false # the backend job saves this same cache
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Start the sandbox (same script as locally)
+        run: uv run --project backend python scripts/sandbox.py up
+      - name: Install Playwright (locked) and Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Typecheck the tests
+        working-directory: e2e
+        run: npm run typecheck
+      - name: E2E tests (phone + desktop)
+        working-directory: e2e
+        run: npx playwright test
+      - name: Sandbox logs on failure
+        if: failure()
+        run: docker compose -p organizy-e2e logs --tail 80
+      - name: Upload Playwright report (screenshots, traces)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: e2e/playwright-report
+          retention-days: 14
 
   docker:
     name: docker
