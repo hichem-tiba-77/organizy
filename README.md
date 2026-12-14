@@ -7,6 +7,22 @@ A single-user personal productivity app: **spaces → departments → tasks → 
 - Spec: [`docs/SPEC.md`](docs/SPEC.md) · approved design (data model, API, UI, decisions): [`docs/PROPOSAL.md`](docs/PROPOSAL.md)
 - Status: **Phases 1–4 done** (backend, frontend PWA, Docker, GitHub Actions CI). Not deployed yet (Azure later).
 
+## Screenshots
+
+Phone first (412×915), light and dark follow the system setting. All data shown is fake (demo seed).
+
+<p>
+  <img src="docs/screenshots/home-phone-light.png" alt="Home on a phone, light theme: overdue, waiting and today's list" width="200">
+  <img src="docs/screenshots/home-phone-dark.png" alt="Home on a phone, dark theme" width="200">
+  <img src="docs/screenshots/space-phone-dark.png" alt="A space page on a phone, dark theme: tasks with progress and waiting pills" width="200">
+  <img src="docs/screenshots/person-phone-light.png" alt="A person's profile on a phone: quick actions, contacts and work" width="200">
+</p>
+
+<p>
+  <img src="docs/screenshots/home-desktop-light.png" alt="Home on desktop, light theme, with the sidebar of spaces" width="410">
+  <img src="docs/screenshots/space-desktop-dark.png" alt="A space page on desktop, dark theme" width="410">
+</p>
+
 ## Repository layout
 
 ```
