@@ -20,6 +20,7 @@ dependencies = [
 dev = [
     "black>=26.10.1",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -60,3 +61,15 @@ target-version = ["py312"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra --strict-markers"
+
+# --- Coverage (pytest-cov) ---
+# Local: uv run pytest --cov   (CI always). fail_under is a floor at today's
+# level: coverage may go up, never down. Raise it when tests are added.
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 97  # measured 98% on 2026-12-14
