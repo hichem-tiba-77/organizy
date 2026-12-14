@@ -24,6 +24,7 @@ import {
 import type { components, operations } from "@/lib/api/schema";
 import { deferredDeletes } from "@/lib/deferred";
 import { qk } from "@/lib/query";
+import { revertFields } from "@/features/tasks/logic";
 import { forgetRecent } from "@/lib/recent";
 
 import type { ContactDraft } from "./logic";
@@ -116,7 +117,13 @@ function settle(queryClient: QueryClient, id: string, person?: Person) {
   invalidatePeople(queryClient);
 }
 
-/** Optimistically edit the cached profile; returns the rollback. */
+/**
+ * Optimistically edit the cached profile; returns the rollback. The rollback
+ * reverts only the fields this write changed, and only while they still hold
+ * its values (like tasks/api.ts), so a failed write never undoes another one
+ * made meanwhile. Values are read back from the cache: structural sharing keeps
+ * unchanged fields identical, so "changed" is an identity check.
+ */
 async function patchPerson(
   queryClient: QueryClient,
   id: string,
@@ -125,10 +132,20 @@ async function patchPerson(
   const key = qk.person(id);
   await queryClient.cancelQueries({ queryKey: key });
   const before = queryClient.getQueryData<Person>(key);
-  if (before) queryClient.setQueryData(key, patch(before));
-  return () => {
-    if (before) queryClient.setQueryData(key, before);
-  };
+  if (!before) return () => {};
+  queryClient.setQueryData(key, patch(before));
+  const after = queryClient.getQueryData<Person>(key) ?? before;
+  const changed = (Object.keys(after) as (keyof Person)[]).filter(
+    (k) => !Object.is(before[k], after[k]),
+  );
+  const pick = (p: Person) =>
+    Object.fromEntries(changed.map((k) => [k, p[k]])) as Partial<Person>;
+  const was = pick(before);
+  const set = pick(after);
+  return () =>
+    queryClient.setQueryData<Person>(key, (now) =>
+      now ? revertFields(now, was, set) : now,
+    );
 }
 
 type Rollback = { rollback?: () => void };

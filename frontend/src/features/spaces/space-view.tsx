@@ -27,7 +27,12 @@ import { SearchButton } from "@/components/shell/search-button";
 import { useShell } from "@/components/shell/shell-context";
 import { SpaceFormDialog } from "@/components/space-form";
 import { SpaceIcon } from "@/components/space";
-import { EmptyState, SkeletonCard, SkeletonList } from "@/components/states";
+import {
+  EmptyState,
+  InlineError,
+  SkeletonCard,
+  SkeletonList,
+} from "@/components/states";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -224,6 +229,8 @@ function SpaceIdeas({ spaceId }: { spaceId: string }) {
       />
       {ideas.isPending ? (
         <SkeletonList count={2} lines={1} />
+      ) : ideas.isLoadingError ? (
+        <InlineError what="Ideas" onRetry={() => ideas.refetch()} />
       ) : ideas.data?.length === 0 ? (
         <p className="flex items-center gap-2 text-meta text-muted-text">
           <Lightbulb className="size-4" aria-hidden /> No ideas here yet.
@@ -248,6 +255,8 @@ function SpacePeople({ spaceId }: { spaceId: string }) {
       <SectionHeader id="h-people" title="People" count={people.data?.length} />
       {people.isPending ? (
         <SkeletonList count={2} lines={1} />
+      ) : people.isLoadingError ? (
+        <InlineError what="People" onRetry={() => people.refetch()} />
       ) : people.data?.length === 0 ? (
         <p className="flex items-center gap-2 text-meta text-muted-text">
           <Users className="size-4" aria-hidden /> Nobody linked to this space

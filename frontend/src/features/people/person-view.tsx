@@ -283,6 +283,7 @@ function PhotoButton({ person }: { person: Person }) {
               name={person.full_name}
               photoUrl={person.photo_url}
               size="xl"
+              decorative
               className={cn(upload.isPending && "opacity-50")}
             />
             <span className="absolute right-0 bottom-0 grid size-8 place-items-center rounded-full border-2 border-bg bg-surface text-muted-text shadow-card">
@@ -416,8 +417,10 @@ function Header({
             type="button"
             onClick={onEditAbout}
             className="-mx-1.5 mt-1 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1.5 text-left text-meta text-muted-text hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
-            aria-label="Edit birthday and spaces"
           >
+            {/* The name starts with the visible text, so voice control
+                ("tap in 3 days") and screen readers agree. */}
+            <span className="sr-only">Edit birthday and spaces: </span>
             <span className="flex items-center gap-1.5">
               <Cake className="size-3.5 text-primary" aria-hidden />
               {person.birthday && today

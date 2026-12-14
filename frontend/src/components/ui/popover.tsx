@@ -1,13 +1,30 @@
 "use client";
 
 import * as React from "react";
+import { useBackClosableOpen } from "@/lib/back-to-close";
 import { cn } from "@/lib/utils";
 import { Popover as PopoverPrimitive } from "radix-ui";
 
 function Popover({
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+  // Android Back closes it (Radix only listens for Escape).
+  const [open, setOpen] = useBackClosableOpen(
+    openProp,
+    defaultOpen,
+    onOpenChange,
+  );
+  return (
+    <PopoverPrimitive.Root
+      data-slot="popover"
+      open={open}
+      onOpenChange={setOpen}
+      {...props}
+    />
+  );
 }
 
 function PopoverTrigger({

@@ -24,13 +24,15 @@ const buttonVariants = cva(
         default:
           "h-12 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 lg:h-9 lg:px-3",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-10 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 lg:h-7 [&_svg:not([class*='size-'])]:size-3.5",
+        // sm / icon-sm look 40px but take taps on 48px (spec: 48dp targets on
+        // phone) through an invisible 4px ring; desktop keeps tight targets.
+        sm: "relative h-10 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] after:absolute after:-inset-1 after:content-[''] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 lg:h-7 lg:after:hidden [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 gap-2 px-5 text-body has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 lg:h-10",
         icon: "size-12 lg:size-9",
         "icon-xs":
           "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
         "icon-sm":
-          "size-10 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg lg:size-7",
+          "relative size-10 rounded-[min(var(--radius-md),12px)] after:absolute after:-inset-1 after:content-[''] in-data-[slot=button-group]:rounded-lg lg:size-7 lg:after:hidden",
         "icon-lg": "size-12 lg:size-10",
       },
     },

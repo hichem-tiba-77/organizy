@@ -25,6 +25,7 @@ import { Kbd } from "@/components/kbd";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { useShell } from "@/components/shell/shell-context";
 import { SpaceDot } from "@/components/space";
+import { InlineError } from "@/components/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCreateEvent } from "@/features/events/api";
 import { useCreateIdea } from "@/features/ideas/api";
@@ -604,7 +605,14 @@ function PaletteBody({
                 ))}
               </div>
             )}
-            {!hasResults && fresh && !search.isFetching && (
+            {!hasResults && search.isError && !search.isFetching && (
+              <InlineError
+                what="Search"
+                onRetry={() => search.refetch()}
+                className="justify-center px-3 py-4"
+              />
+            )}
+            {!hasResults && fresh && !search.isFetching && !search.isError && (
               <p className="px-3 py-4 text-center text-meta text-muted-text">
                 Nothing matches “{typed}”.
               </p>
