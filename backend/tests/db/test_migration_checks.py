@@ -31,6 +31,21 @@ def test_old_rows_breaking_a_rule_survive_the_upgrade(engine: Engine) -> None:
 
             command.upgrade(config, "head")
 
+            # All three are NOT VALID, so old rows of any table are never
+            # scanned (only events gets a breaking row here).
+            unvalidated = connection.execute(
+                text(
+                    "SELECT conname FROM pg_constraint WHERE NOT convalidated"
+                    " AND conname IN ('ck_events_end_not_before_start',"
+                    " 'ck_person_family_not_linked_to_self',"
+                    " 'ck_ideas_task_link_means_converted') ORDER BY conname"
+                )
+            ).scalars()
+            assert list(unvalidated) == [
+                "ck_events_end_not_before_start",
+                "ck_ideas_task_link_means_converted",
+                "ck_person_family_not_linked_to_self",
+            ]
             assert (
                 connection.execute(
                     text("SELECT count(*) FROM events WHERE title = 'Old event'")
