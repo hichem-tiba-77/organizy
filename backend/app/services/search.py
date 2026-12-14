@@ -11,7 +11,7 @@ items are included, with an ``archived`` flag (decision 16).
 from sqlalchemy import ColumnElement, String, case, func, literal, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Event, Idea, Person, Space, Step, Task
+from app.models import Event, Idea, Person, PersonJob, Space, Step, Task
 
 # strict_word_similarity threshold: 0.4 keeps one-letter typos in short words
 # ("samra" for Samira scores 0.44) and drops cross-word noise ("chassis" vs
@@ -100,10 +100,17 @@ def _spaces(db: Session, q: str, limit: int) -> list[dict]:
 
 
 def _people(db: Session, q: str, limit: int) -> list[dict]:
+    """By name or nickname, and (decision 34) by a job's company or role.
+    Name matches rank first; job-only matches follow, by name."""
     score = _score(q, Person.full_name, Person.nickname)
+    by_job = select(PersonJob.person_id).where(
+        _matches(q, PersonJob.company, PersonJob.role)
+    )
     query = (
         select(Person)
-        .where(_matches(q, Person.full_name, Person.nickname))
+        .where(
+            or_(_matches(q, Person.full_name, Person.nickname), Person.id.in_(by_job))
+        )
         .order_by(score.desc(), Person.full_name)
         .limit(limit)
     )

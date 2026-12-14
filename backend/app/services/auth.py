@@ -18,8 +18,12 @@ from app.models import AuthSession
 def create_session(
     db: Session, clock: Clock, ttl: timedelta, user_agent: str | None
 ) -> tuple[str, AuthSession]:
-    """Store a new session and return (token for the cookie, row)."""
+    """Store a new session and return (token for the cookie, row).
+    Also deletes sessions that expired without being touched again (a lost
+    phone, a cleared browser), so the table doesn't grow forever.
+    """
     now = clock.now_utc()
+    db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
     token = new_session_token()
     row = AuthSession(
         token_hash=hash_token(token),

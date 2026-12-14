@@ -285,8 +285,9 @@ def create_person(
     person.jobs = _jobs(data.get("jobs", []))
     note = (data.get("notes") or "").strip()
     if note:
-        now = {"created_at": clock.now_utc(), "updated_at": clock.now_utc()}
-        person.notes = [PersonNote(text=note, **(now if clock else {}))]
+        now = clock.now_utc() if clock else None
+        stamps = {"created_at": now, "updated_at": now} if now else {}
+        person.notes = [PersonNote(text=note, **stamps)]
     person.tags = _tags(data.get("tags", []))
     person.custom_fields = [
         PersonCustomField(label=f["label"], value=f["value"], position=i)
