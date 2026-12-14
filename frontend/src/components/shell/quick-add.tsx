@@ -189,7 +189,12 @@ function QuickAddForm({
   const errors = parsed?.errors ?? [];
   // An @name can't be read before People loads: wait rather than save it as text.
   const waitForPeople =
-    kind === "task" && peopleLoading && /(^|\s)@\S/.test(text);
+    kind === "task" &&
+    peopleLoading &&
+    (/(^|\s)@\S/.test(text) || !!page.personId);
+  // On Today, the day to pin to is the server's today: wait for it rather
+  // than silently skip the pin.
+  const waitForDay = kind === "task" && !!page.pinDate && !pinDate;
   // Errors show once typing pauses, so "@sa matches…" isn't flashed (and
   // read aloud) halfway through "@samira".
   const errorText = errors.join(" · ");
@@ -208,7 +213,9 @@ function QuickAddForm({
   const pick = (field: "spaceId" | "priority") =>
     setText((t) => dropTokens(t, field, ctx));
 
-  const added = (message: string, taskId?: string) => {
+  // `problem`: saved, but something after it failed (shown as an error).
+  const added = (message: string, taskId?: string, problem = false) => {
+    const notify = problem ? toast.error : toast.success;
     const action = taskId
       ? {
           label: "Open",
@@ -219,12 +226,12 @@ function QuickAddForm({
         }
       : undefined;
     if (!keep) {
-      toast.success(message, { action });
+      notify(message, { action });
       closeQuickAdd();
       return;
     }
     // Ready for the next one: same space, date and priority; new text.
-    toast.success(message, { id: "quick-add", action });
+    notify(message, { id: "quick-add", action });
     setText("");
     setWaiting(false);
     setWaitingOn(NOT_WAITING);
@@ -234,12 +241,14 @@ function QuickAddForm({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || pending || errors.length > 0 || waitForPeople) return;
+    if (!title || pending || errors.length > 0 || waitForPeople || waitForDay)
+      return;
     if (kind === "task") {
       if (!space) return;
       const personIds = [
         ...new Set([
-          ...(pagePerson ? [pagePerson] : []),
+          // Only a person the sheet shows (People loaded) is linked.
+          ...(pagePerson && pagePersonName ? [pagePerson] : []),
           ...(parsed?.personIds ?? []),
         ]),
       ];
@@ -257,19 +266,21 @@ function QuickAddForm({
           .then(async (task) => {
             rememberSpace(task.space_id);
             // The task is saved either way: a failed pin is only reported.
-            const pinned =
-              pinTo !== null &&
-              (await createPin
-                .mutateAsync({ date: pinTo, task_id: task.id })
-                .then(() => true)
-                .catch(() => {
-                  toast.error(`Task added, but it couldn’t be pinned`);
-                  return false;
-                }));
+            const pin =
+              pinTo === null
+                ? "none"
+                : await createPin
+                    .mutateAsync({ date: pinTo, task_id: task.id })
+                    .then(() => "pinned" as const)
+                    .catch(() => "failed" as const);
+            if (pin === "failed") {
+              added("Task added, but it couldn’t be pinned", task.id, true);
+              return;
+            }
             added(
               keep
                 ? `Added “${task.title}”`
-                : pinned
+                : pin === "pinned"
                   ? `Task added to ${pinLabel === "today" ? "Today" : pinLabel}`
                   : "Task added",
               task.id,
@@ -464,6 +475,7 @@ function QuickAddForm({
             pending ||
             errors.length > 0 ||
             waitForPeople ||
+            waitForDay ||
             (kind === "task" && !space)
           }
         >

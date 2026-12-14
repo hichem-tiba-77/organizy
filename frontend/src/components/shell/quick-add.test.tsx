@@ -458,6 +458,33 @@ describe("QuickAdd on a page", () => {
     expect(pinBodies()).toEqual([]);
   });
 
+  it("a failed pin keeps the task and says so in one error message", async () => {
+    nav.pathname = "/today";
+    vi.mocked(api.POST).mockImplementation((async (
+      path: string,
+      init: { body: Record<string, unknown> },
+    ) =>
+      path === "/api/tasks"
+        ? ok({ id: "t-1", ...init.body })
+        : fail()) as never);
+    const { user, open } = renderQuickAdd();
+    await open();
+
+    await user.type(
+      screen.getByRole("textbox", { name: "Task title" }),
+      "Print the slides",
+    );
+    await user.click(addTask());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Task added, but it couldn’t be pinned",
+        expect.anything(),
+      ),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("elsewhere there is no pin switch", async () => {
     const { open } = renderQuickAdd();
     await open();
