@@ -1,0 +1,51 @@
+# Dependabot opens PRs when a dependency has an update or a security fix.
+# Each PR runs the full CI, so an update that breaks something shows red.
+# Weekly, and minor + patch updates are grouped into one PR per ecosystem
+# to keep the number of PRs small. Major updates come one by one (they can break).
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Africa/Algiers
+    groups:
+      backend-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Africa/Algiers
+    groups:
+      frontend-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Africa/Algiers
+    groups:
+      actions:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "ci(deps)"
+
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Africa/Algiers
+    commit-message:
+      prefix: "chore(deps)"
