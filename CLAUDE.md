@@ -23,7 +23,8 @@ Single-user personal productivity app (only me): spaces → departments → task
 - Full stack (Phase 3+): `docker compose up -d --build` → http://localhost:3000 (own volumes `organizy_pgdata`/`organizy_uploads`, separate from the dev DB). `down -v` wipes them: never on real data.
   - `/phase-check`: lint + tests + a throwaway stack (`-p organizy-check`, port 3300) health- and smoke-tested, then removed
   - `frontend` `BACKEND_URL` is a build arg (Next bakes rewrites at build time)
-- CI (Phase 4+): `.github/workflows/ci.yml` runs `backend` + `frontend` in parallel, then `docker` (build only), on every PR and push to `main`. Read failures with `gh run view --log-failed`. `main` requires all three green.
+- CI (Phase 4+): `.github/workflows/ci.yml` runs `backend` + `frontend` in parallel, then `docker` (build only) and `e2e` (Playwright on a sandbox), on every PR and push to `main`. Read failures with `gh run view --log-failed`. `main` requires all four green.
+  - `.github/workflows/security.yml`: `deps` (pip-audit, npm audit), `secrets` (gitleaks, full history), `images` (Trivy) on PRs, `main` and weekly (Mon). Not required for merging (new CVEs must not block unrelated PRs): fix a red one in its own PR.
   - pin `astral-sh/setup-uv` to an exact version (`@v10` failed to resolve on the runner)
   - Dependabot (`.github/dependabot.yml`): weekly PRs, minor+patch grouped; merge them only when CI is green
 - Sandbox (fake data, for e2e and user-testers): `/sandbox` → `scripts/sandbox.py up|reset|status|stop|destroy`, compose project `organizy-e2e` on http://localhost:3100, password in `.sandbox/password`. Port 3000 is the REAL app.
