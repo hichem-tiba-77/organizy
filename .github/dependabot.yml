@@ -2,6 +2,11 @@
 # Each PR runs the full CI, so an update that breaks something shows red.
 # Weekly, and minor + patch updates are grouped into one PR per ecosystem
 # to keep the number of PRs small. Major updates come one by one (they can break).
+#
+# ignore: stack versions are a decision (CLAUDE.md: ask before changing the stack),
+# so Dependabot keeps them on their current line and only sends patches:
+#   Python 3.12 (pyproject requires <3.13), Node 24, TypeScript 5, Postgres 17.
+# Postgres major upgrades also need pg_dump/restore of the real-data volume.
 version: 2
 
 updates:
@@ -26,6 +31,11 @@ updates:
     groups:
       frontend-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node" # follows the Node major (24)
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
 
@@ -47,6 +57,12 @@ updates:
       interval: weekly
       day: sunday
       timezone: Africa/Algiers
+    ignore:
+      # 3.12 -> 3.13 counts as "minor" for a Docker tag
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
 
@@ -57,5 +73,8 @@ updates:
       interval: weekly
       day: sunday
       timezone: Africa/Algiers
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
