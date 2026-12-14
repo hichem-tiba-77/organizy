@@ -43,7 +43,14 @@ ENV NODE_ENV=production \
 COPY --from=build /app/public ./public
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
-RUN mkdir -p .next/cache && chown node:node .next/cache
+# The runtime only runs `node server.js`. The package managers that ship with
+# the base image (npm, npx, corepack, yarn) are unused here and carry their
+# own CVEs (Trivy in CI), so they go. apk upgrade applies Alpine security fixes.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+    && mkdir -p .next/cache && chown node:node .next/cache
 
 USER node
 EXPOSE 3000

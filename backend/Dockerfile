@@ -36,6 +36,12 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     UPLOADS_DIR=/data/uploads
 
+# Debian security fixes often land before the next python:slim rebuild (Trivy
+# in CI flags them). Only upgrades already-installed packages; nothing new.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Non-root user. /data/uploads is the only folder it can write to; a named
 # volume mounted there starts with this ownership.
 RUN groupadd --system --gid 10001 app \
