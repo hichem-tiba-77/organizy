@@ -123,4 +123,28 @@ describe("TaskCard", () => {
     expect(screen.getByRole("img", { name: "Alex Sample" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Person" })).toBeVisible();
   });
+
+  // User tests 2026-12-14: the space page hid a late nudge (Home showed it).
+  it("a waiting task whose nudge date has passed shows as late", () => {
+    render(
+      <TaskCard
+        task={makeTask({ status: "waiting", nudge_on: "2026-12-06" })}
+        today={TODAY}
+        onOpen={() => {}}
+      />,
+    );
+    expect(screen.getByText("Late · nudge was due 4 d ago")).toBeVisible();
+  });
+
+  it("a waiting task with a nudge to come shows the date, not late", () => {
+    render(
+      <TaskCard
+        task={makeTask({ status: "waiting", nudge_on: "2026-12-11" })}
+        today={TODAY}
+        onOpen={() => {}}
+      />,
+    );
+    expect(screen.getByText("Nudge tomorrow")).toBeVisible();
+    expect(screen.queryByText(/Late/)).toBeNull();
+  });
 });

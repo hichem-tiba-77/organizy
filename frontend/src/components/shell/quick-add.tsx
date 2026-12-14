@@ -12,7 +12,8 @@ import {
   SquareCheckBig,
   User,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { DateChips } from "@/components/date-chips";
@@ -32,6 +33,8 @@ import {
 import { usePeople } from "@/features/people/api";
 import { useSpaces } from "@/features/spaces/api";
 import { useCreateTask } from "@/features/tasks/api";
+import { useCreatePin } from "@/features/today/api";
+import { formatShortDate, formatWeekdayShort } from "@/lib/dates";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useOpenPanel } from "@/lib/panel";
 import { WaitingBlock } from "@/features/tasks/panel/waiting";
@@ -97,12 +100,34 @@ function SwitchRow({
   );
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** What the page Quick add is opened from suggests: a space page gives the
+ * space, a person's page the person, Today (and its ?date=) the day to pin
+ * the new task to ("today" when no date is in the address). */
+type PageContext = { spaceId?: string; personId?: string; pinDate?: string };
+
+function usePageContext(): PageContext {
+  const pathname = usePathname() ?? "";
+  const params = useSearchParams();
+  const [, section, id] = pathname.split("/");
+  if (section === "spaces" && id) return { spaceId: id };
+  if (section === "people" && id) return { personId: id };
+  if (section === "today") {
+    const date = params?.get("date");
+    return { pinDate: date && ISO_DATE.test(date) ? date : "today" };
+  }
+  return {};
+}
+
 function QuickAddForm({
   initialKind,
   initialSpace,
+  page,
 }: {
   initialKind: QuickAddKind;
   initialSpace?: string;
+  page: PageContext;
 }) {
   const { closeQuickAdd, openPalette } = useShell();
   const openPanel = useOpenPanel();
@@ -111,11 +136,39 @@ function QuickAddForm({
   const { data: people, isPending: peopleLoading } = usePeople();
   const [kind, setKind] = useState(initialKind);
   const [text, setText] = useState("");
-  const [spaceId, setSpaceId] = useState<string | null>(initialSpace ?? null);
+  const [spaceId, setSpaceId] = useState<string | null>(
+    initialSpace ?? page.spaceId ?? null,
+  );
+  // From a person's page, the task is linked to that person (can be removed).
+  const [pagePerson, setPagePerson] = useState(page.personId);
+  const pagePersonName = people?.find((p) => p.id === pagePerson)?.full_name;
+  // From Today, the task is pinned to the day being viewed (switch, on).
+  const pinDate = page.pinDate === "today" ? today : page.pinDate;
+  const [pinOn, setPinOn] = useState(true);
+  const pinLabel =
+    pinDate && today
+      ? pinDate === today
+        ? "today"
+        : `${formatWeekdayShort(pinDate)} ${formatShortDate(pinDate, today)}`
+      : "";
+  const createPin = useCreatePin();
+  const waitingRef = useRef<HTMLDivElement>(null);
   const [due, setDue] = useState<string | null>(null);
   const [priority, setPriority] = useState<Priority>("medium");
   const [waiting, setWaiting] = useState(false);
   const [waitingOn, setWaitingOn] = useState<Waiting>(NOT_WAITING);
+  // Turning "Waiting on someone" on opens fields below the fold on a phone:
+  // bring them into view so the switch visibly did something.
+  useEffect(() => {
+    if (!waiting) return;
+    const reduce = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    waitingRef.current?.scrollIntoView?.({
+      block: "nearest",
+      behavior: reduce ? "auto" : "smooth",
+    });
+  }, [waiting]);
   // A new key empties the waiting block after an add that keeps the sheet open.
   const [round, setRound] = useState(0);
   const [keep, setKeep] = useState(keepOpen);
@@ -184,6 +237,13 @@ function QuickAddForm({
     if (!title || pending || errors.length > 0 || waitForPeople) return;
     if (kind === "task") {
       if (!space) return;
+      const personIds = [
+        ...new Set([
+          ...(pagePerson ? [pagePerson] : []),
+          ...(parsed?.personIds ?? []),
+        ]),
+      ];
+      const pinTo = pinDate && pinOn ? pinDate : null;
       once(() =>
         createTask
           .mutateAsync({
@@ -192,11 +252,28 @@ function QuickAddForm({
             due_date: due,
             priority: level,
             ...(waiting ? { status: "waiting" as const, ...waitingOn } : {}),
-            ...(parsed?.personIds ? { person_ids: parsed.personIds } : {}),
+            ...(personIds.length > 0 ? { person_ids: personIds } : {}),
           })
-          .then((task) => {
+          .then(async (task) => {
             rememberSpace(task.space_id);
-            added(keep ? `Added “${task.title}”` : "Task added", task.id);
+            // The task is saved either way: a failed pin is only reported.
+            const pinned =
+              pinTo !== null &&
+              (await createPin
+                .mutateAsync({ date: pinTo, task_id: task.id })
+                .then(() => true)
+                .catch(() => {
+                  toast.error(`Task added, but it couldn’t be pinned`);
+                  return false;
+                }));
+            added(
+              keep
+                ? `Added “${task.title}”`
+                : pinned
+                  ? `Task added to ${pinLabel === "today" ? "Today" : pinLabel}`
+                  : "Task added",
+              task.id,
+            );
           }),
       );
     } else {
@@ -221,7 +298,10 @@ function QuickAddForm({
             type="button"
             role="radio"
             aria-checked={kind === k}
-            onClick={() => setKind(k)}
+            onClick={() => {
+              setKind(k);
+              input.current?.focus();
+            }}
             className={cn(
               "flex h-12 items-center justify-center gap-2 rounded-md text-meta font-medium text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-10",
               kind === k &&
@@ -330,7 +410,26 @@ function QuickAddForm({
               ))}
             </div>
           </div>
-          <div className="flex flex-col gap-2">
+          {pinDate && (
+            <SwitchRow checked={pinOn} onChange={setPinOn} icon={CalendarClock}>
+              Pin to {pinLabel}
+            </SwitchRow>
+          )}
+          {pagePerson && pagePersonName && (
+            <div className="flex min-h-12 items-center gap-2 text-meta text-muted-text lg:min-h-10">
+              <User className="size-4 shrink-0" aria-hidden />
+              <span className="flex-1">Linked with {pagePersonName}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setPagePerson(undefined)}
+              >
+                Remove
+              </Button>
+            </div>
+          )}
+          <div ref={waitingRef} className="flex flex-col gap-2">
             <SwitchRow checked={waiting} onChange={setWaiting} icon={Hourglass}>
               Waiting on someone
             </SwitchRow>
@@ -375,9 +474,29 @@ function QuickAddForm({
   );
 }
 
-/** Quick add sheet, opened by the "+" button, the sidebar and the N shortcut. */
+/** Quick add sheet, opened by the "+" button, the sidebar and the N shortcut.
+ * It reads the page address (useSearchParams), which Next.js only allows
+ * inside a Suspense boundary on prerendered pages. */
 export function QuickAdd() {
+  return (
+    <Suspense fallback={null}>
+      <QuickAddSheet />
+    </Suspense>
+  );
+}
+
+function QuickAddSheet() {
   const { quickAdd, closeQuickAdd } = useShell();
+  const page = usePageContext();
+  // Leaving the page (a link, the browser's Back on desktop) closes the sheet,
+  // so it never floats over a page it wasn't opened from.
+  const pathname = usePathname();
+  const openedOn = useRef<string | null>(null);
+  useEffect(() => {
+    if (!quickAdd.open) openedOn.current = null;
+    else if (openedOn.current === null) openedOn.current = pathname;
+    else if (openedOn.current !== pathname) closeQuickAdd();
+  }, [pathname, quickAdd.open, closeQuickAdd]);
   return (
     <ResponsiveDialog
       open={quickAdd.open}
@@ -389,6 +508,7 @@ export function QuickAdd() {
           key={`${quickAdd.kind}-${quickAdd.spaceId}`}
           initialKind={quickAdd.kind}
           initialSpace={quickAdd.spaceId}
+          page={page}
         />
       )}
     </ResponsiveDialog>

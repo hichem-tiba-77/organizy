@@ -3,10 +3,12 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+// The page Quick add is opened from (tests set it before rendering).
+const nav = { pathname: "/", search: "" };
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => "/",
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => nav.pathname,
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The dialog/drawer shell is not under test: a plain dialog that shows its
@@ -130,6 +132,8 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  nav.pathname = "/";
+  nav.search = "";
   vi.mocked(api.GET).mockImplementation((async (path: string) => {
     switch (path) {
       case "/api/meta":
@@ -378,5 +382,151 @@ describe("QuickAdd", () => {
     expect(screen.getByRole("status", { name: "Palette" })).toHaveTextContent(
       "open: e",
     );
+  });
+});
+
+// User tests 2026-12-14: Quick add follows the page it is opened from.
+describe("QuickAdd on a page", () => {
+  const pinBodies = () =>
+    (vi.mocked(api.POST).mock.calls as unknown as [string, { body: unknown }][])
+      .filter(([path]) => path === "/api/pins")
+      .map(([, init]) => init.body);
+
+  it("on a space page, the new task goes to that space (not the first one)", async () => {
+    nav.pathname = "/spaces/s-studies";
+    echoTasks();
+    const { user, open } = renderQuickAdd();
+    await open();
+
+    expect(spaceChip("Studies")).toBeChecked();
+    await user.type(
+      screen.getByRole("textbox", { name: "Task title" }),
+      "Lab report",
+    );
+    await user.click(addTask());
+
+    expect(taskBodies()).toEqual([
+      expect.objectContaining({ title: "Lab report", space_id: "s-studies" }),
+    ]);
+  });
+
+  it("an explicit space still wins over the page", async () => {
+    nav.pathname = "/spaces/s-studies";
+    const { open } = renderQuickAdd({ spaceId: "s-horizon" });
+    await open();
+
+    expect(spaceChip("Horizon")).toBeChecked();
+  });
+
+  it("on Today, the new task is pinned to the day being viewed", async () => {
+    nav.pathname = "/today";
+    nav.search = "date=2026-12-12";
+    echoTasks();
+    const { user, open } = renderQuickAdd();
+    await open();
+
+    expect(
+      screen.getByRole("switch", { name: /Pin to Sat 12 Dec/ }),
+    ).toBeChecked();
+    await user.type(
+      screen.getByRole("textbox", { name: "Task title" }),
+      "Print the slides",
+    );
+    await user.click(addTask());
+
+    await waitFor(() =>
+      expect(pinBodies()).toEqual([{ date: "2026-12-12", task_id: "t-1" }]),
+    );
+  });
+
+  it("on Today with no date, it pins to today; the switch can turn it off", async () => {
+    nav.pathname = "/today";
+    echoTasks();
+    const { user, open } = renderQuickAdd();
+    await open();
+
+    const pin = screen.getByRole("switch", { name: /Pin to today/i });
+    expect(pin).toBeChecked();
+    await user.click(pin);
+    await user.type(
+      screen.getByRole("textbox", { name: "Task title" }),
+      "Someday",
+    );
+    await user.click(addTask());
+
+    await waitFor(() => expect(taskBodies()).toHaveLength(1));
+    expect(pinBodies()).toEqual([]);
+  });
+
+  it("elsewhere there is no pin switch", async () => {
+    const { open } = renderQuickAdd();
+    await open();
+
+    expect(screen.queryByRole("switch", { name: /Pin to/ })).toBeNull();
+  });
+
+  it("closes when the page changes, and opens normally on the new page", async () => {
+    const queryClient = new QueryClient();
+    const tree = () => (
+      <QueryClientProvider client={queryClient}>
+        <ShellProvider>
+          <Controls />
+          <QuickAdd />
+        </ShellProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open quick add" }));
+    expect(screen.getByRole("dialog")).toBeVisible();
+
+    nav.pathname = "/people";
+    rerender(tree());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "Open quick add" }));
+    expect(screen.getByRole("dialog")).toBeVisible();
+  });
+
+  it("on a person's page, the new task is linked to that person", async () => {
+    nav.pathname = "/people/p-sam";
+    echoTasks();
+    const { user, open } = renderQuickAdd();
+    await open();
+
+    expect(screen.getByText(/with Sam Example/)).toBeVisible();
+    await user.type(
+      screen.getByRole("textbox", { name: "Task title" }),
+      "Send the brief",
+    );
+    await user.click(addTask());
+
+    expect(taskBodies()).toEqual([
+      expect.objectContaining({ title: "Send the brief" }),
+    ]);
+    await waitFor(() =>
+      expect(api.PUT).toHaveBeenCalledWith("/api/tasks/{task_id}/people", {
+        params: { path: { task_id: "t-1" } },
+        body: { person_ids: ["p-sam"] },
+      }),
+    );
+  });
+
+  it("the person from the page can be removed before adding", async () => {
+    nav.pathname = "/people/p-sam";
+    echoTasks();
+    const { user, open } = renderQuickAdd();
+    await open();
+
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(screen.queryByText(/Linked with Sam Example/)).toBeNull();
+    await user.type(
+      screen.getByRole("textbox", { name: "Task title" }),
+      "Solo task",
+    );
+    await user.click(addTask());
+
+    await waitFor(() => expect(taskBodies()).toHaveLength(1));
+    expect(api.PUT).not.toHaveBeenCalled();
   });
 });

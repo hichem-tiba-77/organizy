@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { PeopleList } from "./fields";
 
 /** "Nudge today", "Nudge on Sun", "Nudge was due 3 d ago". */
-function nudgeLabel(nudge: string, today: string): string {
+export function nudgeLabel(nudge: string, today: string): string {
   const { label, tone } = describeDue(nudge, today);
   if (tone === "overdue") return `Nudge was due ${label.toLowerCase()}`;
   if (label === "Today" || label === "Tomorrow")
