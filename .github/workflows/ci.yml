@@ -1,0 +1,136 @@
+# Organizy CI: runs on every pull request and on every push to main.
+#
+#   backend ──┐
+#             ├──> docker (only builds images once the code is proven good)
+#   frontend ─┘
+#
+# backend and frontend run in parallel for fast feedback. No secrets are needed:
+# every backend setting has a safe default, and the tests use their own database.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: the jobs only read the code (and use the Actions cache).
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.12.22" # same pin as backend/Dockerfile
+  NODE_VERSION: "24"
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    # A throwaway Postgres 17 next to the job, like docker-compose.dev.yml.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: organizy
+          POSTGRES_PASSWORD: organizy
+          POSTGRES_DB: organizy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U organizy -d organizy_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://organizy:organizy@127.0.0.1:5432/organizy_test
+      TZ: Africa/Algiers
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+      - name: Lint (ruff)
+        run: uv run ruff check .
+      - name: Format (black)
+        run: uv run black --check .
+      - name: Tests (pytest)
+        run: uv run pytest -q
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # uv is needed only for gen:api, which asks the backend code for its schema.
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies (locked)
+        run: npm ci
+      - name: Lint (eslint)
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests (vitest)
+        run: npm test
+      - name: Format (prettier)
+        run: npm run format:check
+      # The frontend and backend must not drift apart: regenerate the API types
+      # and fail if they differ from the committed ones.
+      - name: API types are up to date
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/lib/api/schema.d.ts \
+            || { echo "::error::schema.d.ts is out of date. Run 'npm run gen:api' in frontend/ and commit it."; exit 1; }
+
+  docker:
+    name: docker
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # Build only (no push yet). type=gha keeps layers in the Actions cache,
+      # so an unchanged dependency layer is not rebuilt on the next run.
+      - name: Build backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          push: false
+          tags: organizy-backend:ci
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Build frontend image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          push: false
+          build-args: |
+            BACKEND_URL=http://backend:8000
+          tags: organizy-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
