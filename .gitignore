@@ -7,6 +7,9 @@
 uploads/
 backend/uploads/
 
+# Sandbox state (password of the throwaway e2e stack)
+.sandbox/
+
 # Claude Code personal settings
 .claude/settings.local.json
 

@@ -26,6 +26,8 @@ Single-user personal productivity app (only me): spaces → departments → task
 - CI (Phase 4+): `.github/workflows/ci.yml` runs `backend` + `frontend` in parallel, then `docker` (build only), on every PR and push to `main`. Read failures with `gh run view --log-failed`. `main` requires all three green.
   - pin `astral-sh/setup-uv` to an exact version (`@v10` failed to resolve on the runner)
   - Dependabot (`.github/dependabot.yml`): weekly PRs, minor+patch grouped; merge them only when CI is green
+- Sandbox (fake data, for e2e and user-testers): `/sandbox` → `scripts/sandbox.py up|reset|status|stop|destroy`, compose project `organizy-e2e` on http://localhost:3100, password in `.sandbox/password`. Port 3000 is the REAL app.
+- Safety nets: `tests/db_guard.py` stops pytest unless the DB name ends in `_test`; the PreToolUse hook `.claude/hooks/guard_volumes.py` blocks any command that would delete non-throwaway volumes (tests: `uv run --project backend pytest .claude/hooks`)
 - Quality gate: `/check` (skill: frontend lint, typecheck, tests, format, build in one table; `/check backend` adds pytest, ruff, black)
 - Agents (`.claude/agents`): `code-reviewer` and `ui-reviewer` before each commit; `test-writer` to add tests for a module; `user-tester` uses the app as a persona on the sandbox and reports usability feedback (run several in parallel)
 
