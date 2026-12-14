@@ -63,11 +63,14 @@ jobs:
       - name: Install dependencies (locked)
         run: uv sync --locked
       - name: Lint (ruff)
-        run: uv run ruff check .
+        run: uv run ruff check . ../scripts ../.claude/hooks
       - name: Format (black)
-        run: uv run black --check .
+        run: uv run black --check . ../scripts ../.claude/hooks
       - name: Tests (pytest)
         run: uv run pytest -q
+      # The Claude Code hook that blocks commands wiping the real volumes.
+      - name: Tests (volume guard hook)
+        run: uv run pytest ../.claude/hooks -q -p no:cacheprovider
 
   frontend:
     name: frontend

@@ -17,6 +17,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import make_engine
 from app.core.ratelimit import limiter
 from app.main import create_app
+from tests.db_guard import UnsafeTestDatabase, assert_test_database
 from tests.migrations import alembic_config
 
 TEST_PASSWORD = "correct horse battery staple"
@@ -38,7 +39,12 @@ def engine() -> Iterator[Engine]:
     """Test DB engine. The schema is built by the real Alembic migrations
     (not metadata.create_all), so every test run also tests the migrations.
     """
-    engine = make_engine(get_settings().test_database_url)
+    url = get_settings().test_database_url
+    try:
+        assert_test_database(url)
+    except UnsafeTestDatabase as exc:
+        pytest.exit(str(exc), returncode=2)
+    engine = make_engine(url)
     with engine.begin() as connection:
         command.upgrade(alembic_config(connection), "head")
     yield engine
