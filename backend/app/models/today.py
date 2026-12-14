@@ -76,7 +76,12 @@ class Event(UUIDPk, Timestamps, Base):
     """One-off timed event (no recurring events in v1)."""
 
     __tablename__ = "events"
-    __table_args__ = (Index("ix_events_date_start_time", "date", "start_time"),)
+    __table_args__ = (
+        Index("ix_events_date_start_time", "date", "start_time"),
+        CheckConstraint(
+            "end_time IS NULL OR end_time >= start_time", name="end_not_before_start"
+        ),
+    )
 
     title: Mapped[str]
     date: Mapped[date]
