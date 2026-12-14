@@ -14,11 +14,11 @@ Single-user personal productivity app (only me): spaces → departments → task
 ## Commands
 - DB (dev): `docker compose -f docker-compose.dev.yml up -d`
 - Backend: `cd backend && uv run fastapi dev app/main.py`
-  - tests: `uv run pytest`
+  - tests: `uv run pytest` (coverage: `uv run pytest --cov`, floor `fail_under` in pyproject; CI always runs it)
   - lint: `uv run ruff check . && uv run black --check .`
   - migrations: `uv run alembic revision --autogenerate -m "..."`, then `uv run alembic upgrade head`
 - Frontend: `cd frontend && npm run dev`
-  - checks: `npm run lint` · `npm run typecheck` · `npm test`
+  - checks: `npm run lint` · `npm run typecheck` · `npm test` (coverage: `npm run test:coverage`, floors in `vitest.config.mts`)
   - regenerate API types: `npm run gen:api`
 - Full stack (Phase 3+): `docker compose up -d --build` → http://localhost:3000 (own volumes `organizy_pgdata`/`organizy_uploads`, separate from the dev DB). `down -v` wipes them: never on real data.
   - `/phase-check`: lint + tests + a throwaway stack (`-p organizy-check`, port 3300) health- and smoke-tested, then removed

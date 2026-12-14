@@ -66,8 +66,15 @@ jobs:
         run: uv run ruff check . ../scripts ../.claude/hooks
       - name: Format (black)
         run: uv run black --check . ../scripts ../.claude/hooks
-      - name: Tests (pytest)
-        run: uv run pytest -q
+      - name: Tests (pytest) with coverage
+        run: uv run pytest -q --cov --cov-report=term --cov-report=html
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/htmlcov
+          retention-days: 14
       # The Claude Code hook that blocks commands wiping the real volumes.
       - name: Tests (volume guard hook)
         run: uv run pytest ../.claude/hooks -q -p no:cacheprovider
@@ -99,8 +106,15 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
-      - name: Tests (vitest)
-        run: npm test
+      - name: Tests (vitest) with coverage
+        run: npm run test:coverage
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          retention-days: 14
       - name: Format (prettier)
         run: npm run format:check
       # The frontend and backend must not drift apart: regenerate the API types
