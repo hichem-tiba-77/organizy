@@ -1,9 +1,13 @@
 """FastAPI application factory."""
 
+import logging
+
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from psycopg import errors as pg_errors
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import check_origin, require_session
 from app.api.routes import (
@@ -20,10 +24,34 @@ from app.api.routes import (
 from app.core.ratelimit import limiter
 from app.services.errors import DomainError
 
+logger = logging.getLogger(__name__)
+CONFLICT_DETAIL = "This changed at the same time elsewhere. Refresh and try again."
+
 
 def _domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainError)
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
+def _integrity_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """The database refused a write the services' own checks let through,
+    usually two requests racing (double tap, two tabs) on a unique index.
+    Answer like the service would have: 409 for duplicates or a row that
+    vanished meanwhile, 422 for a broken rule, instead of a bare 500.
+    Always logged: a 422 here means a service is missing its own check.
+    """
+    if not isinstance(exc, IntegrityError):
+        raise exc
+    cause = exc.orig
+    where = f"{request.method} {request.url.path}"
+    if isinstance(cause, pg_errors.CheckViolation):
+        logger.warning("DB check refused %s: %s", where, cause)
+        return JSONResponse(status_code=422, content={"detail": "Invalid value"})
+    if isinstance(cause, pg_errors.UniqueViolation | pg_errors.ForeignKeyViolation):
+        logger.warning("DB conflict on %s: %s", where, cause)
+        return JSONResponse(status_code=409, content={"detail": CONFLICT_DETAIL})
+    logger.error("Unexpected integrity error on %s", where, exc_info=exc)
+    return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
 
 
 def create_app() -> FastAPI:
@@ -37,6 +65,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     # Services raise NotFoundError / ConflictError / InvalidError -> 404/409/422.
     app.add_exception_handler(DomainError, _domain_error_handler)
+    app.add_exception_handler(IntegrityError, _integrity_error_handler)
 
     # Public routes: /health and /api/auth/login only.
     app.include_router(health.router)

@@ -220,7 +220,7 @@ def test_error_names_the_network_properly(logged_in: TestClient, person):
     assert "LinkedIn" in response.text
 
 
-def test_service_normalizes_handles_too(db_session):
+def test_service_normalizes_handles_too(db_session, clock):
     # Not only the HTTP schema: any caller (e.g. the demo seed) gets clean handles.
     from app.services import people as service
 
@@ -230,6 +230,7 @@ def test_service_normalizes_handles_too(db_session):
             "full_name": "Seed Example",
             "contacts": [{"kind": "instagram", "value": "@seed.example"}],
         },
+        clock,
     )
     assert person.contacts[0].value == "seed.example"
 

@@ -21,8 +21,9 @@ SpaceColor = Literal[
     "fuchsia",
     "pink",
 ]
-SpaceName = trimmed(80)
-DepartmentName = trimmed(80)
+# 60 = the UI's limit (CharsLeft in the board and space header).
+SpaceName = trimmed(60)
+DepartmentName = trimmed(60)
 Icon = trimmed(64)  # an emoji or a lucide icon name
 
 
