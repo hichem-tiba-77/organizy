@@ -356,3 +356,34 @@ def test_unknown_space_filter_is_404(logged_in: TestClient):
 @pytest.mark.parametrize("path", ["/api/dashboard", "/api/search?q=x"])
 def test_needs_a_session(client: TestClient, path):
     assert client.get(path).status_code == 401
+
+
+# --- Cost (B9) ---------------------------------------------------------------------
+
+
+def test_done_tasks_are_counted_but_never_loaded(db_session, clock):
+    """Home is read on every app start: finished tasks pile up forever, so
+    they are counted in the database, not loaded with their steps and people."""
+    from sqlalchemy import event
+
+    from app.models import Task
+    from app.services.dashboard import dashboard
+
+    space = make_space(db_session)
+    finished = make_task(db_session, space, "Finished", status="done")
+    make_step(db_session, finished, "Old step", 1, done=True)
+    make_task(db_session, space, "Open")
+    db_session.flush()
+    db_session.expunge_all()
+    loaded: list[str] = []
+    record = lambda task, _context: loaded.append(task.title)  # noqa: E731
+    event.listen(Task, "load", record)
+    try:
+        body = dashboard(db_session, clock, week_start_iso=7)
+    finally:
+        event.remove(Task, "load", record)
+
+    assert loaded == ["Open"]
+    card = body["spaces"][0]
+    assert (card["open_tasks"], card["total_tasks"]) == (1, 2)
+    assert card["average_progress"] == 50  # (100 + 0) / 2
