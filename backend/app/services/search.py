@@ -9,7 +9,7 @@ items are included, with an ``archived`` flag (decision 16).
 """
 
 from sqlalchemy import ColumnElement, String, case, func, literal, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import Event, Idea, Person, PersonJob, Space, Step, Task
 
@@ -101,16 +101,17 @@ def _spaces(db: Session, q: str, limit: int) -> list[dict]:
 
 def _people(db: Session, q: str, limit: int) -> list[dict]:
     """By name or nickname, and (decision 34) by a job's company or role.
-    Name matches rank first; job-only matches follow, by name."""
-    score = _score(q, Person.full_name, Person.nickname)
+    Name matches rank first (best first); job-only matches follow, by name,
+    with the matching job as subtitle so it is clear why they were found."""
+    name_match = _matches(q, Person.full_name, Person.nickname)
+    score = case((name_match, _score(q, Person.full_name, Person.nickname)), else_=0.0)
     by_job = select(PersonJob.person_id).where(
         _matches(q, PersonJob.company, PersonJob.role)
     )
     query = (
         select(Person)
-        .where(
-            or_(_matches(q, Person.full_name, Person.nickname), Person.id.in_(by_job))
-        )
+        .options(selectinload(Person.jobs))
+        .where(or_(name_match, Person.id.in_(by_job)))
         .order_by(score.desc(), Person.full_name)
         .limit(limit)
     )
@@ -118,12 +119,26 @@ def _people(db: Session, q: str, limit: int) -> list[dict]:
         {
             "id": person.id,
             "title": person.full_name,
-            "subtitle": person.nickname,
+            "subtitle": _person_subtitle(person, q),
             "space_id": None,
             "archived": False,
         }
         for person in db.scalars(query)
     ]
+
+
+def _person_subtitle(person: Person, q: str) -> str | None:
+    """The nickname, unless only a job matched: then that job ("Role · Company")."""
+    needle = q.casefold()
+    names = (person.full_name or "", person.nickname or "")
+    if any(needle in name.casefold() for name in names) or not person.jobs:
+        return person.nickname
+    jobs = sorted(person.jobs, key=lambda j: (not j.is_current, j.position))
+    hit = next(
+        (j for j in jobs if needle in f"{j.company} {j.role or ''}".casefold()),
+        jobs[0],
+    )
+    return " · ".join(part for part in (hit.role, hit.company) if part)
 
 
 def _ideas(db: Session, q: str, limit: int) -> list[dict]:

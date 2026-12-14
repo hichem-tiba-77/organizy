@@ -10,11 +10,15 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import func, select
+from psycopg import errors as pg_errors
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.requests import Request
 
 from app.core.config import Settings
 from app.core.storage import LocalStorage
+from app.main import _integrity_error_handler
 from app.models import AuthSession, PersonJob
 from app.services import people as people_service
 from app.services import pins as pin_service
@@ -157,31 +161,59 @@ def test_unique_violation_from_a_race_is_409(
     assert "detail" in second.json()
 
 
-# --- B6: create_person without a clock ----------------------------------------
+# --- B6: a note made with the person gets the injected clock's time ----------
 
 
-def test_create_person_with_a_note_works_without_a_clock(db_session: Session):
+def test_create_person_note_uses_the_clock(db_session: Session, clock: FakeClock):
     person = people_service.create_person(
-        db_session, {"full_name": "Nora Example", "notes": "Met at the fair"}
+        db_session, {"full_name": "Nora Example", "notes": "Met at the fair"}, clock
     )
+    db_session.flush()
+    db_session.refresh(person)
     assert [note.text for note in person.notes] == ["Met at the fair"]
+    assert person.notes[0].created_at == clock.now_utc()
 
 
 # --- B8: global search finds people by company and role -----------------------
 
 
+def _people_hits(client: TestClient, q: str) -> list[tuple[str, str | None]]:
+    hits = client.get("/api/search", params={"q": q}).json()["people"]
+    return [(hit["title"], hit["subtitle"]) for hit in hits]
+
+
 def test_global_search_finds_people_by_company_and_role(
     logged_in: TestClient, db_session: Session
 ):
-    person = make_person(db_session, "Sam Example")
+    person = make_person(db_session, "Sam Example", nickname="Sammy")
     db_session.add(
         PersonJob(person_id=person.id, company="Acme Robotics", role="Recruiter")
     )
     db_session.flush()
 
-    for query in ("acme", "recruiter"):
-        hits = logged_in.get("/api/search", params={"q": query}).json()["people"]
-        assert [hit["title"] for hit in hits] == ["Sam Example"], query
+    # Found through the job: the subtitle says which job matched.
+    assert _people_hits(logged_in, "acme") == [
+        ("Sam Example", "Recruiter · Acme Robotics")
+    ]
+    assert _people_hits(logged_in, "recruiter") == [
+        ("Sam Example", "Recruiter · Acme Robotics")
+    ]
+    # Found by name: the nickname stays the subtitle.
+    assert _people_hits(logged_in, "sam") == [("Sam Example", "Sammy")]
+
+
+def test_name_matches_rank_above_job_only_matches(
+    logged_in: TestClient, db_session: Session
+):
+    worker = make_person(db_session, "Aaron Example")
+    db_session.add(PersonJob(person_id=worker.id, company="Nova Labs"))
+    make_person(db_session, "Nova Example")
+    db_session.flush()
+
+    assert [title for title, _ in _people_hits(logged_in, "nova")] == [
+        "Nova Example",
+        "Aaron Example",
+    ]
 
 
 # --- B11: names match the UI's 60-character limit -----------------------------
@@ -209,21 +241,44 @@ def test_space_and_department_names_are_capped_at_60(
 # --- B12: expired sessions are cleaned up ---------------------------------------
 
 
-def test_login_removes_sessions_that_expired_long_ago(
+def test_login_removes_expired_sessions_but_keeps_live_ones(
     client: TestClient, db_session: Session, clock: FakeClock
 ):
-    assert (
-        client.post("/api/auth/login", json={"password": TEST_PASSWORD}).status_code
-        == 200
-    )
-    # A month and a day later, the first session has expired without being touched.
-    clock.now_instant = clock.now_instant + timedelta(days=31)
-    client.cookies.clear()
+    def login() -> None:
+        client.cookies.clear()
+        response = client.post("/api/auth/login", json={"password": TEST_PASSWORD})
+        assert response.status_code == 200
 
-    assert (
-        client.post("/api/auth/login", json={"password": TEST_PASSWORD}).status_code
-        == 200
-    )
+    login()  # session A, Dec 10: expires Jan 9
+    clock.now_instant = clock.now_instant + timedelta(days=20)
+    login()  # session B, Dec 30: still valid on Jan 10
+    clock.now_instant = clock.now_instant + timedelta(days=11)
+    login()  # session C, Jan 10: A expired untouched and is deleted, B is kept
 
-    count = db_session.scalar(select(func.count()).select_from(AuthSession))
-    assert count == 1
+    expiries = db_session.scalars(select(AuthSession.expires_at)).all()
+    assert len(expiries) == 2
+    assert all(expiry > clock.now_utc() for expiry in expiries)
+
+
+# --- B3: every branch of the IntegrityError handler ----------------------------
+
+
+@pytest.mark.parametrize(
+    ("cause", "status"),
+    [
+        (pg_errors.UniqueViolation("dup"), 409),
+        (pg_errors.ForeignKeyViolation("gone"), 409),
+        (pg_errors.CheckViolation("rule"), 422),
+        (pg_errors.NotNullViolation("null"), 500),
+    ],
+)
+def test_integrity_errors_map_to_http_statuses(cause, status, caplog):
+    request = Request(
+        {"type": "http", "method": "POST", "path": "/api/x", "headers": []}
+    )
+    exc = IntegrityError("INSERT ...", {}, cause)
+
+    response = _integrity_error_handler(request, exc)
+
+    assert response.status_code == status
+    assert caplog.records, "every integrity error is logged"

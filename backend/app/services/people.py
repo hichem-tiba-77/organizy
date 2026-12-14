@@ -275,9 +275,7 @@ def _apply_birthday(person: Person, birthday: dict | None) -> None:
 # --- Person CRUD ---------------------------------------------------------------
 
 
-def create_person(
-    db: Session, data: dict[str, Any], clock: Clock | None = None
-) -> Person:
+def create_person(db: Session, data: dict[str, Any], clock: Clock) -> Person:
     person = Person(full_name=data["full_name"], nickname=data.get("nickname"))
     _apply_birthday(person, data.get("birthday"))
     person.contacts = _contacts(data.get("contacts", []))
@@ -285,9 +283,8 @@ def create_person(
     person.jobs = _jobs(data.get("jobs", []))
     note = (data.get("notes") or "").strip()
     if note:
-        now = clock.now_utc() if clock else None
-        stamps = {"created_at": now, "updated_at": now} if now else {}
-        person.notes = [PersonNote(text=note, **stamps)]
+        now = clock.now_utc()
+        person.notes = [PersonNote(text=note, created_at=now, updated_at=now)]
     person.tags = _tags(data.get("tags", []))
     person.custom_fields = [
         PersonCustomField(label=f["label"], value=f["value"], position=i)

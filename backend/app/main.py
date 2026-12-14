@@ -1,5 +1,7 @@
 """FastAPI application factory."""
 
+import logging
+
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from psycopg import errors as pg_errors
@@ -22,6 +24,9 @@ from app.api.routes import (
 from app.core.ratelimit import limiter
 from app.services.errors import DomainError
 
+logger = logging.getLogger(__name__)
+CONFLICT_DETAIL = "This changed at the same time elsewhere. Refresh and try again."
+
 
 def _domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainError)
@@ -33,18 +38,19 @@ def _integrity_error_handler(request: Request, exc: Exception) -> JSONResponse:
     usually two requests racing (double tap, two tabs) on a unique index.
     Answer like the service would have: 409 for duplicates or a row that
     vanished meanwhile, 422 for a broken rule, instead of a bare 500.
+    Always logged: a 422 here means a service is missing its own check.
     """
-    assert isinstance(exc, IntegrityError)
+    if not isinstance(exc, IntegrityError):
+        raise exc
     cause = exc.orig
+    where = f"{request.method} {request.url.path}"
     if isinstance(cause, pg_errors.CheckViolation):
+        logger.warning("DB check refused %s: %s", where, cause)
         return JSONResponse(status_code=422, content={"detail": "Invalid value"})
     if isinstance(cause, pg_errors.UniqueViolation | pg_errors.ForeignKeyViolation):
-        return JSONResponse(
-            status_code=409,
-            content={
-                "detail": "This changed at the same time elsewhere. Refresh and try again."
-            },
-        )
+        logger.warning("DB conflict on %s: %s", where, cause)
+        return JSONResponse(status_code=409, content={"detail": CONFLICT_DETAIL})
+    logger.error("Unexpected integrity error on %s", where, exc_info=exc)
     return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
 
 
