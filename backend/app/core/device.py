@@ -33,7 +33,10 @@ def device_id(cookie: str | None, settings: Settings) -> str | None:
     if not cookie or not key or "." not in cookie:
         return None
     device, signature = cookie.rsplit(".", 1)
-    if not device or not hmac.compare_digest(signature, _signature(device, key)):
+    # Bytes: compare_digest raises TypeError on non-ASCII str (a forged cookie
+    # must be refused, not crash the login with a 500).
+    expected = _signature(device, key).encode()
+    if not device or not hmac.compare_digest(signature.encode(), expected):
         return None
     return device
 

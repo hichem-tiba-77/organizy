@@ -95,3 +95,14 @@ def test_a_new_password_invalidates_old_device_cookies(
     _burn(stranger)
 
     assert client.post(LOGIN, json={"password": TEST_PASSWORD}).status_code == 429
+
+
+@pytest.mark.parametrize("cookie", ["a.é", "é.abc", "no-dot", ".", "x."])
+def test_a_malformed_device_cookie_is_anonymous_not_an_error(
+    client: TestClient, cookie: str
+):
+    client.cookies.set(DEVICE_COOKIE, cookie, domain="testserver")
+
+    response = client.post(LOGIN, json={"password": "wrong"})
+
+    assert response.status_code == 401
