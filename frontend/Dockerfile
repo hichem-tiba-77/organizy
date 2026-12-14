@@ -6,17 +6,17 @@
 #               "node" user. No source, no dev dependencies, no npm cache.
 # Build: docker build -t organizy-frontend ./frontend
 
-ARG NODE_IMAGE=node:24-alpine
+# The image is written out in each FROM (no ARG) so Dependabot can update it.
 
 # --- 1. deps ------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --no-audit --no-fund
 
 # --- 2. build -----------------------------------------------------------------
-FROM ${NODE_IMAGE} AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 # Where Next.js forwards /api and /health. rewrites() is evaluated at BUILD
@@ -28,7 +28,7 @@ COPY . .
 RUN npm run build
 
 # --- 3. runtime ---------------------------------------------------------------
-FROM ${NODE_IMAGE} AS runtime
+FROM node:24-alpine AS runtime
 WORKDIR /app
 ARG BACKEND_URL=http://backend:8000
 # BACKEND_URL is also read at run time by server-side API calls.

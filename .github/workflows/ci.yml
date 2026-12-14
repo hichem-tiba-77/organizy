@@ -13,10 +13,11 @@ on:
     branches: [main]
   pull_request:
 
-# A new push to the same branch cancels the run that is still going.
+# On a PR, a new push cancels the run that is still going. On main, every
+# commit keeps its own run, so each merge gets a CI result.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege: the jobs only read the code (and use the Actions cache).
 permissions:
@@ -37,7 +38,7 @@ jobs:
     # A throwaway Postgres 17 next to the job, like docker-compose.dev.yml.
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17-alpine # same image as docker-compose*.yml
         env:
           POSTGRES_USER: organizy
           POSTGRES_PASSWORD: organizy
@@ -88,6 +89,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
+          save-cache: false # the backend job saves this same cache
       - name: Install dependencies (locked)
         run: npm ci
       - name: Lint (eslint)
@@ -128,9 +130,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ./frontend
-          push: false
-          build-args: |
-            BACKEND_URL=http://backend:8000
+          push: false # BACKEND_URL keeps its Dockerfile default, http://backend:8000
           tags: organizy-frontend:ci
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend

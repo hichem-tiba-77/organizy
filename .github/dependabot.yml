@@ -49,3 +49,13 @@ updates:
       timezone: Africa/Algiers
     commit-message:
       prefix: "chore(deps)"
+
+  # postgres:17-alpine in docker-compose.yml and docker-compose.dev.yml
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Africa/Algiers
+    commit-message:
+      prefix: "chore(deps)"

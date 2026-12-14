@@ -1,9 +1,11 @@
 # Organizy
 
+[![CI](https://github.com/hichem-tiba-77/organizy/actions/workflows/ci.yml/badge.svg)](https://github.com/hichem-tiba-77/organizy/actions/workflows/ci.yml)
+
 A single-user personal productivity app: **spaces → departments → tasks → steps**, a Today planner, recurring tasks, an ideas inbox and a People book. It's mainly an Android phone app, shipped as an installable PWA. It's also a DevOps portfolio project.
 
 - Spec: [`docs/SPEC.md`](docs/SPEC.md) · approved design (data model, API, UI, decisions): [`docs/PROPOSAL.md`](docs/PROPOSAL.md)
-- Status: **Phases 1–3 done** (backend, frontend PWA, Docker). Phase 4 (GitHub Actions CI) is next.
+- Status: **Phases 1–4 done** (backend, frontend PWA, Docker, GitHub Actions CI). Not deployed yet (Azure later).
 
 ## Repository layout
 
@@ -71,6 +73,26 @@ flowchart LR
 - **`BACKEND_URL` is a build argument** of the frontend image: Next.js writes its `/api` rewrite into the build.
 - The login rate limit (5/min) is one shared bucket behind the proxy, because the backend only sees the frontend container's address. Trusting `X-Forwarded-For` would let anyone fake an IP and skip the limit. For a one-user app, a shared limit is the safer choice.
 - Check it all in one go with **`/phase-check`** (a Claude Code skill): lint, tests, then a throwaway stack that is health-checked, smoke-tested and removed.
+
+## Continuous integration
+
+Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+```mermaid
+flowchart LR
+  push[PR or push to main] --> backend & frontend
+  backend["backend<br/>uv sync --locked · ruff · black · pytest<br/>(Postgres 17 service)"] --> docker
+  frontend["frontend<br/>npm ci · eslint · tsc · vitest · prettier<br/>API types up to date"] --> docker
+  docker["docker<br/>build both images<br/>(buildx + GHA cache)"]
+```
+
+- **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images only once both pass. Images are built, not pushed (no registry until deployment).
+- **No secrets in CI.** Every backend setting has a safe default; the tests use a throwaway Postgres service container.
+- **Frontend/backend drift check:** the `frontend` job regenerates `schema.d.ts` from the backend code and fails if it differs from the committed file. Fix: `cd frontend && npm run gen:api`, then commit.
+- **Caches:** uv and npm downloads, and Docker layers (`type=gha`), so a run with no dependency change is faster.
+- **`main` is protected:** a PR merges only when `backend`, `frontend` and `docker` are green.
+- **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly PRs for uv, npm, GitHub Actions and Docker base images; minor and patch updates are grouped into one PR per ecosystem.
+- Read a failure from the terminal: `gh pr checks`, then `gh run view --log-failed`.
 
 ## Backend: run it locally
 
