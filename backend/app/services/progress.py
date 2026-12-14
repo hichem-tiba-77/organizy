@@ -17,7 +17,7 @@ def round_half_up_percent(part: int, whole: int) -> int:
     """
     if whole <= 0:
         return 0
-    return round(100 * part / whole)
+    return (200 * part + whole) // (2 * whole)
 
 
 def step_progress(steps: Iterable[tuple[int, bool]]) -> int:
