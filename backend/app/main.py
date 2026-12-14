@@ -21,6 +21,8 @@ from app.api.routes import (
     spaces,
     tasks,
 )
+from app.core.body_limit import BodySizeLimit
+from app.core.config import Settings, get_settings
 from app.core.ratelimit import limiter
 from app.services.errors import DomainError
 
@@ -54,13 +56,21 @@ def _integrity_error_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    # The API docs describe every route: off unless API_DOCS=true (B1).
+    docs = settings.api_docs
     # check_origin runs on every route: the CSRF guard for state-changing requests.
     app = FastAPI(
         title="Organizy API",
         version="0.1.0",
         dependencies=[Depends(check_origin)],
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
     )
+    # Outermost: an oversized body is refused before anything reads it (B13).
+    app.add_middleware(BodySizeLimit)
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     # Services raise NotFoundError / ConflictError / InvalidError -> 404/409/422.

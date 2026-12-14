@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # `seed demo` adds 3 fake people only when this is true (dev only, never prod).
     seed_demo: bool = False
 
+    # /docs, /redoc and /openapi.json list every route: served only when this is
+    # true (local development). gen:api reads the schema from the code instead.
+    api_docs: bool = False
+
     # --- Auth ---
     # argon2 hash of the single user's password (python -m app.cli hash-password).
     # None = nobody can log in (safe default for a fresh clone).

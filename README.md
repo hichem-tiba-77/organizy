@@ -140,11 +140,11 @@ uv run python -m app.cli hash-password
 uv run python -m app.cli seed base   # your spaces, departments and starter tasks
 uv run python -m app.cli seed demo   # 3 FAKE people, only when SEED_DEMO=true
 
-# 6. Start the API (http://127.0.0.1:8000, docs at /docs)
+# 6. Start the API (http://127.0.0.1:8000; docs at /docs when API_DOCS=true in .env)
 uv run fastapi dev app/main.py
 ```
 
-In `/docs`, call `POST /api/auth/login` first. The session cookie is `Secure`, so use a browser on `localhost` (browsers treat it as a secure origin).
+The API docs are off by default (they list every route); set `API_DOCS=true` in `.env` to use `/docs` locally. There, call `POST /api/auth/login` first. The session cookie is `Secure`, so use a browser on `localhost` (browsers treat it as a secure origin).
 
 ### Tests and lint
 
@@ -222,7 +222,7 @@ All of them are documented in [`.env.example`](.env.example). The main ones:
 - **Time:** every date comes from `core/clock.py` in the configured time zone. Ruff's `DTZ` rules forbid calling `datetime.now()` or `date.today()` directly.
 - **Auth:** one password (argon2id hash from env). A login creates a random session token. Only its SHA-256 hash is stored, and the cookie is httpOnly, Secure and SameSite=Lax with a 30-day sliding expiry. Login is rate-limited to 5 per minute. Mutations need an allowed `Origin`. Everything under `/api` is protected by default (a test checks every route), except `GET /health` and `POST /api/auth/login`.
 - **Photos:** at most 5 MB, JPEG/PNG/WebP checked by decoding, re-encoded so EXIF and GPS are stripped, 512 px max. They are served only through a protected route with ETag caching. Storage sits behind an interface, so Azure Blob Storage can replace local disk later.
-- **API areas:** auth, spaces and departments, tasks and steps (recurrence, people links), agenda (Today, pins, carry-over, day overview), events, ideas (convert to task), people (contacts, family, tags, custom fields, contact log, photo), dashboard, search (pg_trgm, typo-tolerant). The full list is in `/docs`.
+- **API areas:** auth, spaces and departments, tasks and steps (recurrence, people links), agenda (Today, pins, carry-over, day overview), events, ideas (convert to task), people (contacts, family, tags, custom fields, contact log, photo), dashboard, search (pg_trgm, typo-tolerant). The full list is in `/docs` (with `API_DOCS=true`). Request bodies over 6 MB are refused with 413 before they are read.
 
 ## Privacy
 

@@ -3,7 +3,7 @@
 // Default: asks the backend code itself for the schema (uv run in ../backend),
 // so no server or database needs to be running, and CI can check that the
 // committed types are up to date. Set OPENAPI_URL to read a running server
-// instead, e.g. OPENAPI_URL=http://127.0.0.1:8000/openapi.json.
+// instead, e.g. OPENAPI_URL=http://127.0.0.1:8000/openapi.json (that server needs API_DOCS=true).
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
