@@ -91,10 +91,21 @@ def wait_healthy(timeout: float = 90) -> bool:
     return False
 
 
+def write_password(password: str) -> None:
+    STATE.mkdir(exist_ok=True)
+    (STATE / ".gitignore").write_text("*\n", encoding="utf-8")
+    # 0o600: only this user can read it (matters on Linux/macOS).
+    fd = os.open(PASSWORD_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(password)
+
+
 def up(fresh: bool) -> int:
     if fresh:
         assert_throwaway_volumes()
         compose("down", "-v", "--remove-orphans")
+    # The old password stops working as soon as the new hash is applied.
+    PASSWORD_FILE.unlink(missing_ok=True)
     password = secrets.token_urlsafe(16)
     env = stack_env(password)
     t0 = time.monotonic()
@@ -105,6 +116,7 @@ def up(fresh: bool) -> int:
     if result.returncode != 0:
         print(compose("logs", "--tail", "40").stdout)
         return 1
+    write_password(password)
     # The migrate job ran `seed base`; add the 3 fake people (no-op if present).
     seed = compose(
         "run",
@@ -119,12 +131,12 @@ def up(fresh: bool) -> int:
         env=env,
     )
     print(seed.stdout.strip() or seed.stderr.strip())
+    if seed.returncode != 0:
+        print("seed demo failed.")
+        return 1
     if not wait_healthy():
         print(f"{BASE}/health did not answer 200.")
         return 1
-    STATE.mkdir(exist_ok=True)
-    (STATE / ".gitignore").write_text("*\n", encoding="utf-8")
-    PASSWORD_FILE.write_text(password, encoding="utf-8")
     print(f"Sandbox up in {time.monotonic() - t0:.0f} s at {BASE}")
     print(f"Login password: in {PASSWORD_FILE} (new one on every up/reset)")
     return 0

@@ -30,6 +30,18 @@ BLOCKED = [
     "docker system prune -a --volumes",
     "& docker compose down -v",
     "echo hi; docker compose down -v",
+    # Review round 1: continuations, docker spellings, wrappers, last -p wins.
+    "docker compose down \\\n  -v",
+    "docker compose down `\n  --volumes",
+    "docker --context default volume rm organizy_pgdata",
+    "docker --log-level error compose down -v",
+    "docker.exe compose down -v",
+    "& 'C:\\Program Files\\Docker\\docker.exe' compose down -v",
+    "bash -c 'docker compose down -v'",
+    'powershell -Command "docker volume prune -f"',
+    "docker compose -p organizy-e2e -p organizy down -v",
+    "docker compose -p organizy-e2e ps & docker compose down -v",
+    "wsl --unregister docker-desktop-data",
 ]
 
 ALLOWED = [
@@ -43,6 +55,12 @@ ALLOWED = [
     "docker system prune -f",
     "git commit -m 'docker compose down -v is blocked'",
     "uv run pytest -q",
+    "docker compose -p organizy-check up -d 2>&1",
+    "docker --context default compose -p organizy-e2e down -v",
+    # Text inside a quoted argument (commit message, PR body) is not a command.
+    "git commit -m 'fix guard\n- block wsl --unregister docker-desktop\n- docker compose down -v'",
+    'gh pr create --body "line one\ndocker volume prune & docker compose down -v"',
+    "python - <<'EOF'\ntext = 'docker compose down -v'\nEOF",
 ]
 
 
