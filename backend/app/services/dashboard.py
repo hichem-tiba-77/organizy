@@ -6,7 +6,8 @@
 - Waiting: is_late when the nudge date has passed (before today).
 - Upcoming birthdays: today through today+7, with the age they turn (decision 20).
 - Space average progress counts done tasks as 100, recurring templates excluded
-  (decision 21).
+  (decision 21). Done tasks are only counted in SQL, never loaded: they pile up
+  forever and Home is read on every app start (review B9).
 - Archived spaces are hidden (decision 16), except that Today's pins still show.
 - The space filter narrows tasks, events and pins; birthdays stay global.
 """
@@ -14,7 +15,7 @@
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.clock import Clock
@@ -35,21 +36,31 @@ def week_end(today: date, week_start_iso: int) -> date:
     return today + timedelta(days=6 - days_into_week)
 
 
-def _visible_tasks(space_id: uuid.UUID | None):
+def _in_view(query, space_id: uuid.UUID | None):
     """Non-recurring tasks in visible spaces (or in the one asked for)."""
-    query = (
-        select(Task)
-        .join(Space, Space.id == Task.space_id)
-        .options(
-            selectinload(Task.steps),
-            selectinload(Task.recurrence_rule),
-            selectinload(Task.people),
-        )
-        .where(Task.is_recurring.is_(False))
+    query = query.join(Space, Space.id == Task.space_id).where(
+        Task.is_recurring.is_(False)
     )
     if space_id is not None:
         return query.where(Task.space_id == space_id)
     return query.where(Space.archived_at.is_(None))
+
+
+def _open_tasks(space_id: uuid.UUID | None):
+    return _in_view(
+        select(Task).options(
+            selectinload(Task.steps),
+            selectinload(Task.recurrence_rule),
+            selectinload(Task.people),
+        ),
+        space_id,
+    ).where(Task.status != "done")
+
+
+def _done_counts(db: Session, space_id: uuid.UUID | None) -> dict[uuid.UUID, int]:
+    query = _in_view(select(Task.space_id, func.count()), space_id)
+    query = query.where(Task.status == "done").group_by(Task.space_id)
+    return {space: count for space, count in db.execute(query)}
 
 
 def _due_items(tasks: list[Task], start: date | None, end: date) -> list[dict]:
@@ -164,7 +175,7 @@ def _birthdays(db: Session, today: date) -> list[dict]:
 
 
 def _space_summaries(
-    db: Session, tasks: list[Task], space_id: uuid.UUID | None
+    db: Session, open_tasks: list[Task], space_id: uuid.UUID | None
 ) -> list[dict]:
     query = select(Space).order_by(Space.position, Space.name)
     if space_id is not None:
@@ -172,24 +183,27 @@ def _space_summaries(
     else:
         query = query.where(Space.archived_at.is_(None))
     by_space: dict[uuid.UUID, list[Task]] = {}
-    for task in tasks:
+    for task in open_tasks:
         by_space.setdefault(task.space_id, []).append(task)
+    done = _done_counts(db, space_id)
 
     summaries = []
     for space in db.scalars(query):
         own = by_space.get(space.id, [])
-        progress = [display_progress(t.status, t.progress) for t in own]
-        average = None
-        if progress:  # round half up, in integers
-            average = (2 * sum(progress) + len(progress)) // (2 * len(progress))
+        done_here = done.get(space.id, 0)
+        total = len(own) + done_here
+        # Done counts as 100 (display_progress); round half up, in integers.
+        points = sum(display_progress(t.status, t.progress) for t in own)
+        points += 100 * done_here
+        average = (2 * points + total) // (2 * total) if total else None
         summaries.append(
             {
                 "id": space.id,
                 "name": space.name,
                 "color": space.color,
                 "icon": space.icon,
-                "open_tasks": sum(1 for t in own if t.status != "done"),
-                "total_tasks": len(own),
+                "open_tasks": len(own),
+                "total_tasks": total,
                 "average_progress": average,
             }
         )
@@ -219,7 +233,7 @@ def dashboard(
         raise NotFoundError("Space not found")
     today = clock.today()
     end_of_week = week_end(today, week_start_iso)
-    tasks = list(db.scalars(_visible_tasks(space_id)))
+    tasks = list(db.scalars(_open_tasks(space_id)))
 
     overdue = _due_items(tasks, None, today - timedelta(days=1))
     due_today = _due_items(tasks, today, today)
