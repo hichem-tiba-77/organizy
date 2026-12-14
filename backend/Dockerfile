@@ -6,10 +6,11 @@
 # Build: docker build -t organizy-backend ./backend
 
 # Both stages must use the same Python: the venv points at its interpreter.
-ARG PYTHON_IMAGE=python:3.12-slim
+# The image is written out in each FROM (no ARG) so Dependabot can update it;
+# its PR changes both lines together.
 
 # --- 1. builder ---------------------------------------------------------------
-FROM ${PYTHON_IMAGE} AS builder
+FROM python:3.12-slim AS builder
 # Pinned to an exact version so builds are repeatable.
 COPY --from=ghcr.io/astral-sh/uv:0.12.22 /uv /bin/uv
 
@@ -28,7 +29,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 
 # --- 2. runtime ---------------------------------------------------------------
-FROM ${PYTHON_IMAGE} AS runtime
+FROM python:3.12-slim AS runtime
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \

@@ -23,6 +23,9 @@ Single-user personal productivity app (only me): spaces → departments → task
 - Full stack (Phase 3+): `docker compose up -d --build` → http://localhost:3000 (own volumes `organizy_pgdata`/`organizy_uploads`, separate from the dev DB). `down -v` wipes them: never on real data.
   - `/phase-check`: lint + tests + a throwaway stack (`-p organizy-check`, port 3300) health- and smoke-tested, then removed
   - `frontend` `BACKEND_URL` is a build arg (Next bakes rewrites at build time)
+- CI (Phase 4+): `.github/workflows/ci.yml` runs `backend` + `frontend` in parallel, then `docker` (build only), on every PR and push to `main`. Read failures with `gh run view --log-failed`. `main` requires all three green.
+  - pin `astral-sh/setup-uv` to an exact version (`@v10` failed to resolve on the runner)
+  - Dependabot (`.github/dependabot.yml`): weekly PRs, minor+patch grouped; merge them only when CI is green
 - Quality gate: `/check` (skill: frontend lint, typecheck, tests, format, build in one table; `/check backend` adds pytest, ruff, black)
 - Agents (`.claude/agents`): `code-reviewer` and `ui-reviewer` before each commit; `test-writer` to add tests for a module; `user-tester` uses the app as a persona on the sandbox and reports usability feedback (run several in parallel)
 
