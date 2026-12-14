@@ -13,7 +13,8 @@ from app.api.deps import (
     clear_session_cookie,
     set_session_cookie,
 )
-from app.core.ratelimit import limiter
+from app.core.device import remember_device
+from app.core.ratelimit import limiter, login_key
 from app.core.security import verify_password
 from app.services import auth as auth_service
 
@@ -35,7 +36,7 @@ class SessionOut(BaseModel):
     response_model=SessionOut,
     responses={401: {"description": "Invalid credentials"}, 429: {}},
 )
-@limiter.limit("5/minute")
+@limiter.limit("5/minute", key_func=login_key)
 def login(
     request: Request,
     response: Response,
@@ -54,6 +55,7 @@ def login(
         user_agent=request.headers.get("user-agent"),
     )
     set_session_cookie(response, settings, token)
+    remember_device(request, response, settings)
     return SessionOut(expires_at=session.expires_at)
 
 

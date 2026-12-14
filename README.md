@@ -90,7 +90,7 @@ flowchart LR
 - **Data:** volumes `organizy_pgdata` and `organizy_uploads`. `docker compose down` keeps them; `down -v` **deletes them**. This stack does not share the dev database (`organizy-dev_pgdata`). To move your dev data over, `pg_dump` from the dev DB and `pg_restore` into this one.
 - **Phone:** the session cookie is `Secure`, so a phone on the LAN can't log in over plain `http://`. Use `chrome://inspect` port forwarding to `localhost:3000` (see below), or HTTPS once it's deployed.
 - **`BACKEND_URL` is a build argument** of the frontend image: Next.js writes its `/api` rewrite into the build.
-- The login rate limit (5/min) is one shared bucket behind the proxy, because the backend only sees the frontend container's address. Trusting `X-Forwarded-For` would let anyone fake an IP and skip the limit. For a one-user app, a shared limit is the safer choice.
+- **Login rate limit (5/min) per device.** Behind the proxy every request has the frontend container's address, and a client's own `X-Forwarded-For` can't be trusted, so the limit is not per IP. A successful login gives the device a signed cookie (`organizy_device`, httpOnly, 1 year); attempts from a known device get their own bucket, everyone else shares one "anonymous" bucket. A stranger can burn the anonymous tries but can't lock your phone out. A new password invalidates all device cookies.
 - Check it all in one go with **`/phase-check`** (a Claude Code skill): lint, tests, then a throwaway stack that is health-checked, smoke-tested and removed.
 
 ## Continuous integration
