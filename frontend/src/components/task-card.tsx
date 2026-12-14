@@ -5,6 +5,8 @@ import { Card } from "@/components/card";
 import { DueChip, PriorityPill, StatusPill } from "@/components/pills";
 import { ProgressBar } from "@/components/progress";
 import { usePeopleMap } from "@/features/people/api";
+import { nudgeLabel } from "@/features/tasks/panel/waiting";
+import { describeDue } from "@/lib/dates";
 import type { Task } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +31,14 @@ export function TaskCard({
 }) {
   const people = usePeopleMap();
   const done = task.status === "done";
+  // Waiting with a nudge date: shown like on Home, red once it has passed.
+  const nudge =
+    task.status === "waiting" && task.nudge_on && today
+      ? {
+          label: nudgeLabel(task.nudge_on, today),
+          late: describeDue(task.nudge_on, today).tone === "overdue",
+        }
+      : null;
   const linked = task.person_ids.map((id) => ({
     id,
     name: people.get(id)?.full_name ?? "Person",
@@ -40,6 +50,7 @@ export function TaskCard({
         "relative flex gap-1 p-3 transition-shadow hover:shadow-panel",
         dragging && "shadow-panel ring-2 ring-primary/40",
         done && "opacity-70",
+        nudge?.late && "ring-1 ring-danger/40",
         className,
       )}
     >
@@ -73,6 +84,16 @@ export function TaskCard({
         )}
         <span className="flex flex-wrap items-center gap-1.5">
           {task.status !== "todo" && <StatusPill status={task.status} />}
+          {nudge && (
+            <span
+              className={cn(
+                "text-micro",
+                nudge.late ? "font-medium text-danger" : "text-muted-text",
+              )}
+            >
+              {nudge.late ? `Late · ${nudge.label.toLowerCase()}` : nudge.label}
+            </span>
+          )}
           {task.due_date && today && (
             <DueChip due={task.due_date} today={today} done={done} />
           )}

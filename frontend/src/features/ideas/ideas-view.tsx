@@ -511,7 +511,11 @@ function ConvertForm({ idea, onDone }: { idea: Idea; onDone: () => void }) {
   // An inbox idea has no space yet: pick one on purpose.
   const [spaceId, setSpaceId] = useState<string | null>(idea.space_id);
   const [departmentId, setDepartmentId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
+  // Filled in with the first line (as a placeholder it looked empty). The
+  // title shown is the title saved; emptied, the server derives one.
+  const [title, setTitle] = useState(() =>
+    idea.text.trim().split(/\r?\n/)[0].trim().slice(0, 200),
+  );
   return (
     <form
       className="flex flex-col gap-4"
