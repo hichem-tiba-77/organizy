@@ -46,7 +46,12 @@ COPY --from=build /app/.next/static ./.next/static
 # The runtime only runs `node server.js`. The package managers that ship with
 # the base image (npm, npx, corepack, yarn) are unused here and carry their
 # own CVEs (Trivy in CI), so they go. apk upgrade applies Alpine security fixes.
-RUN apk upgrade --no-cache \
+# CI passes today's date (YYYY-MM-DD) as SECURITY_REFRESH: a new value reruns
+# this step once a day, so the layer cache can't keep packages whose security
+# fix is already out. Local builds leave it empty and keep their cache.
+ARG SECURITY_REFRESH=
+RUN echo "security refresh: ${SECURITY_REFRESH:-local}" \
+    && apk upgrade --no-cache \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
         /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
         /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \

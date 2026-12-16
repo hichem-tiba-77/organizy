@@ -217,6 +217,12 @@ jobs:
           tags: |
             type=sha,format=short
             type=raw,value=main,enable=${{ env.PUBLISH }}
+      # Today's date (UTC) as SECURITY_REFRESH: the images' OS-upgrade step reruns
+      # once a day instead of staying frozen in the layer cache (a cached upgrade
+      # kept a fixed shadow-utils CVE in the backend image).
+      - name: Daily security refresh key
+        id: refresh
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       # type=gha keeps layers in the Actions cache, so an unchanged dependency
       # layer is not rebuilt on the next run.
       - name: Build backend image (push on main)
@@ -226,6 +232,7 @@ jobs:
           push: ${{ env.PUBLISH }}
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
+          build-args: SECURITY_REFRESH=${{ steps.refresh.outputs.date }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
       - name: Build frontend image (push on main)
@@ -235,5 +242,6 @@ jobs:
           push: ${{ env.PUBLISH }} # BACKEND_URL keeps its Dockerfile default, http://backend:8000
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
+          build-args: SECURITY_REFRESH=${{ steps.refresh.outputs.date }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend

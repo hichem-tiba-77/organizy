@@ -38,7 +38,12 @@ ENV PATH=/app/.venv/bin:$PATH \
 
 # Debian security fixes often land before the next python:slim rebuild (Trivy
 # in CI flags them). Only upgrades already-installed packages; nothing new.
-RUN apt-get update \
+# CI passes today's date (YYYY-MM-DD) as SECURITY_REFRESH: a new value reruns
+# this step once a day, so the layer cache can't keep packages whose security
+# fix is already out. Local builds leave it empty and keep their cache.
+ARG SECURITY_REFRESH=
+RUN echo "security refresh: ${SECURITY_REFRESH:-local}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
