@@ -26,6 +26,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 
 PROJECT = "organizy-e2e"  # never "organizy" or "organizy-dev": destroy wipes volumes
@@ -75,6 +76,8 @@ def stack_env(password: str) -> dict[str, str]:
         "APP_PORT": PORT,
         "ALLOWED_ORIGINS": BASE,
         "SEED_DEMO": "true",
+        # Rerun the images' OS security upgrade once a day (Dockerfile ARG).
+        "SECURITY_REFRESH": datetime.now(UTC).strftime("%Y-%m-%d"),
     }
 
 

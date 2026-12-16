@@ -60,6 +60,11 @@ Requirements: Docker Desktop. Nothing else (no Python, no Node).
 # 1. Config: copy the example, then set POSTGRES_PASSWORD (URL-safe) in .env
 cp .env.example .env
 
+# Every time you build: today's date reruns the images' OS security upgrade
+# (otherwise the cached layer can keep a CVE that is already fixed).
+# PowerShell: $env:SECURITY_REFRESH = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+export SECURITY_REFRESH=$(date -u +%F)
+
 # 2. Login password: builds the backend image, asks for a password and prints
 #    ADMIN_PASSWORD_HASH='...' (already in single quotes). Paste it into .env.
 docker compose run --rm --no-deps --build backend python -m app.cli hash-password
@@ -114,7 +119,7 @@ flowchart LR
 - **Frontend/backend drift check:** the `frontend` job regenerates `schema.d.ts` from the backend code and fails if it differs from the committed file. Fix: `cd frontend && npm run gen:api`, then commit.
 - **Caches:** uv and npm downloads, and Docker layers (`type=gha`), so a run with no dependency change is faster.
 - **`main` is protected:** a PR merges only when `backend`, `frontend`, `docker` and `e2e` are green.
-- **Security scans** ([`.github/workflows/security.yml`](.github/workflows/security.yml)) run on PRs, on `main` and every Monday: `pip-audit` and `npm audit` (dependencies), `gitleaks` (secrets in the whole history), Trivy (HIGH/CRITICAL in both images). They are not required for merging, so a CVE published today doesn't block an unrelated PR; a red scan gets its own fix PR. Image builds in CI pass today's date as `SECURITY_REFRESH`, so the OS upgrade step (`apt-get upgrade` / `apk upgrade`) reruns on the first build of each UTC day instead of staying frozen in the layer cache. Local builds keep their cache: to pick up new OS security fixes in the real app, rebuild with `docker compose build --build-arg SECURITY_REFRESH=$(date +%F)` (PowerShell: `$(Get-Date -Format yyyy-MM-dd)`), then `docker compose up -d` (volumes are kept).
+- **Security scans** ([`.github/workflows/security.yml`](.github/workflows/security.yml)) run on PRs, on `main` and every Monday: `pip-audit` and `npm audit` (dependencies), `gitleaks` (secrets in the whole history), Trivy (HIGH/CRITICAL in both images). They are not required for merging, so a CVE published today doesn't block an unrelated PR; a red scan gets its own fix PR. Image builds in CI pass today's date as `SECURITY_REFRESH`, so the OS upgrade step (`apt-get upgrade` / `apk upgrade`) reruns on the first build of each UTC day instead of staying frozen in the layer cache. Locally, `docker-compose.yml` passes `SECURITY_REFRESH` from your shell: `scripts/sandbox.py` (and so the `e2e` job) sets it to today; for the real app, set it before building (see the quick start; `docker compose up -d --build` keeps the volumes).
 - **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly PRs for uv, npm, GitHub Actions and Docker base images; minor and patch updates are grouped into one PR per ecosystem.
 - Read a failure from the terminal: `gh pr checks`, then `gh run view --log-failed`.
 
