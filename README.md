@@ -102,13 +102,14 @@ flowchart LR
   push[PR or push to main] --> backend & frontend
   backend["backend<br/>uv sync --locked · ruff · black · pytest<br/>(Postgres 17 service)"] --> docker
   frontend["frontend<br/>npm ci · eslint · tsc · vitest · prettier<br/>API types up to date"] --> docker
-  docker["docker<br/>build both images<br/>(buildx + GHA cache)"]
+  docker["docker<br/>build both images<br/>(buildx + GHA cache)<br/>main: push to ghcr.io"]
   backend --> e2e
   frontend --> e2e
   e2e["e2e<br/>sandbox stack · Playwright<br/>phone + desktop · axe"]
 ```
 
-- **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images and **`e2e`** runs the end-to-end suite only once both pass. Images are built, not pushed (no registry until deployment).
+- **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images and **`e2e`** runs the end-to-end suite only once both pass.
+- **Images on GHCR:** a push to `main` publishes `ghcr.io/hichem-tiba-77/organizy-backend` and `ghcr.io/hichem-tiba-77/organizy-frontend`, each tagged `sha-<short commit>` (never moves: deploy or roll back to an exact commit) and `main` (the latest `main` build), with OCI labels linking them to this repo. Pull requests build the same images but never log in or push. Only the `docker` job gets `packages: write`, and it logs in with the run's `GITHUB_TOKEN` (no personal token).
 - **No secrets in CI.** Every backend setting has a safe default; the tests use a throwaway Postgres service container.
 - **Frontend/backend drift check:** the `frontend` job regenerates `schema.d.ts` from the backend code and fails if it differs from the committed file. Fix: `cd frontend && npm run gen:api`, then commit.
 - **Caches:** uv and npm downloads, and Docker layers (`type=gha`), so a run with no dependency change is faster.
