@@ -1,11 +1,13 @@
 # Organizy CI: runs on every pull request and on every push to main.
 #
-#   backend ──┐   ┌──> docker (only builds images once the code is proven good)
-#             ├───┤
+#   backend ──┐   ┌──> docker (builds both images once the code is proven good;
+#             ├───┤            on main only, pushes them to ghcr.io)
 #   frontend ─┘   └──> e2e    (Playwright + axe on the sandbox stack)
 #
 # backend and frontend run in parallel for fast feedback. No secrets are needed:
 # every backend setting has a safe default, and the tests use their own database.
+# Images: ghcr.io/<owner>/organizy-backend and organizy-frontend, tagged
+# sha-<short> (fixed) and main (moving).
 name: CI
 
 on:
@@ -20,6 +22,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege: the jobs only read the code (and use the Actions cache).
+# docker alone adds packages: write, to publish the images.
 permissions:
   contents: read
 
@@ -170,29 +173,67 @@ jobs:
           path: e2e/playwright-report
           retention-days: 14
 
+  # Builds both images on every run (proof the Dockerfiles work). Only a push
+  # to main logs in to GHCR and publishes them: a PR never logs in or pushes
+  # (and a PR from a fork only gets a read-only token anyway).
   docker:
     name: docker
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The only job allowed to write packages, and it uses GITHUB_TOKEN (no PAT).
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # "true" only for a push to main: gates the login and the push below.
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      # Build only (no push yet). type=gha keeps layers in the Actions cache,
-      # so an unchanged dependency layer is not rebuilt on the next run.
-      - name: Build backend image
+      - name: Log in to GHCR (main only)
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Tags: sha-<short> never moves (deploy or roll back to an exact commit);
+      # main always points at the latest main build. The OCI labels (source,
+      # revision, created...) link each package to this repository.
+      - name: Backend image tags and labels
+        id: meta-backend
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/organizy-backend
+          tags: |
+            type=sha,format=short
+            type=raw,value=main,enable=${{ env.PUBLISH }}
+      - name: Frontend image tags and labels
+        id: meta-frontend
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/organizy-frontend
+          tags: |
+            type=sha,format=short
+            type=raw,value=main,enable=${{ env.PUBLISH }}
+      # type=gha keeps layers in the Actions cache, so an unchanged dependency
+      # layer is not rebuilt on the next run.
+      - name: Build backend image (push on main)
         uses: docker/build-push-action@v7
         with:
           context: ./backend
-          push: false
-          tags: organizy-backend:ci
+          push: ${{ env.PUBLISH }}
+          tags: ${{ steps.meta-backend.outputs.tags }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
-      - name: Build frontend image
+      - name: Build frontend image (push on main)
         uses: docker/build-push-action@v7
         with:
           context: ./frontend
-          push: false # BACKEND_URL keeps its Dockerfile default, http://backend:8000
-          tags: organizy-frontend:ci
+          push: ${{ env.PUBLISH }} # BACKEND_URL keeps its Dockerfile default, http://backend:8000
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
