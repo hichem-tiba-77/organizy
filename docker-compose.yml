@@ -65,7 +65,12 @@ services:
       disable: true
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        # Today's date reruns the image's OS security upgrade (see the Dockerfile).
+        # Unset = cached layer. scripts/sandbox.py sets it; for this stack see README.
+        SECURITY_REFRESH: ${SECURITY_REFRESH:-}
     # Named per project (organizy-backend), so a throwaway project like
     # organizy-check never replaces this stack's image.
     image: ${COMPOSE_PROJECT_NAME}-backend
@@ -86,6 +91,7 @@ services:
       context: ./frontend
       args:
         BACKEND_URL: http://backend:8000
+        SECURITY_REFRESH: ${SECURITY_REFRESH:-}
     restart: unless-stopped
     depends_on:
       backend:

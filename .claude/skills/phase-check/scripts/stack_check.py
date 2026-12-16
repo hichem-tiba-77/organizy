@@ -17,6 +17,7 @@ import secrets
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -164,6 +165,8 @@ def main() -> int:
         "APP_PORT": PORT,
         "ALLOWED_ORIGINS": BASE,
         "SEED_DEMO": "false",
+        # Rerun the images' OS security upgrade once a day (Dockerfile ARG).
+        "SECURITY_REFRESH": datetime.now(UTC).strftime("%Y-%m-%d"),
     }
 
     safe_down()  # leftovers from an earlier, interrupted run
