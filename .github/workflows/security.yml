@@ -50,6 +50,11 @@ jobs:
         run: |
           uv export --frozen --no-dev --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/req.txt"
           uvx pip-audit -r "$RUNNER_TEMP/req.txt" --disable-pip --progress-spinner off
+      - name: MCP server deps (pip-audit, from the lockfile)
+        working-directory: mcp
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/req-mcp.txt"
+          uvx pip-audit -r "$RUNNER_TEMP/req-mcp.txt" --disable-pip --progress-spinner off
       - name: npm deps (npm audit, runtime deps, high and above)
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high

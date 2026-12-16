@@ -3,6 +3,7 @@
 #   backend ──┐   ┌──> docker (builds both images once the code is proven good;
 #             ├───┤            on main only, pushes them to ghcr.io)
 #   frontend ─┘   └──> e2e    (Playwright + axe on the sandbox stack)
+#   mcp             (the read-only MCP server in mcp/: lint + mocked tests)
 #
 # backend and frontend run in parallel for fast feedback. No secrets are needed:
 # every backend setting has a safe default, and the tests use their own database.
@@ -127,6 +128,31 @@ jobs:
           npm run gen:api
           git diff --exit-code -- src/lib/api/schema.d.ts \
             || { echo "::error::schema.d.ts is out of date. Run 'npm run gen:api' in frontend/ and commit it."; exit 1; }
+
+  # The local MCP server (mcp/): its own uv project, tested with a mocked HTTP
+  # API (no network, no stack). Not a merge requirement: it never ships in an image.
+  mcp:
+    name: mcp
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2 # exact version: the runner failed to resolve "@v10"
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: mcp/uv.lock
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+      - name: Lint (ruff)
+        run: uv run ruff check .
+      - name: Format (black)
+        run: uv run black --check .
+      - name: Tests (pytest, mocked API)
+        run: uv run pytest -q
 
   # End-to-end: the real stack (sandbox, fake data) driven by Playwright in a
   # phone-size Chromium, plus axe accessibility scans of every screen in both

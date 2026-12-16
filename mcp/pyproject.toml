@@ -1,0 +1,53 @@
+[project]
+name = "organizy-mcp"
+version = "0.1.0"
+description = "Read-only MCP server for Organizy (stdio)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anyio>=4.16,<5",
+    "httpx>=0.29,<1",
+    "mcp>=2.3,<3",
+]
+
+[project.scripts]
+organizy-mcp = "organizy_mcp.server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.22,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "black>=26.12.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+# --- Ruff: linter (black owns formatting) ---
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # isort (import order)
+  "B",   # bugbear
+  "UP",  # pyupgrade
+  "SIM", # simplify
+  "DTZ", # naive datetimes
+]
+ignore = ["E501"] # line length is black's job
+
+# --- Black: formatter ---
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+
+# --- Pytest ---
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
