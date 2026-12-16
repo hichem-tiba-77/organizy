@@ -45,6 +45,7 @@ backend/Dockerfile       API image (uv builder -> python:3.12-slim, non-root)
 frontend/Dockerfile      web image (Next.js standalone -> node:24-alpine, non-root)
 e2e/                     Playwright + axe end-to-end tests (run on the sandbox)
 scripts/sandbox.py       throwaway stack with fake data on :3100 (e2e, user tests)
+mcp/                     read-only MCP server so Claude can read tasks (see mcp/README.md)
 .github/workflows/       ci.yml (lint, tests, images, e2e) and security.yml (scans)
 docker/postgres/init/    creates the test database on first start (dev stack)
 docker-compose.yml       full stack: db, migrate, backend, frontend
@@ -119,6 +120,7 @@ flowchart LR
 - **Frontend/backend drift check:** the `frontend` job regenerates `schema.d.ts` from the backend code and fails if it differs from the committed file. Fix: `cd frontend && npm run gen:api`, then commit.
 - **Caches:** uv and npm downloads, and Docker layers (`type=gha`), so a run with no dependency change is faster.
 - **`main` is protected:** a PR merges only when `backend`, `frontend`, `docker` and `e2e` are green.
+- **`mcp`** lints and tests the read-only MCP server in [`mcp/`](mcp/README.md) (mocked API, no stack). It runs on every PR but is not a merge requirement.
 - **Security scans** ([`.github/workflows/security.yml`](.github/workflows/security.yml)) run on PRs, on `main` and every Monday: `pip-audit` and `npm audit` (dependencies), `gitleaks` (secrets in the whole history), Trivy (HIGH/CRITICAL in both images). They are not required for merging, so a CVE published today doesn't block an unrelated PR; a red scan gets its own fix PR. Image builds in CI pass today's date as `SECURITY_REFRESH`, so the OS upgrade step (`apt-get upgrade` / `apk upgrade`) reruns on the first build of each UTC day instead of staying frozen in the layer cache. Locally, `docker-compose.yml` passes `SECURITY_REFRESH` from your shell: `scripts/sandbox.py` (and so the `e2e` job) sets it to today; for the real app, set it before building (see the quick start; `docker compose up -d --build` keeps the volumes).
 - **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly PRs for uv, npm, GitHub Actions and Docker base images; minor and patch updates are grouped into one PR per ecosystem.
 - Read a failure from the terminal: `gh pr checks`, then `gh run view --log-failed`.
