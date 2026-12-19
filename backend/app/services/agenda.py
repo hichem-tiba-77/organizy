@@ -9,7 +9,7 @@ Archived spaces' routine and suggestions are hidden; pins into them still show
 from collections import defaultdict
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.clock import Clock
@@ -204,6 +204,21 @@ def overview(db: Session, start: date, days: int) -> list[dict]:
     for pin in db.scalars(query):
         pins[pin.date].append(pin_service.is_done(pin))
     people = _people_with_birthdays(db)
+    # Open tasks due each day (same rules as suggestions_on, pinned or not):
+    # the day chips show a dot for them.
+    due_query = (
+        select(Task.due_date, func.count())
+        .join(Space, Space.id == Task.space_id)
+        .where(
+            Task.due_date >= start,
+            Task.due_date <= end,
+            Task.status != "done",
+            Task.is_recurring.is_(False),
+            Space.archived_at.is_(None),
+        )
+        .group_by(Task.due_date)
+    )
+    due = dict(db.execute(due_query).tuples().all())
 
     result = []
     for offset in range(days):
@@ -221,6 +236,7 @@ def overview(db: Session, start: date, days: int) -> list[dict]:
                 "routine_done": sum(1 for r in routine.get(day, []) if r["done"]),
                 "pins": len(pins[day]),
                 "pins_done": sum(pins[day]),
+                "due": due.get(day, 0),
             }
         )
     return result

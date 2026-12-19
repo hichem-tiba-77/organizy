@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   birthdayLabel,
   contactLinks,
+  contactsInOrder,
   jobYears,
   matchPerson,
   missingCountryCode,
@@ -281,5 +282,54 @@ describe("tagsForCard (user test 5)", () => {
 
   it("no filter keeps the order", () => {
     expect(tagsForCard(tags, {})).toEqual(tags);
+  });
+});
+
+describe("contactsInOrder (Contacts section)", () => {
+  const c = (kind: string, value: string, is_main = false) => ({
+    kind,
+    value,
+    is_main,
+  });
+
+  it("phones come before emails, whatever order they were added in", () => {
+    const list = [
+      c("email", "lee@example.com", true),
+      c("phone", "+213 555 000 001", true),
+      c("instagram", "lee.example"),
+      c("phone", "+213 555 000 002"),
+    ];
+    expect(contactsInOrder(list).map((x) => x.value)).toEqual([
+      "+213 555 000 001",
+      "+213 555 000 002",
+      "lee@example.com",
+      "lee.example",
+    ]);
+  });
+
+  it("profiles of different kinds don't swap over a main flag", () => {
+    const list = [
+      c("linkedin", "lee-1"),
+      c("instagram", "lee.example"),
+      c("linkedin", "lee-2", true),
+    ];
+    expect(contactsInOrder(list).map((x) => x.value)).toEqual([
+      "lee-2",
+      "lee-1",
+      "lee.example",
+    ]);
+  });
+
+  it("the main one leads its kind; the rest keep their order", () => {
+    const list = [
+      c("phone", "+213 555 000 001"),
+      c("phone", "+213 555 000 002"),
+      c("phone", "+213 555 000 003", true),
+    ];
+    expect(contactsInOrder(list).map((x) => x.value)).toEqual([
+      "+213 555 000 003",
+      "+213 555 000 001",
+      "+213 555 000 002",
+    ]);
   });
 });

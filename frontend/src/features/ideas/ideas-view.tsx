@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  ArrowLeft,
   ArchiveRestore,
   ArrowRightLeft,
   Check,
@@ -689,6 +690,17 @@ export function IdeasView() {
 
   return (
     <Page className="max-w-4xl">
+      {/* Phone: Ideas opens from the Spaces tab (which stays highlighted), so
+          the way back says so (user test polish). Desktop has the sidebar. */}
+      <Button
+        variant="ghost"
+        asChild
+        className="-mt-2 mb-1 -ml-3 text-muted-text lg:hidden"
+      >
+        <Link href="/spaces">
+          <ArrowLeft /> Spaces
+        </Link>
+      </Button>
       <PageHeader
         title="Ideas"
         subtitle={

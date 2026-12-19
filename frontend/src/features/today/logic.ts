@@ -2,7 +2,14 @@
 // Which pins are done, which routine items fall on a day and what is "today"
 // all come from the server; these only mirror a change until it answers.
 import type { Agenda, DayOverview, Pin, Plan, Task } from "@/lib/api";
-import { addDays, formatTime, parseISODate } from "@/lib/dates";
+import {
+  addDays,
+  formatDayMonthLong,
+  formatLongDate,
+  formatTime,
+  formatWeekday,
+  parseISODate,
+} from "@/lib/dates";
 
 const weekday = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
@@ -92,8 +99,9 @@ export function dayState(
   o: DayOverview | undefined,
 ): "empty" | "busy" | "done" {
   if (!o) return "empty";
-  if (o.pins > 0 && o.pins_done === o.pins) return "done";
-  return o.pins + o.events + o.birthdays > 0 ? "busy" : "empty";
+  // An open task due that day keeps it busy, pinned or not.
+  if (o.pins > 0 && o.pins_done === o.pins && o.due === 0) return "done";
+  return o.pins + o.events + o.birthdays + o.due > 0 ? "busy" : "empty";
 }
 
 const PLAN_LABELS: [keyof Plan, string][] = [
@@ -133,4 +141,16 @@ export function pinDoneMessage(pin: Pin): string {
   const open = pin.open_steps;
   if (open <= 0) return "Done";
   return `Task done · ${open} ${open === 1 ? "step" : "steps"} still open`;
+}
+
+/**
+ * The Today page heading. Today and Tomorrow keep the full date below; other
+ * days are titled by their weekday, so the line below leaves it out
+ * ("Saturday" / "12 December", not "Saturday" / "Saturday 12 December").
+ */
+export function dayHeading(date: string, today: string) {
+  if (date === today) return { title: "Today", subtitle: formatLongDate(date) };
+  if (date === addDays(today, 1))
+    return { title: "Tomorrow", subtitle: formatLongDate(date) };
+  return { title: formatWeekday(date), subtitle: formatDayMonthLong(date) };
 }

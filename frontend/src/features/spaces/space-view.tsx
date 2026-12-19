@@ -359,6 +359,9 @@ export function SpaceView({ id }: { id: string }) {
           <div className="min-w-0 flex-1">
             <h1 className="text-title font-semibold tracking-tight lg:text-title-lg">
               <InlineText
+                // At most 2 lines beside the ring (user test polish).
+                className="line-clamp-2 break-words"
+                inputClassName="line-clamp-none"
                 value={s.name}
                 label="Space name"
                 maxLength={60}

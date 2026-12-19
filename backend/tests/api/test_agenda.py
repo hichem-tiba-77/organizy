@@ -183,9 +183,38 @@ def test_overview_counts_per_day(logged_in: TestClient, db_session):
         "routine_done": 0,
         "pins": 2,
         "pins_done": 1,
+        "due": 0,
     }
     assert days[1]["birthdays"] == 1
     assert days[1]["pins"] == 0
+
+
+def test_overview_counts_open_tasks_due_each_day(logged_in: TestClient, db_session):
+    """The day chips get a dot for a day with a due task (user test polish)."""
+    space = make_space(db_session)
+    archived = make_space(db_session, "Old", archived=True)
+    tomorrow = date(2026, 12, 11)
+    make_task(db_session, space, "Poster", due_date=tomorrow)
+    make_task(db_session, space, "Room", due_date=tomorrow, status="in_progress")
+    make_task(db_session, space, "Done one", due_date=tomorrow, status="done")
+    make_task(db_session, archived, "Hidden", due_date=tomorrow)
+    # Pinned or not, an open due task counts (the dot means "something due").
+    make_pin(
+        db_session,
+        task=make_task(db_session, space, "Pinned", due_date=tomorrow),
+        on=tomorrow,
+    )
+    # Recurring templates have no due date (a CHECK forbids it).
+    make_recurring(db_session, space, "Daily")
+    # Past the last day asked for: not counted.
+    make_task(db_session, space, "Later", due_date=date(2026, 12, 12))
+    db_session.flush()
+
+    response = logged_in.get(
+        "/api/agenda/overview", params={"start": DAY.isoformat(), "days": 2}
+    )
+
+    assert [d["due"] for d in response.json()] == [0, 3]
 
 
 def test_overview_days_are_limited(logged_in: TestClient):

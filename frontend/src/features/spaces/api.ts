@@ -42,9 +42,19 @@ export function useSpace(id: string) {
   });
 }
 
-/** Refresh every view that lists spaces or departments. */
+/**
+ * Refresh every view that lists spaces or departments. Today and its day
+ * chips too: an archived space's tasks leave them.
+ */
 export function invalidateSpaces(queryClient: QueryClient) {
-  for (const key of [qk.spacesAll, qk.spaceAll, qk.dashboardAll, qk.tasksAll]) {
+  for (const key of [
+    qk.spacesAll,
+    qk.spaceAll,
+    qk.dashboardAll,
+    qk.tasksAll,
+    qk.agendaAll,
+    qk.overviewAll,
+  ]) {
     void queryClient.invalidateQueries({ queryKey: key });
   }
 }
@@ -236,7 +246,12 @@ export function useDeleteSpace(id: string) {
     onSettled: () => {
       // Its own filtered dashboard would 404 (and toast) too: stale, not refetched.
       const own = qk.dashboard(id);
-      for (const key of [qk.spacesAll, qk.ideasAll, qk.agendaAll]) {
+      for (const key of [
+        qk.spacesAll,
+        qk.ideasAll,
+        qk.agendaAll,
+        qk.overviewAll,
+      ]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
       void queryClient.invalidateQueries({
