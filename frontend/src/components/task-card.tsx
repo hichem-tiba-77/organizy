@@ -62,7 +62,10 @@ export function TaskCard({
       >
         <span className="flex items-start gap-2">
           <span
-            className={cn("min-w-0 flex-1 font-medium", done && "line-through")}
+            className={cn(
+              "min-w-0 flex-1 font-medium break-words",
+              done && "line-through",
+            )}
           >
             {task.title}
           </span>

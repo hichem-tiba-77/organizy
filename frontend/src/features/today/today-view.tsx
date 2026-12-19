@@ -65,12 +65,7 @@ import {
   type RoutineItem,
   type Task,
 } from "@/lib/api";
-import {
-  addDays,
-  formatLongDate,
-  formatTime,
-  formatWeekday,
-} from "@/lib/dates";
+import { addDays, formatLongDate, formatTime } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
 import { useOpenPanel } from "@/lib/panel";
 import { spaceStyle } from "@/lib/spaces";
@@ -89,7 +84,13 @@ import {
   useSetOccurrence,
   useSetPinDone,
 } from "./api";
-import { dayChips, dayState, eventTimeRange, pinDoneMessage } from "./logic";
+import {
+  dayChips,
+  dayHeading,
+  dayState,
+  eventTimeRange,
+  pinDoneMessage,
+} from "./logic";
 import { PlanSheet } from "./plan-sheet";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -301,12 +302,13 @@ function Timeline({
             <button
               type="button"
               onClick={() => onEdit(e)}
-              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              // items-start: time and dot stay on a 2-line title's first line.
+              className="flex min-h-14 w-full items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              <span className="w-12 text-meta font-semibold text-primary tabular-nums">
+              <span className="mt-0.5 w-12 text-meta font-semibold text-primary tabular-nums">
                 {eventTimeRange(e.start_time, null)}
               </span>
-              <span className="relative z-10 grid size-5 place-items-center rounded-full bg-surface">
+              <span className="relative z-10 mt-0.5 grid size-5 place-items-center rounded-full bg-surface">
                 <span
                   style={space ? spaceStyle(space.color) : undefined}
                   className={cn(
@@ -317,7 +319,9 @@ function Timeline({
                 />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{e.title}</span>
+                <span className="line-clamp-2 font-medium break-words">
+                  {e.title}
+                </span>
                 {(e.end_time || e.location || space) && (
                   <span className="flex items-center gap-1.5 text-meta text-muted-text">
                     {e.end_time && (
@@ -332,7 +336,9 @@ function Timeline({
                       </span>
                     )}
                     {space && (
-                      <span className="shrink-0 truncate">{space.name}</span>
+                      // min-w-0, not shrink-0: a long space name is cut, not
+                      // pushed past the screen edge.
+                      <span className="min-w-0 truncate">{space.name}</span>
                     )}
                   </span>
                 )}
@@ -386,7 +392,7 @@ function RoutineList({
             <span className="flex min-w-0 items-center gap-2">
               <span
                 className={cn(
-                  "truncate",
+                  "line-clamp-2 break-words",
                   r.done && "text-muted-text line-through",
                 )}
               >
@@ -617,7 +623,9 @@ function DueTray({
               color={spaces.get(t.space_id)?.color}
               label={spaces.get(t.space_id)?.name}
             />
-            <span className="min-w-0 flex-1 truncate">{t.title}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 break-words">
+              {t.title}
+            </span>
             <Button
               variant="ghost"
               className="h-12 gap-1.5 text-primary lg:h-9"
@@ -984,18 +992,13 @@ export function TodayView() {
 
   if (!today || !date) return <TodaySkeleton />;
 
-  const title =
-    date === today
-      ? "Today"
-      : date === addDays(today, 1)
-        ? "Tomorrow"
-        : formatWeekday(date);
+  const { title, subtitle } = dayHeading(date, today);
 
   return (
     <Page className="max-w-2xl">
       <PageHeader
         title={title}
-        subtitle={formatLongDate(date)}
+        subtitle={subtitle}
         actions={
           <Button
             variant="outline"

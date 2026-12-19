@@ -44,7 +44,9 @@ export function Page({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-5xl px-4 pt-5 pb-8 lg:px-8 lg:pt-8",
+        // Phone: pb-24 leaves room so a toast (it sits above the bottom bar)
+        // doesn't cover the last card or button (user test polish).
+        "mx-auto w-full max-w-5xl px-4 pt-5 pb-24 lg:px-8 lg:pt-8 lg:pb-8",
         className,
       )}
     >

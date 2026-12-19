@@ -1204,6 +1204,8 @@ export interface components {
             pins: number;
             /** Pins Done */
             pins_done: number;
+            /** Due */
+            due: number;
         };
         /** DepartmentCreate */
         DepartmentCreate: {

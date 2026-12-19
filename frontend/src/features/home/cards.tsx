@@ -347,7 +347,7 @@ export function TodayPreviewCard({ preview }: { preview: TodayPreview }) {
           />
           <span
             className={cn(
-              "min-w-0 flex-1 truncate",
+              "line-clamp-2 min-w-0 flex-1 break-words",
               p.done && "text-muted-text line-through",
             )}
           >

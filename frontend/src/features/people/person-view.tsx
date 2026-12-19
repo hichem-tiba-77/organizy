@@ -110,6 +110,7 @@ import {
   profileHref,
   profileText,
   relationLabel,
+  contactsInOrder,
   workLine,
   type ContactDraft,
 } from "./logic";
@@ -1340,7 +1341,8 @@ function EditSheet({
       {editing === "about" && <AboutForm person={person} onDone={saved} />}
       {editing === "contacts" && (
         <ListForm<ContactDraft>
-          initial={person.contacts.map((c) => ({
+          // Same order as the Contacts section (phones first).
+          initial={contactsInOrder(person.contacts).map((c) => ({
             kind: c.kind,
             label: c.label,
             value: c.value,
@@ -1584,7 +1586,7 @@ export function PersonView({ id }: { id: string }) {
                 <p className={muted}>No phone or email yet.</p>
               ) : (
                 <ul className="flex flex-col">
-                  {person.contacts.map((c, i) => (
+                  {contactsInOrder(person.contacts).map((c, i) => (
                     <li key={i}>
                       <ContactRow
                         contact={c}

@@ -32,6 +32,7 @@ const weekdayLong = fmt({ weekday: "long" });
 const dayMonth = fmt({ day: "numeric", month: "short" });
 const dayMonthYear = fmt({ day: "numeric", month: "short", year: "numeric" });
 const longDate = fmt({ weekday: "long", day: "numeric", month: "long" });
+const dayMonthLong = fmt({ day: "numeric", month: "long" });
 
 export const formatWeekdayShort = (iso: string) =>
   weekdayShort.format(parseISODate(iso));
@@ -40,6 +41,10 @@ export const formatWeekday = (iso: string) =>
 /** "Thursday 10 December" */
 export const formatLongDate = (iso: string) =>
   longDate.format(parseISODate(iso));
+
+/** "10 December" (for a heading that already names the weekday). */
+export const formatDayMonthLong = (iso: string) =>
+  dayMonthLong.format(parseISODate(iso));
 
 /** "3 Dec", or "3 Dec 2027" when not in `today`'s year. */
 export function formatShortDate(iso: string, today: string): string {

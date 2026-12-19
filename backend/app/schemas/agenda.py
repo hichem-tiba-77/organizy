@@ -158,3 +158,5 @@ class DayOverview(BaseModel):
     routine_done: int
     pins: int
     pins_done: int
+    # Open tasks due that day (not recurring, not in an archived space).
+    due: int

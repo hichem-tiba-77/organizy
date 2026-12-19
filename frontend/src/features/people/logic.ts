@@ -234,6 +234,33 @@ export function jobYears({ start_year, end_year, is_current }: Years): string {
   return "";
 }
 
+const CONTACT_KIND_ORDER = ["phone", "email"];
+
+/**
+ * Contacts for display: phones, then emails, then profiles, the main one
+ * first in its kind; otherwise in the order they were added (a new phone no
+ * longer lands under the email, user test polish).
+ */
+export function contactsInOrder<T extends { kind: string; is_main: boolean }>(
+  contacts: T[],
+): T[] {
+  // Other kinds keep the place where their first entry was added.
+  const rank = (k: string) => {
+    const i = CONTACT_KIND_ORDER.indexOf(k);
+    if (i !== -1) return i;
+    return CONTACT_KIND_ORDER.length + contacts.findIndex((c) => c.kind === k);
+  };
+  return contacts
+    .map((contact, index) => ({ contact, index }))
+    .sort(
+      (a, b) =>
+        rank(a.contact.kind) - rank(b.contact.kind) ||
+        Number(b.contact.is_main) - Number(a.contact.is_main) ||
+        a.index - b.index,
+    )
+    .map((x) => x.contact);
+}
+
 /** "Engineer at Example Labs", or just the company. */
 export const workLine = (w: { company: string; role?: string | null }) =>
   w.role ? `${w.role} at ${w.company}` : w.company;

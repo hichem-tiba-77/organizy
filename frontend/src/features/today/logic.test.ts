@@ -4,6 +4,7 @@ import type { Agenda, DayOverview, Pin, Plan, Task } from "@/lib/api";
 
 import {
   dayChips,
+  dayHeading,
   dayState,
   eventTimeRange,
   filterPlan,
@@ -138,6 +139,7 @@ describe("dayState (the dot on a day chip)", () => {
     routine_done: 0,
     pins: 0,
     pins_done: 0,
+    due: 0,
     ...over,
   });
   it("a daily routine alone doesn't mark every day busy", () => {
@@ -147,6 +149,12 @@ describe("dayState (the dot on a day chip)", () => {
     expect(dayState(day({ pins: 2, pins_done: 1 }))).toBe("busy");
     expect(dayState(day({ events: 1 }))).toBe("busy");
     expect(dayState(day({ birthdays: 1 }))).toBe("busy");
+  });
+  it("an open task due that day makes it busy (user test polish)", () => {
+    expect(dayState(day({ due: 1 }))).toBe("busy");
+  });
+  it("not done while a due task is still open, even with all pins checked", () => {
+    expect(dayState(day({ pins: 1, pins_done: 1, due: 1 }))).toBe("busy");
   });
   it("done when every pin is checked, whatever the routine", () => {
     expect(dayState(day({ pins: 2, pins_done: 2, routine: 1 }))).toBe("done");
@@ -193,5 +201,22 @@ describe("pinDoneMessage (user test 6)", () => {
     expect(pinDoneMessage(pin("a", { open_steps: 2 }))).toBe(
       "Task done · 2 steps still open",
     );
+  });
+});
+
+describe("dayHeading (Today page title)", () => {
+  const today = "2026-12-10"; // a Thursday
+  it("today and tomorrow keep the full date below", () => {
+    expect(dayHeading(today, today)).toEqual({
+      title: "Today",
+      subtitle: "Thursday 10 December",
+    });
+    expect(dayHeading("2026-12-11", today).title).toBe("Tomorrow");
+  });
+  it("a later day names its weekday once (user test polish)", () => {
+    expect(dayHeading("2026-12-12", today)).toEqual({
+      title: "Saturday",
+      subtitle: "12 December",
+    });
   });
 });

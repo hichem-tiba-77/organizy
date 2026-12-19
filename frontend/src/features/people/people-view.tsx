@@ -30,6 +30,7 @@ import type { PersonCard } from "@/lib/api";
 import { daysBetween, formatAgo } from "@/lib/dates";
 import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
+import { InstagramIcon } from "@/components/brand-icons";
 
 import { useCreatePerson, usePeople, useTagSuggestions } from "./api";
 import {
@@ -264,19 +265,23 @@ function ContactButton({
   href,
   label,
   icon: Icon,
+  className,
 }: {
-  href: string | null;
+  href: string;
   label: string;
-  icon: typeof Phone;
+  icon: typeof Phone | typeof InstagramIcon;
+  className?: string;
 }) {
-  if (!href) return null;
   return (
     <a
       href={href}
       aria-label={label}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
-      className="grid size-12 place-items-center rounded-full text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-10"
+      className={cn(
+        "grid size-12 place-items-center rounded-full text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-10",
+        className,
+      )}
     >
       <Icon className="size-5" aria-hidden />
     </a>
@@ -296,6 +301,19 @@ function PersonCardView({
   const spaces = useSpaceMap();
   const links = contactLinks(person);
   const name = person.nickname || person.full_name;
+  // Instagram before email: it's how most of the book is reached (user test).
+  const actions = (
+    [
+      { href: links.call, label: `Call ${name}`, icon: Phone },
+      { href: links.whatsapp, label: `WhatsApp ${name}`, icon: MessageCircle },
+      {
+        href: links.instagram,
+        label: `Instagram ${name}`,
+        icon: InstagramIcon,
+      },
+      { href: links.email, label: `Email ${name}`, icon: Mail },
+    ] as const
+  ).flatMap((a) => (a.href ? [{ ...a, href: a.href }] : []));
   const soon =
     person.birthday && today ? birthdayLabel(person.birthday, today) : null;
   // Within a week: stands out (Home shows the same window).
@@ -325,8 +343,14 @@ function PersonCardView({
             {person.work && (
               <span className="flex items-center gap-1 text-meta text-muted-text">
                 <Briefcase className="size-3 shrink-0" aria-hidden />
-                <span className="min-w-0 truncate">
-                  {workLine(person.work)}
+                {/* Company first: it's what tells people apart, so when room is
+                    short the role is what gets cut (user test polish). */}
+                <span
+                  className="min-w-0 truncate"
+                  title={workLine(person.work)}
+                >
+                  {person.work.company}
+                  {person.work.role ? ` · ${person.work.role}` : ""}
                 </span>
               </span>
             )}
@@ -346,21 +370,15 @@ function PersonCardView({
           </span>
         </Link>
         <div className="flex shrink-0 items-center pr-1">
-          <ContactButton
-            href={links.call}
-            label={`Call ${name}`}
-            icon={Phone}
-          />
-          <ContactButton
-            href={links.whatsapp}
-            label={`WhatsApp ${name}`}
-            icon={MessageCircle}
-          />
-          <ContactButton
-            href={links.email}
-            label={`Email ${name}`}
-            icon={Mail}
-          />
+          {actions.map((a, i) => (
+            <ContactButton
+              key={a.label}
+              {...a}
+              // 3 at most: phone and the 3-column desktop grid are both
+              // narrow, and the name needs the room (email is on the page).
+              className={cn(i >= 3 && "hidden")}
+            />
+          ))}
         </div>
       </div>
       {(soon || person.last_contacted || person.tags.length > 0) && (
