@@ -54,6 +54,22 @@ def test_pin_a_step_shows_its_parent_task(logged_in: TestClient, db_session):
     assert body["task_title"] == "English Coffee"
 
 
+def test_a_task_pin_counts_its_open_steps(logged_in: TestClient, db_session):
+    """User test 6: checking a task pin finishes the whole task (spec), so
+    Today can warn "2 steps still open". Step pins have none of their own."""
+    space = make_space(db_session)
+    task = make_task(db_session, space, "English Coffee")
+    poster = make_step(db_session, task, "Poster", done=True)
+    make_step(db_session, task, "Room", position=1)
+    make_step(db_session, task, "Recap", position=2)
+    make_pin(db_session, task=task)
+    make_pin(db_session, step=poster)
+
+    pins = logged_in.get("/api/agenda", params={"date": DAY}).json()["pins"]
+
+    assert [(p["kind"], p["open_steps"]) for p in pins] == [("task", 2), ("step", 0)]
+
+
 def test_pins_go_to_the_end_of_their_day(logged_in: TestClient, db_session):
     space = make_space(db_session)
     make_pin(db_session, task=make_task(db_session, space, "A"), position=4)

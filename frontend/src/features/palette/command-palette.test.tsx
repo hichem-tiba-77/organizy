@@ -304,6 +304,64 @@ describe("CommandPalette search", () => {
       body: { title: "Buy chairs", space_id: "s-horizon", due_date: null },
     });
   });
+
+  it("'New idea' saves at once: one Enter (user test 11)", async () => {
+    vi.mocked(api.POST).mockResolvedValue(
+      ok({ id: "i-new", text: "Buy chairs" }) as never,
+    );
+    const { user, input } = await openPalette();
+    await user.type(input, "Buy chairs");
+    await screen.findByRole("group", { name: "Add instead" });
+
+    // A click runs the same onSelect as Enter on the highlighted row.
+    await user.click(
+      screen.getByRole("option", { name: "New idea “Buy chairs”" }),
+    );
+
+    await waitFor(() =>
+      expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
+        body: { text: "Buy chairs", space_id: null },
+      }),
+    );
+  });
+
+  it("'New idea' reads #space instead of saving it as text", async () => {
+    vi.mocked(api.POST).mockResolvedValue(
+      ok({ id: "i-new", text: "Buy chairs" }) as never,
+    );
+    const { user, input } = await openPalette();
+    await user.type(input, "Buy chairs #horizon");
+    await screen.findByRole("group", { name: "Add instead" });
+
+    await user.click(
+      screen.getByRole("option", { name: "New idea “Buy chairs #horizon”" }),
+    );
+
+    await waitFor(() =>
+      expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
+        body: { text: "Buy chairs", space_id: "s-horizon" },
+      }),
+    );
+  });
+
+  it("'New idea' keeps an unknown #word as text, like 'i …'", async () => {
+    vi.mocked(api.POST).mockResolvedValue(
+      ok({ id: "i-new", text: "Buy chairs #nowhere" }) as never,
+    );
+    const { user, input } = await openPalette();
+    await user.type(input, "Buy chairs #nowhere");
+    await screen.findByRole("group", { name: "Add instead" });
+
+    await user.click(
+      screen.getByRole("option", { name: "New idea “Buy chairs #nowhere”" }),
+    );
+
+    await waitFor(() =>
+      expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
+        body: { text: "Buy chairs #nowhere", space_id: null },
+      }),
+    );
+  });
 });
 
 // --- Quick add -------------------------------------------------------------------

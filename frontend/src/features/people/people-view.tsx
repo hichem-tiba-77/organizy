@@ -47,6 +47,7 @@ import {
   type PeopleFilter,
   peopleFilterFromParams,
   type PeopleSort,
+  tagsForCard,
   workLine,
 } from "./logic";
 
@@ -77,6 +78,7 @@ function TagFilter({ filter }: { filter: PeopleFilter }) {
   const suggestions = useTagSuggestions(undefined).data ?? [];
   const value = filter.tag ? `${filter.tag_kind ?? ""}:${filter.tag}` : "";
   const known = suggestions.some((t) => `${t.kind}:${t.value}` === value);
+  const kindTitle = TAG_KINDS.find((k) => k.kind === filter.tag_kind)?.title;
   return (
     <Select
       aria-label="Filter by tag"
@@ -96,17 +98,31 @@ function TagFilter({ filter }: { filter: PeopleFilter }) {
       )}
     >
       <option value="">Any tag</option>
-      {value && !known && <option value={value}>{filter.tag}</option>}
+      {value && !known && (
+        // A tag from the link that nobody has any more: still name its kind.
+        <option value={value}>
+          {kindTitle ? `${kindTitle}: ` : ""}
+          {filter.tag}
+        </option>
+      )}
       {TAG_KINDS.map((k) => {
         const tags = suggestions.filter((t) => t.kind === k.kind);
         return (
           tags.length > 0 && (
             <optgroup key={k.kind} label={k.title}>
-              {tags.map((t) => (
-                <option key={t.value} value={`${t.kind}:${t.value}`}>
-                  {t.value} ({t.count})
-                </option>
-              ))}
+              {tags.map((t) => {
+                const v = `${t.kind}:${t.value}`;
+                // Picked, the closed select shows only this text: say which
+                // kind it is ("Olives" can be a like and a dislike).
+                return (
+                  <option key={t.value} value={v}>
+                    {/* The closed select is narrow: kind + name, no count. */}
+                    {v === value
+                      ? `${k.title}: ${t.value}`
+                      : `${t.value} (${t.count})`}
+                  </option>
+                );
+              })}
             </optgroup>
           )
         );
@@ -270,10 +286,13 @@ function ContactButton({
 function PersonCardView({
   person,
   today,
+  filter,
 }: {
   person: PersonCard;
   today: string | undefined;
+  filter: PeopleFilter;
 }) {
+  const tags = tagsForCard(person.tags, filter);
   const spaces = useSpaceMap();
   const links = contactLinks(person);
   const name = person.nickname || person.full_name;
@@ -363,7 +382,7 @@ function PersonCardView({
           )}
           {person.tags.length > 0 && (
             <ul className="mt-1 flex flex-wrap gap-1" aria-label="Tags">
-              {person.tags.slice(0, 4).map((t) => (
+              {tags.slice(0, 4).map((t) => (
                 <li key={`${t.kind}-${t.value}`}>
                   <TagChip
                     kind={t.kind}
@@ -615,7 +634,12 @@ export function PeopleView() {
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {people.data.map((p) => (
-            <PersonCardView key={p.id} person={p} today={today} />
+            <PersonCardView
+              key={p.id}
+              person={p}
+              today={today}
+              filter={filter}
+            />
           ))}
         </ul>
       )}

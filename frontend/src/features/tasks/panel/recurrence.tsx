@@ -79,7 +79,9 @@ export function RecurrenceEditor({
   pending?: boolean;
 }) {
   const weekStart = useMeta().data?.week_start;
-  const [draft, setDraft] = useState<RuleDraft>(() => draftFromRule(rule));
+  const [draft, setDraft] = useState<RuleDraft>(() =>
+    draftFromRule(rule, weekStart),
+  );
   const result = ruleFromDraft(draft);
   const saved = rule ? ruleFromDraft(draftFromRule(rule)) : null;
   const dirty =
@@ -100,7 +102,7 @@ export function RecurrenceEditor({
         {/* Preview of the new rule while editing (the pill shows the saved one). */}
         {result.ok && dirty && (
           <span className="ml-auto text-meta text-muted-text">
-            {describeRecurrence(result.rule)}
+            {describeRecurrence(result.rule, weekStart)}
           </span>
         )}
       </div>

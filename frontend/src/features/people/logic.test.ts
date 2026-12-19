@@ -14,6 +14,7 @@ import {
   RELATIONS,
   setMain,
   type ContactDraft,
+  tagsForCard,
   workLine,
 } from "./logic";
 
@@ -245,5 +246,40 @@ describe("missingCountryCode", () => {
     expect(missingCountryCode("0033 6 12 34 56 78")).toBe(false);
     expect(missingCountryCode("")).toBe(false);
     expect(missingCountryCode("  ")).toBe(false);
+  });
+});
+
+describe("tagsForCard (user test 5)", () => {
+  const tags = [
+    { kind: "hobby" as const, value: "Chess" },
+    { kind: "like" as const, value: "Coffee" },
+    { kind: "like" as const, value: "Tea" },
+    { kind: "hobby" as const, value: "Reels" },
+    { kind: "dislike" as const, value: "Olives" },
+    { kind: "like" as const, value: "Olives" },
+  ];
+
+  it("puts the filtered tag first, matching its kind", () => {
+    expect(
+      tagsForCard(tags, { tag: "olives", tag_kind: "dislike" })[0],
+    ).toEqual({ kind: "dislike", value: "Olives" });
+    expect(
+      tagsForCard(tags, { tag: "Olives", tag_kind: "like" }).slice(0, 2),
+    ).toEqual([
+      { kind: "like", value: "Olives" },
+      { kind: "hobby", value: "Chess" },
+    ]);
+  });
+
+  it("without a kind, every tag with that name comes first", () => {
+    expect(
+      tagsForCard(tags, { tag: "olives" })
+        .slice(0, 2)
+        .map((t) => t.kind),
+    ).toEqual(["dislike", "like"]);
+  });
+
+  it("no filter keeps the order", () => {
+    expect(tagsForCard(tags, {})).toEqual(tags);
   });
 });

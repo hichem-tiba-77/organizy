@@ -13,7 +13,8 @@ const m = vi.hoisted(() => ({
   add: vi.fn(),
   remove: vi.fn(),
   reorder: vi.fn(),
-  pinToday: vi.fn(),
+  toggle: vi.fn(),
+  pinned: false,
 }));
 
 // The mutation hooks are tested on their own; here we only check which
@@ -27,7 +28,13 @@ vi.mock("@/features/tasks/api", async (orig) => ({
   useReorderSteps: () => ({ mutate: m.reorder }),
 }));
 vi.mock("@/features/tasks/card-actions", () => ({
-  usePinToday: () => ({ pinToday: m.pinToday, ready: true, pending: false }),
+  // toggle reports the row's target: a wrong step id fails the test.
+  useTodayPin: (target: unknown) => ({
+    pinned: m.pinned,
+    toggle: () => m.toggle(target),
+    ready: true,
+    pending: false,
+  }),
 }));
 vi.mock("@/features/meta/api", () => ({
   useMeta: () => ({ data: undefined }),
@@ -67,7 +74,10 @@ function renderSteps(steps: Step[], onChecked = vi.fn()) {
   return { user: userEvent.setup(), onChecked };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.pinned = false;
+});
 
 describe("StepsSection step row", () => {
   it("checking a step sets it done and hands the answer to the panel", async () => {
@@ -118,8 +128,23 @@ describe("StepsSection step row", () => {
     expect(
       screen.getByRole("menuitem", { name: "Due date…" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText("On Today")).not.toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: "Pin to today" }));
-    expect(m.pinToday).toHaveBeenCalledWith({ step_id: "st-1" });
+    expect(m.toggle).toHaveBeenCalledWith({ step_id: "st-1" });
+  });
+
+  it("a step on Today says so, and the menu removes it (user test 7)", async () => {
+    m.pinned = true;
+    const { user } = renderSteps([makeStep({ done: true })]);
+
+    expect(screen.getByText("On Today")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "More for Draft the poster" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Remove from Today" }),
+    );
+    expect(m.toggle).toHaveBeenCalledWith({ step_id: "st-1" });
   });
 
   it("deleting from the menu removes the step", async () => {

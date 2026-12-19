@@ -18,8 +18,10 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  CalendarCheck,
   CalendarDays,
   CalendarPlus,
+  CalendarX,
   EllipsisVertical,
   GripVertical,
   ListChecks,
@@ -50,7 +52,7 @@ import {
   useSetStepDone,
   useUpdateStep,
 } from "@/features/tasks/api";
-import { usePinToday } from "@/features/tasks/card-actions";
+import { useTodayPin } from "@/features/tasks/card-actions";
 import { nextWeight, reorderIds } from "@/features/tasks/logic";
 import type { Step, StepMutation, TaskDetail } from "@/lib/api";
 import { qk } from "@/lib/query";
@@ -85,7 +87,7 @@ function StepRow({
     isDragging,
   } = useSortable({ id: step.id, disabled: pending });
   const [dateOpen, setDateOpen] = useState(false);
-  const pin = usePinToday();
+  const pin = useTodayPin({ step_id: step.id });
   const weight = WEIGHT_LABEL[step.weight] ?? WEIGHT_LABEL[1];
 
   return (
@@ -156,6 +158,12 @@ function StepRow({
             </button>
           </DateField>
         )}
+        {pin.pinned && (
+          // pointer-events-none: it overlaps the tap area above it.
+          <span className="pointer-events-none -mt-2 mb-1 flex items-center gap-1 text-micro font-medium text-primary lg:-mt-1">
+            <CalendarCheck className="size-3.5" aria-hidden /> On Today
+          </span>
+        )}
       </div>
       <button
         type="button"
@@ -193,13 +201,21 @@ function StepRow({
               <CalendarDays /> Remove due date
             </DropdownMenuItem>
           )}
-          {!step.done && (
+          {(pin.pinned || !step.done) && (
             <DropdownMenuItem
               className="min-h-12 lg:min-h-8"
-              disabled={!pin.ready}
-              onSelect={() => pin.pinToday({ step_id: step.id })}
+              disabled={!pin.ready || pin.pending}
+              onSelect={pin.toggle}
             >
-              <CalendarPlus /> Pin to today
+              {pin.pinned ? (
+                <>
+                  <CalendarX /> Remove from Today
+                </>
+              ) : (
+                <>
+                  <CalendarPlus /> Pin to today
+                </>
+              )}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />

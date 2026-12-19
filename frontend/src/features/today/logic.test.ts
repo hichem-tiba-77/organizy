@@ -7,6 +7,7 @@ import {
   dayState,
   eventTimeRange,
   filterPlan,
+  pinDoneMessage,
   placeBack,
   withPinDone,
   withPinOrder,
@@ -27,6 +28,7 @@ const pin = (id: string, over: Partial<Pin> = {}): Pin => ({
   space_archived: false,
   done: false,
   priority: "medium",
+  open_steps: 0,
   ...over,
 });
 
@@ -179,5 +181,17 @@ describe("filterPlan", () => {
       "Print posters",
       "Poster draft",
     ]);
+  });
+});
+
+describe("pinDoneMessage (user test 6)", () => {
+  it("says when a checked task still had open steps", () => {
+    expect(pinDoneMessage(pin("a", { open_steps: 0 }))).toBe("Done");
+    expect(pinDoneMessage(pin("a", { open_steps: 1 }))).toBe(
+      "Task done · 1 step still open",
+    );
+    expect(pinDoneMessage(pin("a", { open_steps: 2 }))).toBe(
+      "Task done · 2 steps still open",
+    );
   });
 });

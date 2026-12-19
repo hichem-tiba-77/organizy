@@ -74,6 +74,9 @@ class PinOut(BaseModel):
     space_archived: bool  # decision 16: pins into archived spaces still show
     done: bool  # derived from the target (decision 11)
     priority: Literal["low", "medium", "high"]  # the task's (a step's parent)
+    # Task pins: its unchecked steps (checking the pin finishes the whole task,
+    # so Today can say "2 steps still open"). Step pins: 0.
+    open_steps: int
 
     @classmethod
     def of(cls, pin: "Pin") -> Self:
@@ -85,6 +88,7 @@ class PinOut(BaseModel):
             assert task is not None
             kind, title, task_title = "task", task.title, None
             done = task.status == "done"
+        open_steps = 0 if step else sum(1 for s in task.steps if not s.done)
         return cls(
             id=pin.id,
             date=pin.date,
@@ -98,6 +102,7 @@ class PinOut(BaseModel):
             space_archived=task.space.archived_at is not None,
             done=done,
             priority=task.priority,
+            open_steps=open_steps,
         )
 
 
