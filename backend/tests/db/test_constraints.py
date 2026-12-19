@@ -150,3 +150,60 @@ def test_waiting_fields_only_on_waiting_tasks(db_session: Session) -> None:
             status="todo",
             waiting_on_text="Some Org",
         )
+
+
+# --- B10 (review 2026-12-14): rules the API checked, now the schema too ----------
+
+
+def _person(db_session: Session, name: str = "Ada Example") -> Person:
+    person = Person(full_name=name)
+    db_session.add(person)
+    db_session.flush()
+    return person
+
+
+def test_event_cannot_end_before_it_starts(db_session: Session) -> None:
+    ok = Event(title="Same", date=SOME_DAY, start_time=time(14), end_time=time(14))
+    db_session.add(ok)
+    db_session.flush()
+
+    db_session.add(
+        Event(title="Bad", date=SOME_DAY, start_time=time(14), end_time=time(13))
+    )
+    with pytest.raises(IntegrityError, match="end_not_before_start"):
+        db_session.flush()
+
+
+def test_family_entry_cannot_link_to_the_person_themselves(db_session: Session) -> None:
+    from app.models import PersonFamily
+
+    person = _person(db_session)
+    db_session.add(
+        PersonFamily(
+            person_id=person.id,
+            name="Ada Example",
+            relation="other",
+            linked_person_id=person.id,
+        )
+    )
+    with pytest.raises(IntegrityError, match="not_linked_to_self"):
+        db_session.flush()
+
+
+def test_idea_linked_to_a_task_must_be_converted(db_session: Session) -> None:
+    task = make_task(db_session, make_space(db_session))
+    db_session.add(Idea(text="Open idea", status="open", converted_task_id=task.id))
+    with pytest.raises(IntegrityError, match="task_link_means_converted"):
+        db_session.flush()
+
+
+def test_deleting_the_task_keeps_the_idea_converted(db_session: Session) -> None:
+    task = make_task(db_session, make_space(db_session))
+    idea = Idea(text="Idea", status="converted", converted_task_id=task.id)
+    db_session.add(idea)
+    db_session.flush()
+
+    db_session.execute(delete(Task).where(Task.id == task.id))
+    db_session.refresh(idea)
+
+    assert (idea.status, idea.converted_task_id) == ("converted", None)

@@ -1,5 +1,6 @@
 """Models and migrations must never drift apart."""
 
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
@@ -9,6 +10,11 @@ from app.core.db import Base
 from tests.migrations import alembic_config
 
 
+# Reflecting a NOT VALID check (B10 migration) gives SQLAlchemy a
+# "dialect_options" argument it can't check; the comparison is still exact.
+@pytest.mark.filterwarnings(
+    "ignore:Can't validate argument 'dialect_options':sqlalchemy.exc.SAWarning"
+)
 def test_models_match_migrations(engine: Engine) -> None:
     # Same check as `alembic check`: autogenerate against the migrated DB must
     # find nothing. Fails if a model changes without a new migration.

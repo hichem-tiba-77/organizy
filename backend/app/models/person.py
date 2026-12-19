@@ -175,6 +175,10 @@ class PersonFamily(UUIDPk, Base):
     __tablename__ = "person_family"
     __table_args__ = (
         CheckConstraint(check_in("relation", FAMILY_RELATIONS), name="relation_valid"),
+        CheckConstraint(
+            "linked_person_id IS NULL OR linked_person_id <> person_id",
+            name="not_linked_to_self",
+        ),
     )
 
     person_id: Mapped[uuid.UUID] = mapped_column(

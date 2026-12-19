@@ -15,6 +15,11 @@ class Idea(UUIDPk, Timestamps, Base):
     __tablename__ = "ideas"
     __table_args__ = (
         CheckConstraint(check_in("status", IDEA_STATUSES), name="status_valid"),
+        # One way only: deleting the task clears the link, the idea stays converted.
+        CheckConstraint(
+            "converted_task_id IS NULL OR status = 'converted'",
+            name="task_link_means_converted",
+        ),
     )
 
     text: Mapped[str]
