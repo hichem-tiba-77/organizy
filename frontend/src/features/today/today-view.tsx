@@ -336,7 +336,9 @@ function Timeline({
                       </span>
                     )}
                     {space && (
-                      <span className="shrink-0 truncate">{space.name}</span>
+                      // min-w-0, not shrink-0: a long space name is cut, not
+                      // pushed past the screen edge.
+                      <span className="min-w-0 truncate">{space.name}</span>
                     )}
                   </span>
                 )}
