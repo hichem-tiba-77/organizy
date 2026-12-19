@@ -2,6 +2,7 @@
 
 import {
   ArrowRightLeft,
+  CalendarCheck,
   CalendarPlus,
   CircleCheck,
   Repeat,
@@ -21,7 +22,7 @@ import { SpaceIcon } from "@/components/space";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToday } from "@/features/meta/api";
+import { useMeta, useToday } from "@/features/meta/api";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { useSpaceMap, useSpace } from "@/features/spaces/api";
 import {
@@ -36,7 +37,7 @@ import {
   useUpdateTask,
   type MoveTarget,
 } from "@/features/tasks/api";
-import { usePinToday } from "@/features/tasks/card-actions";
+import { useTodayPin } from "@/features/tasks/card-actions";
 import { isAutoDone, movedLabel } from "@/features/tasks/logic";
 import { ApiError, type StepMutation, type TaskDetail } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -169,6 +170,7 @@ function TaskBody({
   celebrate: () => void;
 }) {
   const today = useToday();
+  const weekStart = useMeta().data?.week_start;
   const update = useUpdateTask(task.id);
   const people = useSetTaskPeople(task.id);
   const setRule = useSetRecurrence(task.id);
@@ -267,7 +269,7 @@ function TaskBody({
           {task.is_recurring && task.recurrence ? (
             <PlainPill>
               <Repeat className="size-3.5" aria-hidden />
-              {describeRecurrence(task.recurrence)}
+              {describeRecurrence(task.recurrence, weekStart)}
             </PlainPill>
           ) : (
             canRepeat &&
@@ -296,7 +298,8 @@ function TaskBody({
 
       {task.is_recurring ? (
         <RecurrenceEditor
-          key={JSON.stringify(task.recurrence)}
+          // weekStart: the draft's default days wait for /api/meta.
+          key={`${JSON.stringify(task.recurrence)}-${weekStart}`}
           rule={task.recurrence}
           today={today}
           pending={setRule.isPending}
@@ -313,6 +316,7 @@ function TaskBody({
         />
       ) : repeating && canRepeat ? (
         <RecurrenceEditor
+          key={weekStart}
           rule={null}
           today={today}
           pending={setRule.isPending}
@@ -369,9 +373,8 @@ function TaskFooter({
 }) {
   const complete = useCompleteTask();
   const reopen = useReopenTask();
-  const pin = usePinToday();
+  const pin = useTodayPin({ task_id: task.id });
   const done = task.status === "done";
-  const pinToday = () => pin.pinToday({ task_id: task.id });
 
   return (
     <div className="flex gap-1 py-1">
@@ -407,10 +410,14 @@ function TaskFooter({
       )}
       {!task.is_recurring && (
         <FooterButton
-          icon={CalendarPlus}
-          label="Pin to today"
-          onClick={pinToday}
+          icon={pin.pinned ? CalendarCheck : CalendarPlus}
+          // The label carries the state (no aria-pressed: it would say it
+          // twice); the spoken name adds what a tap does ("state. action").
+          label={pin.pinned ? "On Today" : "Pin to today"}
+          aria-label={pin.pinned ? "On Today. Remove from Today" : undefined}
+          onClick={pin.toggle}
           disabled={!pin.ready || pin.pending}
+          className={cn(pin.pinned && "text-primary hover:text-primary")}
         />
       )}
       <FooterButton icon={ArrowRightLeft} label="Move" onClick={onMove} />

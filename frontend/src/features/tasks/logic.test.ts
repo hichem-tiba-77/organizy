@@ -157,6 +157,11 @@ describe("recurrence drafts", () => {
     });
   });
 
+  it("a new weekly rule starts on the configured work week", () => {
+    expect(draftFromRule(null, "sunday").weekdays).toEqual([7, 1, 2, 3, 4]);
+    expect(draftFromRule(null, "monday").weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+
   it("defaults a new rule to daily", () => {
     expect(ruleFromDraft(draftFromRule(null))).toEqual({
       ok: true,
@@ -263,7 +268,7 @@ describe("recurrence drafts: edge cases", () => {
     });
     expect(monthly).toEqual({
       frequency: "monthly",
-      weekdays: [1, 2, 3, 4, 5],
+      weekdays: [7, 1, 2, 3, 4], // the work week, WEEK_START default Sunday
       monthDay: 31,
       start: null,
       end: "2027-02-28",

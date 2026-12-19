@@ -124,3 +124,13 @@ export function filterPlan(
     tasks: plan[key].filter((t) => !q || fold(t.title).includes(q)),
   })).filter((g) => g.tasks.length > 0);
 }
+
+/**
+ * The toast after checking a task pin. Checking it finishes the whole task
+ * (spec), even with steps left: say so (user test 6).
+ */
+export function pinDoneMessage(pin: Pin): string {
+  const open = pin.open_steps;
+  if (open <= 0) return "Done";
+  return `Task done · ${open} ${open === 1 ? "step" : "steps"} still open`;
+}

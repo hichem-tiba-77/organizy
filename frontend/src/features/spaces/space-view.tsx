@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AddField } from "@/components/add-field";
 import { useDashboard } from "@/features/dashboard/api";
-import { useToday } from "@/features/meta/api";
+import { useMeta, useToday } from "@/features/meta/api";
 import { useCreateIdea, useIdeas } from "@/features/ideas/api";
 import { usePeople } from "@/features/people/api";
 import {
@@ -160,6 +160,7 @@ function RecurringStrip({
   tasks: Task[];
   onOpen: (id: string) => void;
 }) {
+  const weekStart = useMeta().data?.week_start;
   const recurring = tasks.filter((t) => t.is_recurring);
   if (recurring.length === 0) return null;
   return (
@@ -182,7 +183,7 @@ function RecurringStrip({
               <span className="text-meta font-medium">{t.title}</span>
               {t.recurrence && (
                 <span className="text-micro text-muted-text">
-                  {describeRecurrence(t.recurrence)}
+                  {describeRecurrence(t.recurrence, weekStart)}
                 </span>
               )}
             </span>

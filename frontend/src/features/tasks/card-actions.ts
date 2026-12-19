@@ -4,15 +4,16 @@ import { toast } from "sonner";
 
 import { useToday } from "@/features/meta/api";
 import { useCompleteTask, useReopenTask } from "@/features/tasks/api";
-import { useCreatePin, useDeletePin } from "@/features/today/api";
-import { ApiError } from "@/lib/api";
+import { useAgenda, useCreatePin, useDeletePin } from "@/features/today/api";
+import { ApiError, type Pin } from "@/lib/api";
 import { useOpenPanel } from "@/lib/panel";
 
 /** Pin a task or a step to today, with Undo (task panel, swipe actions). */
 export function usePinToday() {
   const today = useToday();
   const pin = useCreatePin();
-  const unpin = useDeletePin();
+  // With the date, Undo also drops the pin from Today's list at once.
+  const unpin = useDeletePin(today);
   const pinToday = (target: { task_id: string } | { step_id: string }) => {
     if (!today) return;
     pin.mutate(
@@ -32,6 +33,51 @@ export function usePinToday() {
     );
   };
   return { pinToday, ready: !!today, pending: pin.isPending };
+}
+
+type PinTarget = { task_id: string } | { step_id: string };
+
+/** The pin of this task (a task pin, not one of its steps) or this step. */
+export function pinOf(pins: Pin[] | undefined, target: PinTarget) {
+  return pins?.find((p) =>
+    "step_id" in target
+      ? p.step_id === target.step_id
+      : p.step_id === null && p.task_id === target.task_id,
+  );
+}
+
+/**
+ * In the task sheet: is this task or step on Today, and a toggle (pin, or
+ * remove with Undo). User test 7: "Pin to today" never showed it was pinned.
+ * Reads today's agenda (one shared query), so it is not used on list cards.
+ */
+export function useTodayPin(target: PinTarget) {
+  const today = useToday();
+  const agenda = useAgenda(today);
+  const { pinToday, ready, pending } = usePinToday();
+  const unpin = useDeletePin(today);
+  const pin = pinOf(agenda.data?.pins, target);
+  const toggle = () => {
+    if (!pin) return pinToday(target);
+    unpin.mutate(pin.id, {
+      onSuccess: () =>
+        toast.success("Removed from Today", {
+          action: {
+            label: "Undo",
+            // pinToday shows its own error (409, offline): the create
+            // mutation is silent, so a bare mutate would fail unseen.
+            onClick: () => pinToday(target),
+          },
+        }),
+    });
+  };
+  return {
+    pinned: !!pin,
+    toggle,
+    // A failed agenda counts as "not pinned": pinning only needs the date.
+    ready: ready && !agenda.isPending,
+    pending: pending || unpin.isPending,
+  };
 }
 
 /** Mark a task done from its card (swipe right), with Undo. */

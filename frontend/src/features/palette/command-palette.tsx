@@ -279,6 +279,11 @@ function PaletteBody({
       ]
     : [];
 
+  const saveIdea = (text: string, spaceId: string | null) =>
+    createIdea
+      .mutateAsync({ text, space_id: spaceId })
+      .then(() => toast.success("Idea saved"), retry);
+
   const submit = (taskId?: string) => {
     if (!add || !add.title || errors.length > 0 || !today) return;
     if (add.kind === "step" && !taskId) return;
@@ -330,9 +335,7 @@ function PaletteBody({
           }, retry);
         return;
       case "idea":
-        createIdea
-          .mutateAsync({ text: title, space_id: add.spaceId ?? null })
-          .then(() => toast.success("Idea saved"), retry);
+        saveIdea(title, add.spaceId ?? null);
         return;
       case "person":
         createPerson.mutateAsync({ full_name: title }).then((person) => {
@@ -628,7 +631,20 @@ function PaletteBody({
               <Item
                 value="as-idea"
                 icon={Lightbulb}
-                onSelect={() => setValue(`i ${value.trim()} `)}
+                // Nothing else to fill in for an idea: save at once (one
+                // Enter, user test 11). A task still opens its preview.
+                // "#space" is read like in "i …"; an unclear one (or no
+                // today yet) falls back to the "i …" preview with its error.
+                onSelect={() => {
+                  const text = value.trim();
+                  const q = today
+                    ? parseQuickAdd("idea", text, { spaces, today, people })
+                    : null;
+                  if (!q || !q.title || q.errors.length > 0)
+                    return setValue(`i ${text} `);
+                  onDone();
+                  saveIdea(q.title, q.spaceId ?? null);
+                }}
               >
                 New idea “{typed}”
               </Item>

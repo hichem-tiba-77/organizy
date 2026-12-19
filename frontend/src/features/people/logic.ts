@@ -246,3 +246,19 @@ export function missingCountryCode(value: string): boolean {
   const v = value.trim();
   return /\d/.test(v) && !/^(\+|00)/.test(v);
 }
+
+/**
+ * A card's tags with the one being filtered on first, so it never hides behind
+ * "+1" (user test 5). Same match as the server: kind if given, any case.
+ */
+export function tagsForCard(
+  tags: PersonCard["tags"],
+  filter: Pick<PeopleFilter, "tag" | "tag_kind">,
+): PersonCard["tags"] {
+  const tag = filter.tag?.toLowerCase();
+  if (!tag) return tags;
+  const hit = (t: PersonCard["tags"][number]) =>
+    t.value.toLowerCase() === tag &&
+    (!filter.tag_kind || t.kind === filter.tag_kind);
+  return [...tags.filter(hit), ...tags.filter((t) => !hit(t))];
+}

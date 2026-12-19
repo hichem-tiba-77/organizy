@@ -89,7 +89,7 @@ import {
   useSetOccurrence,
   useSetPinDone,
 } from "./api";
-import { dayChips, dayState, eventTimeRange } from "./logic";
+import { dayChips, dayState, eventTimeRange, pinDoneMessage } from "./logic";
 import { PlanSheet } from "./plan-sheet";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -705,7 +705,7 @@ function DayBody({
           // Task pins only: unchecking a step never reopens a task that the
           // check auto-completed, so a step's Undo would undo only half.
           if (!done || pin.kind !== "task") return;
-          toast.success("Done", {
+          toast.success(pinDoneMessage(pin), {
             action: {
               label: "Undo",
               onClick: () => setPinDone.mutate({ pinId: pin.id, done: false }),

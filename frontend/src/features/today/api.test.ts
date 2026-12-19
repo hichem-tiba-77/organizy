@@ -47,6 +47,7 @@ const pin = (id: string, over: Partial<Pin> = {}): Pin => ({
   space_archived: false,
   done: false,
   priority: "medium",
+  open_steps: 0,
   ...over,
 });
 

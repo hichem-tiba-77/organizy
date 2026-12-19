@@ -27,6 +27,7 @@ def pin_query():
         select(Pin)
         .options(
             selectinload(Pin.task).selectinload(Task.space),
+            selectinload(Pin.task).selectinload(Task.steps),  # PinOut.open_steps
             selectinload(Pin.step).selectinload(Step.task).selectinload(Task.space),
         )
         .execution_options(populate_existing=True)

@@ -1845,6 +1845,8 @@ export interface components {
              * @enum {string}
              */
             priority: "low" | "medium" | "high";
+            /** Open Steps */
+            open_steps: number;
         };
         /** PinUpdate */
         PinUpdate: {

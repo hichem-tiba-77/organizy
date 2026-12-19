@@ -9,6 +9,7 @@ import type {
   TaskDetail,
   TaskStatus,
 } from "@/lib/api";
+import { workWeek } from "@/lib/recurrence";
 
 /** S -> M -> L -> S (tap the weight chip to cycle). */
 export function nextWeight(weight: number): 1 | 2 | 3 {
@@ -154,15 +155,21 @@ type RuleLike = {
   end_date: string | null;
 };
 
-/** Editor state for a rule (a new rule starts as daily, Mon-Fri, day 1 ready to pick). */
-export function draftFromRule(rule: RuleLike | null): RuleDraft {
+/**
+ * Editor state for a rule. A new rule starts as daily, with the work week
+ * (WEEK_START, user test 9) and day 1 ready if you switch to weekly/monthly.
+ */
+export function draftFromRule(
+  rule: RuleLike | null,
+  weekStart?: string,
+): RuleDraft {
   const frequency: Frequency =
     rule?.frequency === "weekly" || rule?.frequency === "monthly"
       ? rule.frequency
       : "daily";
   return {
     frequency,
-    weekdays: rule?.weekdays.length ? [...rule.weekdays] : [1, 2, 3, 4, 5],
+    weekdays: rule?.weekdays.length ? [...rule.weekdays] : workWeek(weekStart),
     monthDay: rule?.month_day ?? 1,
     start: rule?.start_date ?? null,
     end: rule?.end_date ?? null,
