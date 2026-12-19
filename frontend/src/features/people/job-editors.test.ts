@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { jobDraftOf, jobsFromDrafts, type JobDraft } from "./editors";
+import { jobDraftOf, jobsFromDrafts, type JobDraft } from "./job-editors";
 
 const draft = (over: Partial<JobDraft>): JobDraft => ({
   company: "Example Labs",
