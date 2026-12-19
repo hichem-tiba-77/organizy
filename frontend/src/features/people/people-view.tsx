@@ -33,11 +33,10 @@ import { cn } from "@/lib/utils";
 import { InstagramIcon } from "@/components/brand-icons";
 
 import { useCreatePerson, usePeople, useTagSuggestions } from "./api";
+import { fieldLabel, Select } from "./editor-parts";
 import {
   BirthdayFields,
   birthdayFromDraft,
-  fieldLabel,
-  Select,
   SpacesToggle,
   TAG_KINDS,
   type BirthdayDraft,
