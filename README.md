@@ -117,7 +117,8 @@ Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.g
 
 ```mermaid
 flowchart LR
-  push[PR or push to main] --> backend & frontend
+  push[PR or push to main] --> changes
+  changes["changes<br/>which parts changed?<br/>(dorny/paths-filter)"] --> backend & frontend
   backend["backend<br/>uv sync --locked · ruff · black · pytest<br/>(Postgres 17 service)"] --> docker
   frontend["frontend<br/>npm ci · eslint · tsc · vitest · prettier<br/>API types up to date"] --> docker
   docker["docker<br/>build both images<br/>(buildx + GHA cache)<br/>main: push to ghcr.io"]
@@ -126,6 +127,7 @@ flowchart LR
   e2e["e2e<br/>sandbox stack · Playwright<br/>phone + desktop · axe"]
 ```
 
+- **Only what changed runs (PRs).** The `changes` job lists the PR's files and each job runs only if its part changed: a docs-only PR skips everything (about 30 s instead of about 6 min), a frontend-only PR skips `backend`. A job skipped by its `if:` counts as passed for the required checks (unlike `paths-ignore`, which would leave a required check waiting forever). Backend changes also run `frontend` (the API types come from the backend). A push to `main`, or any change to `ci.yml`, runs everything.
 - **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images and **`e2e`** runs the end-to-end suite only once both pass.
 - **Images on GHCR:** a push to `main` publishes `ghcr.io/hichem-tiba-77/organizy-backend` and `ghcr.io/hichem-tiba-77/organizy-frontend`, each tagged `sha-<short commit>` (never moves: deploy or roll back to an exact commit) and `main` (the latest `main` build), with OCI labels linking them to this repo. Pull requests build the same images but never log in or push. Only the `docker` job gets `packages: write`, and it logs in with the run's `GITHUB_TOKEN` (no personal token). The packages are **public on purpose**: they hold only code that is already public here (`.env` and `uploads/` never enter the build context), public packages are free, and private ones would exceed GitHub Free's 500 MB package quota on the first push.
 - **No secrets in CI.** Every backend setting has a safe default; the tests use a throwaway Postgres service container.

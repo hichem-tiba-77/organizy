@@ -37,6 +37,7 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - (B10 `VALIDATE CONSTRAINT` moves to Phase D: it needs the real DB, after a backup)
 
 ## Phase B: "step 6", Claude Code GitHub Actions (~1 h)
+- [ ] B0. Faster CI (added 2026-12-20, PR #76 took ~6 min for one checkbox): `changes` job with `dorny/paths-filter`, each job runs only if its files changed (skipped = passes the required check), push to `main` runs all; verify with a docs-only PR. Also: checkbox ticks ride along in the next real PR, no PR just for a tick
 - [ ] B1. Read the current `anthropics/claude-code-action` README (Context7)
 - [ ] B2. Add `.github/workflows/claude.yml`: `@claude` in PR/issue comments, least-privilege permissions, pinned version
 - [ ] B3. Document it in CLAUDE.md (CI section) + README

@@ -1,5 +1,10 @@
 # Organizy CI: runs on every pull request and on every push to main.
 #
+#   changes (which parts did this PR touch?) decides which jobs below run.
+#   On a PR, a job whose files didn't change is SKIPPED, and GitHub counts a
+#   skipped job as passed for the required checks (a docs-only PR is ~30 s).
+#   A push to main, or a change to this file, always runs everything.
+#
 #   backend ──┐   ┌──> docker (builds both images once the code is proven good;
 #             ├───┤            on main only, pushes them to ghcr.io)
 #   frontend ─┘   └──> e2e    (Playwright + axe on the sandbox stack)
@@ -32,8 +37,59 @@ env:
   NODE_VERSION: "24"
 
 jobs:
+  # Which parts changed? Each output is "true" or "false". Not paths-ignore on
+  # the workflow: a required check that never starts blocks the merge forever,
+  # while a job skipped by `if:` reports success.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the filter lists the PR's files through the API
+    outputs:
+      backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' }}
+      frontend: ${{ github.event_name == 'push' || steps.filter.outputs.frontend == 'true' }}
+      mcp: ${{ github.event_name == 'push' || steps.filter.outputs.mcp == 'true' }}
+      e2e: ${{ github.event_name == 'push' || steps.filter.outputs.e2e == 'true' }}
+      images: ${{ github.event_name == 'push' || steps.filter.outputs.images == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@v4
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            ci: &ci
+              - '.github/workflows/ci.yml'
+            backend:
+              - *ci
+              - 'backend/**'
+              - 'scripts/**'
+              - '.claude/hooks/**'
+            frontend:
+              - *ci
+              - 'frontend/**'
+              - 'backend/**' # the API types are generated from the backend code
+            mcp:
+              - *ci
+              - 'mcp/**'
+            images:
+              - *ci
+              - 'backend/**'
+              - 'frontend/**'
+            e2e:
+              - *ci
+              - 'backend/**'
+              - 'frontend/**'
+              - 'e2e/**'
+              - 'scripts/sandbox.py'
+              - 'docker-compose*.yml'
+              - 'docker/**'
+
   backend:
     name: backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -85,6 +141,8 @@ jobs:
 
   frontend:
     name: frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -133,6 +191,8 @@ jobs:
   # API (no network, no stack). Not a merge requirement: it never ships in an image.
   mcp:
     name: mcp
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -159,7 +219,9 @@ jobs:
   # themes. The HTML report (with the screenshots) is kept as an artifact.
   e2e:
     name: e2e
-    needs: [backend, frontend]
+    needs: [changes, backend, frontend]
+    # Runs after backend/frontend pass OR are skipped; never after a failure.
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -204,7 +266,8 @@ jobs:
   # (and a PR from a fork only gets a read-only token anyway).
   docker:
     name: docker
-    needs: [backend, frontend]
+    needs: [changes, backend, frontend]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.images == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The only job allowed to write packages, and it uses GITHUB_TOKEN (no PAT).
