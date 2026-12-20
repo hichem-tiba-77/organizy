@@ -117,22 +117,26 @@ Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.g
 
 ```mermaid
 flowchart LR
-  push[PR or push to main] --> backend & frontend
+  push[PR or push to main] --> changes
+  changes["changes<br/>which parts changed?<br/>(dorny/paths-filter)"] --> backend & frontend & mcp
+  mcp["mcp<br/>ruff · black · pytest (mocked API)"]
   backend["backend<br/>uv sync --locked · ruff · black · pytest<br/>(Postgres 17 service)"] --> docker
   frontend["frontend<br/>npm ci · eslint · tsc · vitest · prettier<br/>API types up to date"] --> docker
   docker["docker<br/>build both images<br/>(buildx + GHA cache)<br/>main: push to ghcr.io"]
   backend --> e2e
   frontend --> e2e
   e2e["e2e<br/>sandbox stack · Playwright<br/>phone + desktop · axe"]
+  docker & e2e & mcp --> ok["ci-ok<br/>the one required check"]
 ```
 
-- **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images and **`e2e`** runs the end-to-end suite only once both pass.
+- **Only what changed runs (PRs).** The `changes` job lists the PR's files and each job runs only if its part changed: a docs-only PR skips everything (about 30 s instead of about 6 min), a frontend-only PR skips `backend`. A job skipped by its `if:` counts as passed for the required checks (unlike `paths-ignore`, which would leave a required check waiting forever). Backend changes also run `frontend` (the API types come from the backend). A push to `main`, or any change to `ci.yml`, runs everything.
+- **`backend` and `frontend` run in parallel** for fast feedback; **`docker`** builds the images and **`e2e`** runs the end-to-end suite once both pass (or were skipped because nothing they test changed), never after a failure.
 - **Images on GHCR:** a push to `main` publishes `ghcr.io/hichem-tiba-77/organizy-backend` and `ghcr.io/hichem-tiba-77/organizy-frontend`, each tagged `sha-<short commit>` (never moves: deploy or roll back to an exact commit) and `main` (the latest `main` build), with OCI labels linking them to this repo. Pull requests build the same images but never log in or push. Only the `docker` job gets `packages: write`, and it logs in with the run's `GITHUB_TOKEN` (no personal token). The packages are **public on purpose**: they hold only code that is already public here (`.env` and `uploads/` never enter the build context), public packages are free, and private ones would exceed GitHub Free's 500 MB package quota on the first push.
 - **No secrets in CI.** Every backend setting has a safe default; the tests use a throwaway Postgres service container.
 - **Frontend/backend drift check:** the `frontend` job regenerates `schema.d.ts` from the backend code and fails if it differs from the committed file. Fix: `cd frontend && npm run gen:api`, then commit.
 - **Caches:** uv and npm downloads, and Docker layers (`type=gha`), so a run with no dependency change is faster.
-- **`main` is protected:** a PR merges only when `backend`, `frontend`, `docker` and `e2e` are green.
-- **`mcp`** lints and tests the read-only MCP server in [`mcp/`](mcp/README.md) (mocked API, no stack). It runs on every PR but is not a merge requirement.
+- **`main` is protected by one check, `ci-ok`.** It always runs last and fails if any job failed or was cancelled, or if `changes` didn't succeed. Requiring the jobs themselves would fail open: a job skipped because `changes` crashed also counts as passed. New jobs only need adding to `ci-ok`'s `needs`, not to branch protection.
+- **`mcp`** lints and tests the read-only MCP server in [`mcp/`](mcp/README.md) (mocked API, no stack). It runs when `mcp/` changes and is part of `ci-ok`.
 - **Security scans** ([`.github/workflows/security.yml`](.github/workflows/security.yml)) run on PRs, on `main` and every Monday: `pip-audit` and `npm audit` (dependencies), `gitleaks` (secrets in the whole history), Trivy (HIGH/CRITICAL in both images). They are not required for merging, so a CVE published today doesn't block an unrelated PR; a red scan gets its own fix PR. Image builds in CI pass today's date as `SECURITY_REFRESH`, so the OS upgrade step (`apt-get upgrade` / `apk upgrade`) reruns on the first build of each UTC day instead of staying frozen in the layer cache. Locally, `docker-compose.yml` passes `SECURITY_REFRESH` from your shell: `scripts/sandbox.py` (and so the `e2e` job) sets it to today; for the real app, set it before building (see the quick start; `docker compose up -d --build` keeps the volumes).
 - **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly PRs for uv, npm, GitHub Actions and Docker base images; minor and patch updates are grouped into one PR per ecosystem.
 - Read a failure from the terminal: `gh pr checks`, then `gh run view --log-failed`.
