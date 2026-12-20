@@ -3,7 +3,10 @@
 #   changes (which parts did this PR touch?) decides which jobs below run.
 #   On a PR, a job whose files didn't change is SKIPPED, and GitHub counts a
 #   skipped job as passed for the required checks (a docs-only PR is ~30 s).
-#   A push to main, or a change to this file, always runs everything.
+#   Anything but a PR (push to main...), or a change to this file, runs everything.
+#   ci-ok (last) is the ONE required check: it fails if any job failed or was
+#   cancelled. Needed because a job skipped after `changes` FAILS also counts
+#   as passed, so required checks on the jobs themselves would fail open.
 #
 #   backend ──┐   ┌──> docker (builds both images once the code is proven good;
 #             ├───┤            on main only, pushes them to ghcr.io)
@@ -48,11 +51,11 @@ jobs:
       contents: read
       pull-requests: read # the filter lists the PR's files through the API
     outputs:
-      backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' }}
-      frontend: ${{ github.event_name == 'push' || steps.filter.outputs.frontend == 'true' }}
-      mcp: ${{ github.event_name == 'push' || steps.filter.outputs.mcp == 'true' }}
-      e2e: ${{ github.event_name == 'push' || steps.filter.outputs.e2e == 'true' }}
-      images: ${{ github.event_name == 'push' || steps.filter.outputs.images == 'true' }}
+      backend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true' }}
+      frontend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.frontend == 'true' }}
+      mcp: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mcp == 'true' }}
+      e2e: ${{ github.event_name != 'pull_request' || steps.filter.outputs.e2e == 'true' }}
+      images: ${{ github.event_name != 'pull_request' || steps.filter.outputs.images == 'true' }}
     steps:
       - uses: dorny/paths-filter@v4
         id: filter
@@ -188,7 +191,7 @@ jobs:
             || { echo "::error::schema.d.ts is out of date. Run 'npm run gen:api' in frontend/ and commit it."; exit 1; }
 
   # The local MCP server (mcp/): its own uv project, tested with a mocked HTTP
-  # API (no network, no stack). Not a merge requirement: it never ships in an image.
+  # API (no network, no stack). Part of ci-ok: runs only when mcp/ changes.
   mcp:
     name: mcp
     needs: changes
@@ -334,3 +337,26 @@ jobs:
           build-args: SECURITY_REFRESH=${{ steps.refresh.outputs.date }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+  # The single required check for main. Always runs (if: always()), and fails
+  # when any job above failed or was cancelled. Skipped jobs are fine (their
+  # files didn't change), but `changes` itself must have succeeded.
+  ci-ok:
+    name: ci-ok
+    needs: [changes, backend, frontend, mcp, e2e, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All jobs passed or were skipped
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+          CHANGES: ${{ needs.changes.result }}
+        run: |
+          echo "changes=$CHANGES results=$RESULTS"
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::the changes job did not succeed"; exit 1
+          fi
+          if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
+            echo "::error::a CI job failed or was cancelled"; exit 1
+          fi
