@@ -33,7 +33,7 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - [x] A2. Remove the `f5` worktree (`git worktree remove --force`) (done 2026-12-20; main node_modules checked intact)
 - [x] A3. `docs:` PR: commit `scripts/set_password.py` + README "Change the password later" section + tests (`scripts/test_set_password.py`) (Hichem runs it; Claude never opens `.env`) (done 2026-12-20, script tested on a fake .env)
 - [x] A4. README / CLAUDE.md drift check; stop the sandbox if idle (done 2026-12-20: no broken paths; added plan pointer + format hook line to CLAUDE.md; sandbox already stopped)
-- [ ] A5. Phase A recap + stop
+- [x] A5. Phase A recap + stop (done 2026-12-20: recap given, Phase A closed)
 - (B10 `VALIDATE CONSTRAINT` moves to Phase D: it needs the real DB, after a backup)
 
 ## Phase B: "step 6", Claude Code GitHub Actions (~1 h)
