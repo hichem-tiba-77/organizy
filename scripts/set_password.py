@@ -18,7 +18,7 @@ import getpass
 import os
 import shutil
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,7 +88,7 @@ def main() -> int:
     raw = ENV.read_bytes().decode("utf-8-sig")
     text, found = update_env(raw, hash_password(password))
 
-    backup = ENV.with_name(f".env.bak-{datetime.now():%Y%m%d-%H%M%S}")
+    backup = ENV.with_name(f".env.bak-{datetime.now(UTC):%Y%m%dT%H%M%SZ}")
     shutil.copy2(ENV, backup)
     tmp = ENV.with_name(".env.tmp")
     tmp.write_bytes(text.encode("utf-8"))
