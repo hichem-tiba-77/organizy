@@ -79,9 +79,9 @@ jobs:
           name: backend-coverage
           path: backend/htmlcov
           retention-days: 14
-      # The Claude Code hook that blocks commands wiping the real volumes.
-      - name: Tests (volume guard hook)
-        run: uv run pytest ../.claude/hooks -q -p no:cacheprovider
+      # The Claude Code hook that blocks commands wiping the real volumes, and scripts/ (set_password).
+      - name: Tests (volume guard hook + scripts)
+        run: uv run pytest ../.claude/hooks ../scripts -q -p no:cacheprovider
 
   frontend:
     name: frontend

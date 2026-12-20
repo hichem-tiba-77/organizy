@@ -45,12 +45,13 @@ backend/Dockerfile       API image (uv builder -> python:3.12-slim, non-root)
 frontend/Dockerfile      web image (Next.js standalone -> node:24-alpine, non-root)
 e2e/                     Playwright + axe end-to-end tests (run on the sandbox)
 scripts/sandbox.py       throwaway stack with fake data on :3100 (e2e, user tests)
+scripts/set_password.py  sets the real app's login password in .env (you run it)
 mcp/                     read-only MCP server so Claude can read tasks (see mcp/README.md)
 .github/workflows/       ci.yml (lint, tests, images, e2e) and security.yml (scans)
 docker/postgres/init/    creates the test database on first start (dev stack)
 docker-compose.yml       full stack: db, migrate, backend, frontend
 docker-compose.dev.yml   PostgreSQL 17 only, for development
-docs/                    spec and proposal
+docs/                    spec, proposal, reviews, current plan (PLAN-2026-12-offline-homelab.md)
 ```
 
 ## Run everything with Docker
@@ -76,6 +77,17 @@ docker compose ps -a        # wait for "healthy"; migrate shows "Exited (0)"
 ```
 
 Open **http://localhost:3000** and log in.
+
+**Change the password later.** Run this in your own terminal (not through Claude Code's `!` prompt, whose input lands in the transcript; Claude never opens `.env`):
+
+```bash
+uv run --project backend python scripts/set_password.py   # asks twice, hidden
+docker compose up -d backend                              # restart so the backend reads the new hash
+```
+
+It replaces the `ADMIN_PASSWORD_HASH` line in `.env` (same hash and single quotes as `app.cli hash-password`), keeps a dated copy `.env.bak-<time>` (gitignored) and writes atomically. It refuses a password on the command line (shell history would keep it). A local `fastapi dev` backend needs a restart too. Tests: `uv run --project backend pytest scripts -q`.
+
+Devices already logged in stay logged in (sessions live in the database); only the login limiter's device cookies reset. **If the password leaked**, also end every session: `docker compose exec db psql -U organizy -d organizy -c "DELETE FROM auth_sessions;"`.
 
 How it fits together:
 
