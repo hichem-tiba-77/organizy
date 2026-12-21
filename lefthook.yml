@@ -1,0 +1,9 @@
+# Git hooks for Organizy (lefthook 2.x). Once per clone: `lefthook install`
+# (needs lefthook + gitleaks on PATH: `scoop install lefthook gitleaks`).
+# pre-commit: gitleaks scans only the staged changes and blocks the commit if it finds a secret (output is redacted).
+# CI still scans the whole history (security.yml, job `secrets`).
+# A known FAKE secret in a test: add `gitleaks:allow` at the end of that line. Never bypass with --no-verify for a real one.
+pre-commit:
+  jobs:
+    - name: secrets (gitleaks)
+      run: gitleaks git --pre-commit --staged --redact --no-banner --verbose
