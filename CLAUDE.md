@@ -2,7 +2,7 @@
 
 Single-user personal productivity app (only me): spaces → departments → tasks → steps, a Today planner, recurring tasks, an ideas inbox and a People book. It covers Horizon's Club, Yacine Academy (Instagram, Club), my studies, my career and personal contacts. It is also a DevOps portfolio project.
 
-- Spec (source of truth): @docs/SPEC.md
+- Spec (source of truth): docs/SPEC.md. Not auto-loaded (it costs ~8k tokens per session): read the section you need before building or changing a feature (Core structure, Progress and status rules, Features 1–8, Dates and time zone, UI/UX, DevOps, Out of scope). The rules every change needs are in "Architecture rules" below.
 - Approved proposal (data model, API, UI plan, decisions 1–31, phase plan): docs/PROPOSAL.md. Read the relevant section before starting a feature.
 - Ask before deviating from either.
 - Current work plan (Phases A–E: open items, `@claude` on PRs, offline mode, homelab deploy): docs/PLAN-2026-12-offline-homelab.md. Tick each box when its step is done and tested.
