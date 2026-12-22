@@ -22,3 +22,12 @@ it("keeps the text of a closed field, per field, until it is saved", () => {
   again.unmount();
   expect(renderHook(() => useDraft("step:t1")).result.current[0]).toBe("");
 });
+
+it("a failed save gives the text back only when nothing newer was typed", () => {
+  const { result } = renderHook(() => useDraft("note:p1"));
+  act(() => result.current[1]((now) => now || "A"));
+  expect(result.current[0]).toBe("A");
+  act(() => result.current[1]("B"));
+  act(() => result.current[1]((now) => now || "A"));
+  expect(result.current[0]).toBe("B");
+});

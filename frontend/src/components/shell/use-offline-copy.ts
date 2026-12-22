@@ -38,11 +38,13 @@ export function useOfflineCopy() {
   const today = useToday();
   const spaces = useSpaces().data;
   const done = useRef(false);
+  const running = useRef(false);
 
   useEffect(() => {
     if (done.current || restoring || !online || !today || !spaces) return;
     const timer = setTimeout(async () => {
-      done.current = true;
+      if (running.current) return;
+      running.current = true;
       const save = async <T>(
         queryKey: readonly unknown[],
         queryFn: () => Promise<T>,
@@ -135,6 +137,9 @@ export function useOfflineCopy() {
             ),
           DETAIL_FRESH_MS,
         );
+      running.current = false;
+      // Cut off by a lost connection: the rest follows when it is back.
+      done.current = onlineManager.isOnline();
     }, 3_000);
     return () => clearTimeout(timer);
   }, [queryClient, restoring, online, today, spaces]);

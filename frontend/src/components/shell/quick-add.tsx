@@ -19,7 +19,7 @@ import { toast } from "sonner";
 
 import { DateChips } from "@/components/date-chips";
 import { chipClass } from "@/components/chip";
-import { PRIORITY_META, PriorityPill } from "@/components/pills";
+import { PRIORITY_META, PriorityPill, StatusPill } from "@/components/pills";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { SpacePicker } from "@/components/space-picker";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ import { useCreateTask } from "@/features/tasks/api";
 import { useCreatePin } from "@/features/today/api";
 import { formatShortDate, formatWeekdayShort } from "@/lib/dates";
 import { useDebounced } from "@/hooks/use-debounced";
-import { useDraft } from "@/lib/drafts";
+import { putDraft, useDraft } from "@/lib/drafts";
 import { useOpenPanel } from "@/lib/panel";
 import { DepartmentChips } from "@/features/tasks/panel/move";
 import { WaitingBlock } from "@/features/tasks/panel/waiting";
@@ -132,7 +132,7 @@ function QuickAddForm({
   const { data: people, isPending: peopleLoading } = usePeople();
   const [kind, setKind] = useState(initialKind);
   // Closed by accident (a tap outside): the text is still there next time.
-  const [text, setText] = useDraft("quick-add");
+  const [text, setText] = useDraft(`quick-add:${kind}`);
   const [spaceId, setSpaceId] = useState<string | null>(
     initialSpace ?? page.spaceId ?? null,
   );
@@ -319,6 +319,11 @@ function QuickAddForm({
             role="radio"
             aria-checked={kind === k}
             onClick={() => {
+              // What is typed comes along to the other kind.
+              if (k !== kind && text) {
+                putDraft(`quick-add:${k}`, text);
+                setText("");
+              }
               setKind(k);
               input.current?.focus();
             }}
@@ -437,7 +442,14 @@ function QuickAddForm({
               aria-hidden
             />
             More options
+            {/* Folded, what is set in there still shows. */}
             {!more && level !== "medium" && <PriorityPill priority={level} />}
+            {!more && departmentId && (
+              <span className="max-w-32 truncate rounded-full bg-surface-sunken px-2 py-1 text-micro">
+                {departments.find((d) => d.id === departmentId)?.name}
+              </span>
+            )}
+            {!more && waiting && <StatusPill status="waiting" />}
           </button>
           {more && (
             <>

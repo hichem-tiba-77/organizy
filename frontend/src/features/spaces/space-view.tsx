@@ -267,11 +267,11 @@ function SpaceIdeas({ spaceId }: { spaceId: string }) {
         placeholder="Capture an idea for this space…"
         label="New idea for this space"
         onSubmit={(value) => {
-          create.mutate(
-            { text: value, space_id: spaceId },
-            { onSuccess: () => toast.success("Idea saved") },
-          );
           setText("");
+          create.mutateAsync({ text: value, space_id: spaceId }).then(
+            () => toast.success("Idea saved"),
+            () => setText((now) => now || value),
+          );
         }}
       />
       {ideas.isPending ? (

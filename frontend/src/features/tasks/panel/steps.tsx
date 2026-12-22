@@ -277,7 +277,7 @@ function AddStep({
   onAdd,
 }: {
   taskId: string;
-  onAdd: (title: string) => void;
+  onAdd: (title: string) => Promise<unknown>;
 }) {
   const [text, setText] = useDraft(`step:${taskId}`);
   const ref = useRef<HTMLInputElement>(null);
@@ -288,8 +288,8 @@ function AddStep({
         e.preventDefault();
         const title = text.trim();
         if (!title) return;
-        onAdd(title);
         setText("");
+        onAdd(title).catch(() => setText((now) => now || title));
         ref.current?.focus();
       }}
     >
@@ -472,7 +472,7 @@ export function StepsSection({
       <div className="-ml-2 lg:-ml-1">
         <AddStep
           taskId={taskId}
-          onAdd={(title) => add.mutate({ title, weight: 1 })}
+          onAdd={(title) => add.mutateAsync({ title, weight: 1 })}
         />
       </div>
     </section>

@@ -57,7 +57,7 @@ export function ResponsiveDialog({
     setAsking(false);
   }
   const guarded = guard && typed;
-  const { remember, onCloseAutoFocus } = useReturnFocus();
+  const onCloseAutoFocus = useReturnFocus(open);
   const request = (next: boolean) => {
     if (!next && guarded && !asking) setAsking(true);
     else onOpenChange(next);
@@ -101,7 +101,6 @@ export function ResponsiveDialog({
       <Dialog open={open} onOpenChange={request}>
         <DialogContent
           className={cn("sm:max-w-md", className)}
-          onOpenAutoFocus={remember}
           onCloseAutoFocus={onCloseAutoFocus}
           onInteractOutside={outside}
         >
@@ -130,7 +129,6 @@ export function ResponsiveDialog({
     >
       <DrawerContent
         className={className}
-        onOpenAutoFocus={remember}
         onCloseAutoFocus={onCloseAutoFocus}
         onInteractOutside={outside}
         // Not dismissible while guarded, so Escape needs its own question.

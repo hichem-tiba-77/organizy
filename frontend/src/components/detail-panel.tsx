@@ -47,7 +47,7 @@ export function DetailPanel({
   description: string;
 }) {
   const isDesktop = useIsDesktop();
-  const { remember, onCloseAutoFocus } = useReturnFocus();
+  const onCloseAutoFocus = useReturnFocus(open);
   const body = (
     <>
       {header && (
@@ -72,10 +72,7 @@ export function DetailPanel({
           showCloseButton={false}
           style={style}
           onInteractOutside={ignoreToasts}
-          onOpenAutoFocus={(e) => {
-            remember();
-            focusPanel(e);
-          }}
+          onOpenAutoFocus={focusPanel}
           onCloseAutoFocus={onCloseAutoFocus}
           className="w-full gap-0 border-subtle bg-surface p-0 shadow-panel outline-none data-[side=right]:sm:max-w-[480px]"
           // A light veil without blur: the board behind stays readable.
@@ -101,10 +98,7 @@ export function DetailPanel({
         <DrawerPrimitive.Content
           style={style}
           onInteractOutside={ignoreToasts}
-          onOpenAutoFocus={(e) => {
-            remember();
-            focusPanel(e);
-          }}
+          onOpenAutoFocus={focusPanel}
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             "fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col rounded-t-2xl border-t border-subtle bg-surface text-text shadow-panel outline-none",

@@ -120,7 +120,7 @@ export function NotesSection({
     setText("");
     setOpen(false);
     add.mutateAsync({ text: value }).catch(() => {
-      setText(value);
+      setText((now) => now || value);
       setOpen(true);
     });
   };
