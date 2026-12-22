@@ -45,6 +45,7 @@ import {
   useSpaces,
 } from "@/features/spaces/api";
 import type { Space, SpaceSummary } from "@/lib/api";
+import { sayNames } from "@/lib/dnd-announce";
 import { haptic } from "@/lib/haptics";
 import { spaceStyle } from "@/lib/spaces";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -64,10 +65,9 @@ function SpaceRow({
     <Card
       style={spaceStyle(space.color)}
       className={cn(
-        "relative flex items-center gap-3 overflow-hidden p-3 pl-4 transition-shadow hover:shadow-panel",
+        "relative flex items-center gap-3 p-3 transition-shadow hover:shadow-panel",
       )}
     >
-      <span className="absolute inset-y-0 left-0 w-1 bg-space" aria-hidden />
       {handle}
       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-space/15 text-xl">
         <SpaceIcon icon={space.icon} className="size-5 text-space" />
@@ -85,20 +85,13 @@ function SpaceRow({
               : `${space.departments.length} department${space.departments.length === 1 ? "" : "s"}`}
         </span>
       </Link>
-      {summary?.average_progress != null ? (
+      {/* A ring at 0% (or none) on most rows only adds noise. */}
+      {!!summary?.average_progress && (
         <ProgressRing
           value={summary.average_progress}
           size={44}
           label={`${space.name} progress`}
         />
-      ) : (
-        // Same footprint as the ring, so the right edge lines up.
-        <span
-          className="grid size-11 shrink-0 place-items-center rounded-full border-[5px] border-subtle text-micro text-faint"
-          aria-hidden
-        >
-          –
-        </span>
       )}
     </Card>
   );
@@ -208,10 +201,14 @@ export function SpacesView() {
   };
 
   return (
-    <Page className="max-w-2xl">
+    <Page className="max-w-3xl">
       <PageHeader
         title="Spaces"
-        subtitle="Drag the handle to reorder"
+        subtitle={
+          live.data
+            ? `${active.length} ${active.length === 1 ? "space" : "spaces"}`
+            : undefined
+        }
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus /> New space
@@ -245,19 +242,7 @@ export function SpacesView() {
           onDragStart={() => haptic(8)}
           onDragEnd={onDragEnd}
           accessibility={{
-            announcements: {
-              onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
-              onDragOver: ({ active, over }) =>
-                over
-                  ? `${nameOf(active.id)} is at the place of ${nameOf(over.id)}.`
-                  : undefined,
-              onDragEnd: ({ active, over }) =>
-                over
-                  ? `${nameOf(active.id)} moved to the place of ${nameOf(over.id)}.`
-                  : `${nameOf(active.id)} put back.`,
-              onDragCancel: ({ active }) =>
-                `Moving ${nameOf(active.id)} cancelled.`,
-            },
+            announcements: sayNames(nameOf),
           }}
         >
           <SortableContext

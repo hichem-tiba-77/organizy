@@ -24,19 +24,19 @@ export function BottomNav() {
         href={href}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "group flex h-16 flex-1 flex-col items-center justify-center gap-1 text-micro font-medium text-muted-text focus-visible:outline-none",
+          "group flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-micro font-medium text-muted-text focus-visible:outline-none",
           active && "text-primary",
         )}
       >
         <span
           className={cn(
-            "grid h-8 w-14 place-items-center rounded-full ring-ring transition-colors group-focus-visible:ring-2",
+            "grid h-8 w-full max-w-14 place-items-center rounded-full ring-ring transition-colors group-focus-visible:ring-2",
             active && "bg-primary-soft",
           )}
         >
           <Icon className="size-5" aria-hidden />
         </span>
-        {label}
+        <span className="max-w-full truncate">{label}</span>
       </Link>
     );
   };
@@ -48,7 +48,7 @@ export function BottomNav() {
     >
       <div className="mx-auto flex max-w-lg items-stretch px-2">
         {left.map(item)}
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex shrink-0 items-center justify-center px-1">
           <button
             type="button"
             onClick={() => openQuickAdd()}

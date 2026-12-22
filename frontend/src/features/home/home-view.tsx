@@ -72,7 +72,7 @@ function FocusCounter({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex min-h-[76px] flex-1 flex-col items-start justify-between rounded-card bg-surface p-3 text-left shadow-card transition-shadow hover:shadow-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:max-w-48",
+        "flex min-h-[76px] flex-[1_1_5.5rem] flex-col items-start justify-between rounded-card bg-surface p-3 text-left shadow-card transition-shadow hover:shadow-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:max-w-48",
         hot && "bg-danger-soft",
       )}
     >
@@ -191,7 +191,7 @@ export function HomeView() {
         ) : (
           <EmptyState
             icon={AlertCircle}
-            title="Couldn't load your dashboard"
+            title="Couldn’t load your dashboard"
             hint="Check that the backend is running, then try again."
             action={<Button onClick={() => refetch()}>Try again</Button>}
           />
@@ -317,7 +317,7 @@ export function HomeView() {
         actions={<SettingsButton />}
       />
 
-      <div className="mb-4 flex gap-3">
+      <div className="mb-4 flex flex-wrap gap-3">
         <FocusCounter
           label="Overdue"
           count={data.focus.overdue}
@@ -414,7 +414,7 @@ export function HomeView() {
           </section>
 
           <section aria-labelledby="h-preview">
-            <SectionHeader id="h-preview" title="Today's list" />
+            <SectionHeader id="h-preview" title="Today’s list" />
             <TodayPreviewCard preview={data.today_preview} />
           </section>
 

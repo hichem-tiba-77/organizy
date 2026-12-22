@@ -1,7 +1,11 @@
 "use client";
 
+import { Hourglass } from "lucide-react";
+import { useState } from "react";
+
 import { AvatarStack } from "@/components/avatar";
 import { Card } from "@/components/card";
+import { CheckButton } from "@/components/check-button";
 import { DueChip, PriorityPill, StatusPill } from "@/components/pills";
 import { ProgressBar } from "@/components/progress";
 import { usePeopleMap } from "@/features/people/api";
@@ -18,6 +22,7 @@ export function TaskCard({
   task,
   today,
   onOpen,
+  onDone,
   dragHandle,
   className,
   dragging,
@@ -25,12 +30,15 @@ export function TaskCard({
   task: Task;
   today?: string;
   onOpen: () => void;
+  /** Shows the round check in front, like on Home. */
+  onDone?: () => void;
   dragHandle?: React.ReactNode;
   className?: string;
   dragging?: boolean;
 }) {
   const people = usePeopleMap();
   const done = task.status === "done";
+  const [checking, setChecking] = useState(false);
   // Waiting with a nudge date: shown like on Home, red once it has passed.
   const nudge =
     task.status === "waiting" && task.nudge_on && today
@@ -47,14 +55,34 @@ export function TaskCard({
   return (
     <Card
       className={cn(
-        "relative flex gap-1 p-3 transition-shadow hover:shadow-panel",
+        "relative flex items-start gap-3 p-3 transition-shadow hover:shadow-panel",
         dragging && "shadow-panel ring-2 ring-primary/40",
         done && "opacity-70",
         nudge?.late && "ring-1 ring-danger/40",
         className,
       )}
     >
-      {dragHandle}
+      {onDone &&
+        (task.status === "waiting" ? (
+          // Not in one tap: it would clear what the task waits on.
+          <span
+            className="grid size-6 shrink-0 place-items-center text-waiting"
+            aria-hidden
+          >
+            <Hourglass className="size-4" />
+          </span>
+        ) : (
+          <CheckButton
+            checked={checking}
+            onChange={() => {
+              if (checking) return;
+              setChecking(true);
+              window.setTimeout(onDone, 220);
+            }}
+            label={`Mark done: ${task.title}`}
+            className="relative z-10"
+          />
+        ))}
       <button
         type="button"
         onClick={onOpen}
@@ -112,6 +140,7 @@ export function TaskCard({
           )}
         </span>
       </button>
+      {dragHandle}
     </Card>
   );
 }

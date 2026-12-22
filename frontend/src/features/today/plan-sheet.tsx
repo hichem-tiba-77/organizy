@@ -46,7 +46,20 @@ export function PlanSheet({
       description="Pin what you’ll work on. Overdue and due tasks come first."
     >
       {/* Mounted only while open: the list loads fresh every time. */}
-      {open && <PlanList date={date} dayLabel={dayLabel} today={today} />}
+      {open && (
+        <>
+          <PlanList date={date} dayLabel={dayLabel} today={today} />
+          <div className="sticky -bottom-4 -mx-4 mt-4 -mb-4 border-t border-subtle bg-popover p-4 lg:static lg:mx-0 lg:mb-0 lg:border-0 lg:bg-transparent lg:p-0">
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => onOpenChange(false)}
+            >
+              Done
+            </Button>
+          </div>
+        </>
+      )}
     </ResponsiveDialog>
   );
 }

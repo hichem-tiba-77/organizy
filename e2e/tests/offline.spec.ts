@@ -282,3 +282,21 @@ test.describe("offline changes", { tag: "@desktop" }, () => {
     await expect(page.getByText("waiting to sync")).toHaveCount(0);
   });
 });
+
+test("a deleted task stays deleted when the page is reloaded at once", { tag: "@desktop" }, async ({ page }) => {
+  const [space] = (await api(page).get("/api/spaces")) as { id: string }[];
+  const task = await api(page).post("/api/tasks", { space_id: space.id, title: uniq("Gone") });
+  try {
+    await page.goto(`/spaces/${space.id}?task=${task.id}`);
+    const panel = page.getByRole("dialog");
+    await panel.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText("Task deleted")).toBeVisible();
+    await page.reload();
+    await expect.poll(async () => (await page.request.get(`/api/tasks/${task.id}`)).status(), { timeout: 15_000 }).toBe(404);
+    await page.goto(`/spaces/${space.id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(task.title)).toHaveCount(0);
+  } finally {
+    await api(page).del(`/api/tasks/${task.id}`);
+  }
+});

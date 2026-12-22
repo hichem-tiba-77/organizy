@@ -43,7 +43,7 @@ export function CheckButton({
           "grid size-[22px] place-items-center rounded-full border-2 transition-colors duration-150 group-focus-visible/check:ring-2 group-focus-visible/check:ring-ring group-focus-visible/check:ring-offset-2 group-focus-visible/check:ring-offset-surface",
           checked
             ? "border-success bg-success text-success-fg"
-            : "border-strong text-transparent group-hover/check:border-success",
+            : "border-control text-transparent group-hover/check:border-success",
         )}
       >
         <svg viewBox="0 0 16 16" className="size-3.5" fill="none" aria-hidden>

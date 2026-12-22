@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,7 @@ export function JobsEditor({
   value: JobDraft[];
   onChange: (value: JobDraft[]) => void;
 }) {
+  const [fresh, setFresh] = useState(-1); // the row just added
   const set = (i: number, patch: Partial<JobDraft>) =>
     onChange(value.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   return (
@@ -96,6 +98,7 @@ export function JobsEditor({
         <div key={i} className={rowCard}>
           <div className="flex items-center gap-2">
             <Input
+              autoFocus={i === fresh}
               aria-label="Company"
               placeholder="Company or organisation"
               maxLength={120}
@@ -153,7 +156,8 @@ export function JobsEditor({
         type="button"
         variant="outline"
         className="self-start"
-        onClick={() =>
+        onClick={() => {
+          setFresh(value.length);
           onChange([
             ...value,
             {
@@ -164,8 +168,8 @@ export function JobsEditor({
               // A first job is most likely the current one.
               current: value.length === 0,
             },
-          ])
-        }
+          ]);
+        }}
       >
         <Plus /> Job
       </Button>
@@ -180,6 +184,7 @@ export function CustomFieldsEditor({
   value: CustomField[];
   onChange: (value: CustomField[]) => void;
 }) {
+  const [fresh, setFresh] = useState(-1); // the row just added
   const set = (i: number, patch: Partial<CustomField>) =>
     onChange(value.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   return (
@@ -187,6 +192,7 @@ export function CustomFieldsEditor({
       {value.map((f, i) => (
         <div key={i} className="flex items-center gap-2">
           <Input
+            autoFocus={i === fresh}
             aria-label="Label"
             placeholder="Label"
             maxLength={50}
@@ -212,7 +218,10 @@ export function CustomFieldsEditor({
         type="button"
         variant="outline"
         className="self-start"
-        onClick={() => onChange([...value, { label: "", value: "" }])}
+        onClick={() => {
+          setFresh(value.length);
+          onChange([...value, { label: "", value: "" }]);
+        }}
       >
         <Plus /> Field
       </Button>

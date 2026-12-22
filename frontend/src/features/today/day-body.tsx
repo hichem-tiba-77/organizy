@@ -257,96 +257,108 @@ export function DayBody({
         />
       )}
 
-      {hasTimeline && (
-        <Section title="Schedule">
-          <Timeline
-            birthdays={agenda.birthdays}
-            events={agenda.events}
-            onEdit={onEditEvent}
-          />
-        </Section>
-      )}
-
-      {agenda.routine.length > 0 && (
-        <Section
-          title="Routine"
-          aside={
-            <span className="text-meta text-muted-text tabular-nums">
-              {agenda.routine.filter((r) => r.done).length}/
-              {agenda.routine.length}
-            </span>
-          }
-        >
-          <RoutineList
-            items={agenda.routine}
-            disabled={stale}
-            onOpen={(id) => openPanel("task", id)}
-            onCheck={(r, done) => {
-              if (done) haptic(12);
-              setOccurrence.mutate({ taskId: r.task_id, done });
-            }}
-          />
-        </Section>
-      )}
-
-      {!nothing && (
-        <Section
-          title="Pinned"
-          aside={
-            <div className="flex items-center gap-1">
-              {agenda.pins.length > 0 && (
-                <span className="text-meta text-muted-text tabular-nums">
-                  {agenda.pins.length - unfinished.length}/{agenda.pins.length}
-                </span>
-              )}
-              <Button
-                variant="ghost"
-                className="h-12 gap-1.5 text-primary lg:h-8"
-                disabled={stale}
-                onClick={() => setPlanning(true)}
-              >
-                <ListPlus /> Plan
-              </Button>
-            </div>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            {agenda.pins.length > 0 ? (
-              <PinnedList pins={agenda.pins} actions={actions} />
-            ) : (
-              <button
-                type="button"
-                disabled={stale}
-                onClick={() => setPlanning(true)}
-                className="flex min-h-12 items-center gap-2 rounded-card border border-dashed border-strong px-4 text-left text-meta text-muted-text hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <PinIcon className="size-4 shrink-0" aria-hidden />
-                Nothing pinned yet. Tap to pick tasks for this day.
-              </button>
-            )}
-            {agenda.suggestions.length > 0 && (
-              <DueTray
-                tasks={agenda.suggestions}
-                isToday={agenda.is_today}
-                disabled={stale}
-                onPin={pinSuggestion}
+      {/* Desktop: what is fixed that day beside what you chose to do. */}
+      <div
+        className={cn(
+          (hasTimeline || agenda.routine.length > 0) &&
+            "lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-10",
+        )}
+      >
+        <div>
+          {hasTimeline && (
+            <Section title="Schedule">
+              <Timeline
+                birthdays={agenda.birthdays}
+                events={agenda.events}
+                onEdit={onEditEvent}
               />
-            )}
-            {unfinished.length > 0 && (
-              <Button
-                variant="outline"
-                className="h-12 self-start lg:h-9"
-                disabled={stale || carryOver.isPending || !online}
-                onClick={() => moveUnfinished(date, nextLabel)}
-              >
-                <ArrowRight /> Move {unfinished.length} unfinished to{" "}
-                {agenda.is_today ? "tomorrow" : "next day"}
-                {!online && " (needs a connection)"}
-              </Button>
-            )}
-          </div>
-        </Section>
-      )}
+            </Section>
+          )}
+
+          {agenda.routine.length > 0 && (
+            <Section
+              title="Routine"
+              aside={
+                <span className="text-meta text-muted-text tabular-nums">
+                  {agenda.routine.filter((r) => r.done).length}/
+                  {agenda.routine.length}
+                </span>
+              }
+            >
+              <RoutineList
+                items={agenda.routine}
+                disabled={stale}
+                onOpen={(id) => openPanel("task", id)}
+                onCheck={(r, done) => {
+                  if (done) haptic(12);
+                  setOccurrence.mutate({ taskId: r.task_id, done });
+                }}
+              />
+            </Section>
+          )}
+        </div>
+        <div>
+          {!nothing && (
+            <Section
+              title="Pinned"
+              aside={
+                <div className="flex items-center gap-1">
+                  {agenda.pins.length > 0 && (
+                    <span className="text-meta text-muted-text tabular-nums">
+                      {agenda.pins.length - unfinished.length}/
+                      {agenda.pins.length}
+                    </span>
+                  )}
+                  <Button
+                    variant="ghost"
+                    className="h-12 gap-1.5 text-primary lg:h-8"
+                    disabled={stale}
+                    onClick={() => setPlanning(true)}
+                  >
+                    <ListPlus /> Plan
+                  </Button>
+                </div>
+              }
+            >
+              <div className="flex flex-col gap-3">
+                {agenda.pins.length > 0 ? (
+                  <PinnedList pins={agenda.pins} actions={actions} />
+                ) : (
+                  <button
+                    type="button"
+                    disabled={stale}
+                    onClick={() => setPlanning(true)}
+                    className="flex min-h-12 items-center gap-2 rounded-card border border-dashed border-strong px-4 text-left text-meta text-muted-text hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <PinIcon className="size-4 shrink-0" aria-hidden />
+                    Nothing pinned yet. Tap to pick tasks for this day.
+                  </button>
+                )}
+                {agenda.suggestions.length > 0 && (
+                  <DueTray
+                    tasks={agenda.suggestions}
+                    isToday={agenda.is_today}
+                    disabled={stale}
+                    onPin={pinSuggestion}
+                  />
+                )}
+                {unfinished.length > 0 && (
+                  <Button
+                    variant="outline"
+                    className="h-12 self-start lg:h-9"
+                    disabled={stale || carryOver.isPending || !online}
+                    onClick={() => moveUnfinished(date, nextLabel)}
+                  >
+                    <ArrowRight /> Move {unfinished.length} unfinished to{" "}
+                    {agenda.is_today ? "tomorrow" : "next day"}
+                    {!online && " (needs a connection)"}
+                  </Button>
+                )}
+              </div>
+            </Section>
+          )}
+        </div>
+      </div>
 
       {today && (
         <PlanSheet

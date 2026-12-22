@@ -128,8 +128,18 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
   useOfflineCopy();
   return (
     <>
+      <a
+        href="#main"
+        className="fixed top-2 left-2 z-50 -translate-y-20 rounded-lg bg-primary px-4 py-3 text-meta font-semibold text-primary-fg focus:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+      >
+        Skip to content
+      </a>
       <Sidebar />
-      <main className="flex min-h-dvh flex-col pt-safe pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-64">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="flex min-h-dvh flex-col pt-safe pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none lg:pb-0 lg:pl-64"
+      >
         <OfflineBanner />
         {children}
       </main>

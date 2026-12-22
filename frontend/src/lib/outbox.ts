@@ -11,6 +11,8 @@
 import { get, set, update } from "idb-keyval";
 import { useSyncExternalStore } from "react";
 
+import { clearNotedDeletes, notedDeletes } from "@/lib/leaving";
+
 export type Change = {
   id: string;
   method: string;
@@ -94,6 +96,22 @@ let loading: Promise<void> | undefined;
 export function loadOutbox(): Promise<void> {
   loading ??= (async () => {
     try {
+      // Deletes the last page had no time to store (lib/leaving).
+      const noted = notedDeletes();
+      if (noted.length > 0) {
+        await edit((list) => [
+          ...list,
+          ...noted
+            .filter(
+              (p) => !list.some((c) => c.path === p && c.method === "DELETE"),
+            )
+            .map((path) => ({
+              ...newChange({ method: "DELETE", path, body: null }),
+              attempted: true,
+            })),
+        ]);
+        clearNotedDeletes();
+      }
       setCount((await get<Change[]>(KEY))?.length ?? 0);
     } catch {
       // No IndexedDB (private mode): nothing can wait.
@@ -223,6 +241,7 @@ function answer(id: string, value: Response | Kept) {
 
 /** Logout: nothing stays on the device. */
 export async function clearOutbox() {
+  clearNotedDeletes();
   await set(KEY, []).catch(() => {});
   setCount(0);
 }

@@ -1,6 +1,8 @@
-// Decision 27: a delete is sent after the toast's Undo window (~5 s), not at
+// Decision 27: a delete is sent after the toast's Undo window (UNDO_MS), not at
 // once, so Undo just cancels it. flush() sends everything still waiting (the
 // tab is being hidden or closed).
+
+import { setLeaving } from "@/lib/leaving";
 
 export type DeferredQueue = {
   /** Run `job` after the delay; the same id replaces a waiting job. */
@@ -44,12 +46,20 @@ export function createDeferredQueue(delayMs: number): DeferredQueue {
   };
 }
 
-/** The app's one queue for deferred deletes (5 s, a little over a toast). */
-export const deferredDeletes = createDeferredQueue(5500);
+/** How long a toast with Undo stays: long enough to read it and reach it. */
+export const UNDO_MS = 8000;
+
+/** The app's one queue for deferred deletes (a little over a toast). */
+export const deferredDeletes = createDeferredQueue(UNDO_MS + 500);
 
 if (typeof window !== "undefined") {
   // Hiding the tab (switching app, closing it) sends the waiting deletes.
-  window.addEventListener("pagehide", () => deferredDeletes.flush());
+  window.addEventListener("pagehide", () => {
+    setLeaving(true);
+    deferredDeletes.flush();
+  });
+  // Back from the browser's page cache: a normal page again.
+  window.addEventListener("pageshow", () => setLeaving(false));
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") deferredDeletes.flush();
   });

@@ -159,7 +159,12 @@ export function SpaceFormDialog({
   onSubmit: (draft: SpaceDraft) => void;
 }) {
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title}>
+    <ResponsiveDialog
+      guard
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+    >
       {open && (
         <SpaceFormBody
           initial={initial ?? { name: "", color: "indigo", icon: "🚀" }}

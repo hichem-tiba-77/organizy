@@ -51,6 +51,28 @@ export function SpaceDot({
   );
 }
 
+/** The space an item belongs to, the same way everywhere: dot and name. */
+export function SpaceName({
+  space,
+  className,
+}: {
+  space?: { name: string; color: string } | null;
+  className?: string;
+}) {
+  if (!space) return null;
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full min-w-0 items-center gap-1.5 text-micro text-muted-text",
+        className,
+      )}
+    >
+      <SpaceDot color={space.color} className="size-2" />
+      <span className="truncate">{space.name}</span>
+    </span>
+  );
+}
+
 /** Space name with its dot, tinted in the space colour. */
 export function SpaceBadge({
   name,

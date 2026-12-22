@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ResponsiveDialog } from "./responsive-dialog";
@@ -99,5 +100,25 @@ describe("ResponsiveDialog and the back gesture", () => {
     screenSize.desktop = true;
     renderDialog();
     expect(FakeWatcher.all).toHaveLength(0);
+  });
+});
+
+describe("a guarded form", () => {
+  it("asks before Escape throws away what was typed, and only then", async () => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    render(
+      <ResponsiveDialog guard open onOpenChange={close} title="New person">
+        <input aria-label="Full name" />
+      </ResponsiveDialog>,
+    );
+    await user.type(screen.getByLabelText("Full name"), "Sami");
+    await user.keyboard("{Escape}");
+    expect(close).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByLabelText("Full name")).toHaveValue("Sami");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(close).toHaveBeenCalledWith(false);
   });
 });

@@ -1,6 +1,7 @@
 // Offline reading: the query cache is saved to IndexedDB and restored when the
 // app opens, so the last data shows without a network. It holds personal data,
 // so logout deletes it (clearSavedData).
+import { clearDrafts } from "@/lib/drafts";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import {
   defaultShouldDehydrateQuery,
@@ -80,6 +81,7 @@ export async function saveNow(queryClient: QueryClient) {
 
 /** Logout: nothing personal stays on the device. */
 export async function clearSavedData(queryClient: QueryClient) {
+  clearDrafts();
   // Emptying the cache triggers saves of what is left of it, up to a second
   // later (throttleTime): drop those.
   blockedUntil = Date.now() + 2_000;

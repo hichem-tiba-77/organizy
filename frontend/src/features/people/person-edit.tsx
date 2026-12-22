@@ -94,6 +94,7 @@ export function ListForm<T>({
   initial,
   save,
   clean,
+  problem,
   onDone,
   children,
 }: {
@@ -101,16 +102,22 @@ export function ListForm<T>({
   save: (items: T[]) => Promise<unknown>;
   /** Drop empty rows before saving. */
   clean: (items: T[]) => T[];
+  /** A half-filled row: say so instead of dropping what was typed. */
+  problem?: (items: T[]) => string | null;
   onDone: () => void;
   children: (value: T[], set: (v: T[]) => void) => React.ReactNode;
 }) {
   const [value, setValue] = useState(initial);
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
+        const wrong = problem?.(value) ?? null;
+        setError(wrong);
+        if (wrong) return;
         setPending(true);
         save(clean(value))
           .then(() => onDone())
@@ -118,7 +125,15 @@ export function ListForm<T>({
           .finally(() => setPending(false));
       }}
     >
-      {children(value, setValue)}
+      {children(value, (v) => {
+        setValue(v);
+        setError(null);
+      })}
+      {error && (
+        <p role="alert" className="text-meta text-danger-soft-fg">
+          {error}
+        </p>
+      )}
       <SaveBar disabled={pending} />
     </form>
   );
@@ -188,6 +203,7 @@ export function EditSheet({
   };
   return (
     <ResponsiveDialog
+      guard
       open={editing !== null}
       onOpenChange={(open) => !open && onClose()}
       title={editing ? titles[editing] : ""}
@@ -202,6 +218,11 @@ export function EditSheet({
             value: c.value,
             is_main: c.is_main,
           }))}
+          problem={(items) =>
+            items.some((c) => !c.value.trim() && c.label?.trim())
+              ? "One contact has a label but no number or address."
+              : null
+          }
           clean={(items) =>
             items
               .filter((c) => c.value.trim())
@@ -216,6 +237,11 @@ export function EditSheet({
       {editing === "family" && (
         <ListForm
           initial={person.family}
+          problem={(items) =>
+            items.some((f) => !f.name.trim() && f.note?.trim())
+              ? "One person has a note but no name."
+              : null
+          }
           clean={(items) =>
             items
               .filter((f) => f.name.trim())
@@ -246,6 +272,11 @@ export function EditSheet({
       {editing === "fields" && (
         <ListForm
           initial={person.custom_fields}
+          problem={(items) =>
+            items.some((f) => !f.label.trim() !== !f.value.trim())
+              ? "Each field needs a label and a value."
+              : null
+          }
           clean={(items) =>
             items
               .filter((f) => f.label.trim() && f.value.trim())

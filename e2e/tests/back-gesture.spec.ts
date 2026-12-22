@@ -132,6 +132,14 @@ test.describe("Android back gesture", () => {
     await expect(sheet).toBeVisible();
     await sheet.getByLabel("Name").fill(name);
 
+    // Something was typed: the first Back asks, and nothing is lost by it.
+    expect(await androidBack(page)).toBe("closed");
+    await expect(sheet.getByText("Close without saving?")).toBeVisible();
+    await sheet.getByRole("button", { name: "Keep editing" }).click();
+    await expect(sheet.getByText("Close without saving?")).toBeHidden();
+    // Asked again, a second Back means yes.
+    expect(await androidBack(page)).toBe("closed");
+    await expect(sheet.getByText("Close without saving?")).toBeVisible();
     expect(await androidBack(page)).toBe("closed");
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/\/spaces$/);
@@ -150,6 +158,14 @@ test.describe("Android back gesture", () => {
     await sheet.getByLabel("Full name").fill(name);
     await sheet.getByLabel("Email").fill("back.person@example.com");
 
+    // Something was typed: the first Back asks, and nothing is lost by it.
+    expect(await androidBack(page)).toBe("closed");
+    await expect(sheet.getByText("Close without saving?")).toBeVisible();
+    await sheet.getByRole("button", { name: "Keep editing" }).click();
+    await expect(sheet.getByText("Close without saving?")).toBeHidden();
+    // Asked again, a second Back means yes.
+    expect(await androidBack(page)).toBe("closed");
+    await expect(sheet.getByText("Close without saving?")).toBeVisible();
     expect(await androidBack(page)).toBe("closed");
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/\/people$/);
@@ -222,6 +238,7 @@ test.describe("Android back gesture", () => {
     const sheet = page.getByRole("dialog", { name: "Quick add" });
     await expect(sheet).toBeVisible();
     await sheet.getByLabel("Task title").fill(title);
+    await sheet.getByRole("button", { name: "More options" }).click();
     await sheet.getByRole("switch", { name: "Waiting on someone" }).click();
     await sheet.getByRole("radio", { name: "A person" }).click();
     await sheet.getByRole("button", { name: "Choose a person" }).click();

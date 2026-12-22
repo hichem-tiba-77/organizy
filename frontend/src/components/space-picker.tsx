@@ -1,8 +1,8 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
 
+import { chipClass } from "@/components/chip";
 import { SpaceIcon } from "@/components/space";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSpaces } from "@/features/spaces/api";
@@ -50,13 +50,6 @@ export function SpacePicker({
     // The first time is instant: the row should simply open in the right place.
     el.scrollBy({ left: by, behavior: first || calm ? "auto" : "smooth" });
   }, [value, ready, spaces.length]);
-  const chip = (selected: boolean) =>
-    cn(
-      "inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none lg:h-10",
-      selected
-        ? "border-space bg-space/15 text-text"
-        : "border-subtle bg-surface text-muted-text hover:text-text",
-    );
   if (isPending || !hydrated) {
     return (
       <div className="flex gap-2 py-1" aria-hidden>
@@ -86,8 +79,7 @@ export function SpacePicker({
           role="radio"
           aria-checked={value === null}
           onClick={() => onChange(null)}
-          className={chip(value === null)}
-          style={spaceStyle("slate")}
+          className={chipClass(value === null)}
         >
           {noneLabel}
         </button>
@@ -99,7 +91,7 @@ export function SpacePicker({
           role="radio"
           aria-checked={value === s.id}
           onClick={() => onChange(s.id)}
-          className={chip(value === s.id)}
+          className={chipClass(value === s.id, true)}
           style={spaceStyle(s.color)}
         >
           <span className="size-2 rounded-full bg-space" aria-hidden />

@@ -132,7 +132,7 @@ test.describe("tasks and spaces", () => {
     await expectProgress(page, taskTitle, 100);
     await expect(panel(page).getByRole("button", { name: "Status: Done. Change" })).toBeVisible();
     await expect(panel(page).getByRole("button", { name: "Reopen" })).toBeVisible();
-    await expect(page.getByText("Done 🎉")).toBeVisible();
+    await expect(page.getByText("Task done")).toBeVisible();
 
     const saved = await api(page).get(`/api/tasks/${task.id}`);
     expect(saved.status).toBe("done");

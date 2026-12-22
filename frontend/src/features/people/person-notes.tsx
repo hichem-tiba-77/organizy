@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMeta } from "@/features/meta/api";
 import { type Person, type PersonNote } from "@/lib/api";
 import { formatShortDate, localDate } from "@/lib/dates";
+import { useDraft } from "@/lib/drafts";
 import { cn } from "@/lib/utils";
 import { useAddNote, useDeleteNote, useUpdateNote } from "./api";
 
@@ -110,16 +111,16 @@ export function NotesSection({
   today: string | undefined;
 }) {
   const add = useAddNote(person.id);
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`note:${person.id}`);
   // One line until you start writing, so the notes themselves come first.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!text);
   const save = () => {
     const value = text.trim();
     if (!value || add.isPending) return;
     setText("");
     setOpen(false);
     add.mutateAsync({ text: value }).catch(() => {
-      setText((t) => t || value);
+      setText(value);
       setOpen(true);
     });
   };
