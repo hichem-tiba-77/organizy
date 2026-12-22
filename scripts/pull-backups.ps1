@@ -11,7 +11,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Install) {
-    $action = New-ScheduledTaskAction -Execute 'pwsh' -Argument "-NoProfile -WindowStyle Hidden -File `"$PSCommandPath`" -Server $Server"
+    # Full path: Task Scheduler doesn't have pwsh on its PATH.
+    $pwsh = (Get-Process -Id $PID).Path
+    $action = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -WindowStyle Hidden -File `"$PSCommandPath`" -Server $Server"
     # StartWhenAvailable: if the PC was off at 12:30, it runs once it is on.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
     Register-ScheduledTask -TaskName 'Organizy backups from homelab' -Action $action -Settings $settings `
