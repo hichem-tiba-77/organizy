@@ -61,15 +61,15 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - [x] D0. *Hichem:* give homelab hardware/OS + SSH access from this PC (done: "Fors", ThinkPad, Ubuntu 26.04, 4 cores, 7 GB; SSH works) (Proxmox → small Debian/Ubuntu VM or LXC with Docker)
 - [x] D1. Install Docker on the homelab, Docker starts on boot
 - [x] D2. `docker-compose.homelab.yml`: pull `ghcr.io/hichem-tiba-77/organizy-{backend,frontend}:main`, same volume names, `restart: unless-stopped`; `.env.example` updated (names only)
-- [ ] D3. *Hichem:* log into Tailscale on the homelab and the phone
-- [ ] D4. `tailscale serve` → HTTPS on a `*.ts.net` name; set `BACKEND_URL` / cookie settings for that host
-- [ ] D5. Backup the PC's real DB: `pg_dump` → `organizy-db-backups\organizy-pre-homelab-<date>.dump` + copy `organizy_uploads`
-- [ ] D6. Restore on the homelab; compare row counts per table (PC stack stays untouched until Hichem confirms)
-- [ ] D7. *Hichem:* run `set_password.py` for the real password on the homelab
+- [ ] D3. *Hichem:* log into Tailscale on the phone (the homelab is logged in)
+- [ ] D4. *Hichem:* one click to allow Serve on the tailnet (`tailscale serve --bg 3000` on the server prints the link), then run it again. `tailscale serve` → HTTPS on a `*.ts.net` name; set `BACKEND_URL` / cookie settings for that host
+- [x] D5. Backup the PC's real DB: `pg_dump` → `organizy-db-backups\organizy-pre-homelab-<date>.dump` + copy `organizy_uploads`
+- [x] D6. Restore on the homelab; compare row counts per table (PC stack stays untouched until Hichem confirms)
+- [ ] D7. *Hichem:* `ssh -t <server> '~/organizy/app/homelab/set-password.sh'`
 - [x] D8. B10 follow-up: count rows breaking the 3 NOT VALID checks; fix if any; `VALIDATE CONSTRAINT` migration (backup first)
-- [ ] D9. Nightly backups: timer on the homelab, `pg_dump` + uploads tar, keep 14, copied off the box (PC `organizy-db-backups\` over Tailscale, or Drive)
+- [x] D9. Nightly backups: timer on the homelab, `pg_dump` + uploads tar, keep 14, copied off the box (PC `organizy-db-backups\` over Tailscale, or Drive)
 - [x] D10. `/restore-check` skill: restore the latest dump into a throwaway `*_restore_test` DB, count rows; run once now, monthly after
-- [ ] D11. Down alert: check `/health` from outside, send to Hichem's own Telegram through Bibo's bot
+- [ ] D11. (script and timer run; needs `~/organizy/telegram.env` from Hichem.) Down alert: check `/health` from outside, send to Hichem's own Telegram through Bibo's bot
 - [x] D12. Not needed any more (see D13)
 - [x] D13. Changed: the server pulls new versions itself (`homelab/deploy.sh`, timer), so the public repo holds no key to it. Was: `deploy` job in `ci.yml` after `docker` on push to `main`: `tailscale/github-action` + SSH `docker compose pull && up -d`, then poll `/health` (not a required check)
 - [x] D14. Observability lite: JSON logs with request ID, `/ready` (DB reachable) next to `/health`
@@ -95,7 +95,7 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 ## Final check
 - [ ] F1. Homelab off → app opens on the phone with data → check a step, add a task → homelab on → changes on the server and on the PC
 - [ ] F2. Real-phone Back gesture test (*Hichem*)
-- [ ] F3. `NEXT_SESSION.md` + README + CLAUDE.md up to date
+- [x] F3. `NEXT_SESSION.md` + README + CLAUDE.md up to date
 
 ---
 
