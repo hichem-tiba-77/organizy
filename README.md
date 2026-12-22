@@ -111,6 +111,11 @@ flowchart LR
 - **Login rate limit (5/min) per device.** Behind the proxy every request has the frontend container's address, and a client's own `X-Forwarded-For` can't be trusted, so the limit is not per IP. A successful login gives the device a signed cookie (`organizy_device`, httpOnly, 1 year); attempts from a known device get their own bucket, everyone else shares one "anonymous" bucket. A stranger can burn the anonymous tries but can't lock your phone out. A new password invalidates all device cookies.
 - Check it all in one go with **`/phase-check`** (a Claude Code skill): lint, tests, then a throwaway stack that is health-checked, smoke-tested and removed.
 
+## Git hooks (secret scan before each commit)
+
+Once per clone: `scoop install lefthook gitleaks`, then `lefthook install`. Every commit is then scanned by gitleaks and
+blocked if a staged change contains a secret (`lefthook.yml`). CI scans the whole history as well.
+
 ## Continuous integration
 
 Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):

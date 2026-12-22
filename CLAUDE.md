@@ -2,7 +2,7 @@
 
 Single-user personal productivity app (only me): spaces → departments → tasks → steps, a Today planner, recurring tasks, an ideas inbox and a People book. It covers Horizon's Club, Yacine Academy (Instagram, Club), my studies, my career and personal contacts. It is also a DevOps portfolio project.
 
-- Spec (source of truth): @docs/SPEC.md
+- Spec (source of truth): docs/SPEC.md. Not auto-loaded (it costs ~8k tokens per session): read the section you need before building or changing a feature (Core structure, Progress and status rules, Features 1–8, Dates and time zone, UI/UX, DevOps, Out of scope). The rules every change needs are in "Architecture rules" below.
 - Approved proposal (data model, API, UI plan, decisions 1–31, phase plan): docs/PROPOSAL.md. Read the relevant section before starting a feature.
 - Ask before deviating from either.
 - Current work plan (Phases A–E: open items, `@claude` on PRs, offline mode, homelab deploy): docs/PLAN-2026-12-offline-homelab.md. Tick each box when its step is done and tested.
@@ -26,6 +26,7 @@ Single-user personal productivity app (only me): spaces → departments → task
   - `frontend` `BACKEND_URL` is a build arg (Next bakes rewrites at build time)
 - CI (Phase 4+): `.github/workflows/ci.yml` runs `backend` + `frontend` in parallel, then `docker` (builds both images; on push to `main` only, publishes them to GHCR as `ghcr.io/hichem-tiba-77/organizy-{backend,frontend}`, tags `sha-<short>` + `main`, login with `GITHUB_TOKEN`; packages public on purpose: free, and only public code inside) and `e2e` (Playwright on a sandbox), on every PR and push to `main`. On PRs a `changes` job (`dorny/paths-filter`) skips jobs whose files didn't change (a skipped job passes the required check; never use `paths-ignore` for required jobs: they would wait forever); anything but a PR, or a `ci.yml` change, runs all. Read failures with `gh run view --log-failed`. `main` requires one check, `ci-ok` (last job; fails if any job failed/was cancelled or `changes` didn't succeed); add new jobs to its `needs`.
   - `.github/workflows/security.yml`: `deps` (pip-audit, npm audit), `secrets` (gitleaks, full history), `images` (Trivy) on PRs, `main` and weekly (Mon). Not required for merging (new CVEs must not block unrelated PRs): fix a red one in its own PR. Image builds pass `SECURITY_REFRESH=<today>` so the OS-upgrade layer reruns daily (a cached layer kept a fixed CVE); compose passes it from the shell (sandbox.py sets it); set it (UTC date) before rebuilding the real app.
+  - Before a commit: `lefthook.yml` runs gitleaks on the staged changes (once per clone: `lefthook install`). Never bypass it for a real secret; a fake one in a test gets `gitleaks:allow` on its line
   - pin `astral-sh/setup-uv` to an exact version (`@v10` failed to resolve on the runner)
   - Dependabot (`.github/dependabot.yml`): weekly PRs, minor+patch grouped; merge them only when CI is green
 - Sandbox (fake data, for e2e and user-testers): `/sandbox` → `scripts/sandbox.py up|reset|status|stop|destroy`, compose project `organizy-e2e` on http://localhost:3100, password in `.sandbox/password`. Port 3000 is the REAL app.
