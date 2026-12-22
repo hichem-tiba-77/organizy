@@ -430,7 +430,11 @@ describe("useCreateTask with people", () => {
       });
     });
     expect(vi.mocked(api.POST).mock.calls[0][1]).toEqual({
-      body: { title: "Plan the poster session", space_id: "s1" },
+      body: {
+        id: expect.any(String),
+        title: "Plan the poster session",
+        space_id: "s1",
+      },
     });
     expect(vi.mocked(api.PUT).mock.calls[0][1]).toMatchObject({
       params: { path: { task_id: "t9" } },

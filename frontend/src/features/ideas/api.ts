@@ -10,6 +10,7 @@ import { invalidateTaskViews } from "@/features/tasks/api";
 import { api, unwrap, type Idea } from "@/lib/api";
 import type { operations } from "@/lib/api/schema";
 import { deferredDeletes } from "@/lib/deferred";
+import { newId } from "@/lib/new-id";
 import { qk } from "@/lib/query";
 
 import { placeIdea, removeIdea, type IdeaFilter } from "./logic";
@@ -61,8 +62,21 @@ export function useCreateIdea() {
   const queryClient = useQueryClient();
   return useMutation({
     scope: IDEA_SCOPE,
-    mutationFn: (body: { text: string; space_id?: string | null }) =>
-      unwrap(api.POST("/api/ideas", { body })),
+    mutationFn: (body: { text: string; space_id?: string | null }) => {
+      const id = newId();
+      return unwrap(api.POST("/api/ideas", { body: { ...body, id } }), () => {
+        const now = new Date().toISOString();
+        return {
+          id,
+          text: body.text,
+          space_id: body.space_id ?? null,
+          status: "open" as const,
+          converted_task_id: null,
+          created_at: now,
+          updated_at: now,
+        };
+      });
+    },
     // Shown as soon as the server answers, before the refetch.
     onSuccess: (idea) => show(queryClient, idea),
     onSettled: () => invalidateIdeas(queryClient),
@@ -86,6 +100,7 @@ export function useUpdateIdea() {
           params: { path: { idea_id: idea.id } },
           body: patch,
         }),
+        () => ({ ...idea, ...patch }),
       ),
     onMutate: async ({ idea, patch }) => {
       await queryClient.cancelQueries({ queryKey: qk.ideasAll });

@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 
-import { PersonSkeleton, PersonView } from "@/features/people/person-view";
+import { PersonSkeleton } from "@/features/people/person-view";
 
-export default async function PersonPage({
-  params,
-}: PageProps<"/people/[id]">) {
-  const { id } = await params;
+import { PersonRoute } from "./route-view";
+
+export default function PersonPage() {
   return (
     <Suspense fallback={<PersonSkeleton />}>
-      <PersonView id={id} />
+      <PersonRoute />
     </Suspense>
   );
 }

@@ -46,6 +46,9 @@ vi.mock("@/components/responsive-dialog", async () => {
         : null,
   };
 });
+// Ids are picked on the device (lib/new-id): a fixed one here.
+vi.mock("@/lib/new-id", () => ({ newId: () => "new-1" }));
+
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
   api: {
@@ -301,7 +304,12 @@ describe("CommandPalette search", () => {
     expect(input).toHaveValue("t Buy chairs ");
     await user.click(await addOption(/^Task: Buy chairs/));
     expect(api.POST).toHaveBeenCalledWith("/api/tasks", {
-      body: { title: "Buy chairs", space_id: "s-horizon", due_date: null },
+      body: {
+        id: "new-1",
+        title: "Buy chairs",
+        space_id: "s-horizon",
+        due_date: null,
+      },
     });
   });
 
@@ -320,7 +328,7 @@ describe("CommandPalette search", () => {
 
     await waitFor(() =>
       expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
-        body: { text: "Buy chairs", space_id: null },
+        body: { id: "new-1", text: "Buy chairs", space_id: null },
       }),
     );
   });
@@ -339,7 +347,7 @@ describe("CommandPalette search", () => {
 
     await waitFor(() =>
       expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
-        body: { text: "Buy chairs", space_id: "s-horizon" },
+        body: { id: "new-1", text: "Buy chairs", space_id: "s-horizon" },
       }),
     );
   });
@@ -358,7 +366,7 @@ describe("CommandPalette search", () => {
 
     await waitFor(() =>
       expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
-        body: { text: "Buy chairs #nowhere", space_id: null },
+        body: { id: "new-1", text: "Buy chairs #nowhere", space_id: null },
       }),
     );
   });
@@ -390,6 +398,7 @@ describe("CommandPalette quick add", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(api.POST).toHaveBeenCalledWith("/api/tasks", {
       body: {
+        id: "new-1",
         title: "Call the admin",
         space_id: "s-studies",
         due_date: "2026-12-11",
@@ -419,7 +428,12 @@ describe("CommandPalette quick add", () => {
     await user.click(await addOption(/^Task: Read chapter 3/));
 
     expect(api.POST).toHaveBeenCalledWith("/api/tasks", {
-      body: { title: "Read chapter 3", space_id: "s-studies", due_date: null },
+      body: {
+        id: "new-1",
+        title: "Read chapter 3",
+        space_id: "s-studies",
+        due_date: null,
+      },
     });
   });
 
@@ -434,6 +448,7 @@ describe("CommandPalette quick add", () => {
 
     expect(api.POST).toHaveBeenCalledWith("/api/events", {
       body: {
+        id: "new-1",
         title: "Club meeting",
         date: "2026-12-15",
         start_time: "14:00",
@@ -467,7 +482,7 @@ describe("CommandPalette quick add", () => {
 
     expect(api.POST).toHaveBeenCalledWith("/api/tasks/{task_id}/steps", {
       params: { path: { task_id: "t-1" } },
-      body: { title: "Buy paper" },
+      body: { id: "new-1", title: "Buy paper" },
     });
   });
 
@@ -481,7 +496,7 @@ describe("CommandPalette quick add", () => {
     await user.click(await addOption(/^Person: Nadia Example/));
 
     expect(api.POST).toHaveBeenCalledWith("/api/people", {
-      body: { full_name: "Nadia Example" },
+      body: { id: "new-1", full_name: "Nadia Example" },
     });
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/people/p-new"));
   });
@@ -503,7 +518,7 @@ describe("CommandPalette quick add", () => {
     await user.click(await addOption(/^Idea: Workshop on Docker/));
 
     expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
-      body: { text: "Workshop on Docker", space_id: null },
+      body: { id: "new-1", text: "Workshop on Docker", space_id: null },
     });
     await waitFor(() =>
       expect(screen.getByRole("combobox")).toHaveValue("i Workshop on Docker"),

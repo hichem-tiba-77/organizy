@@ -3,6 +3,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 
+import { useSamePage } from "@/lib/same-page";
+
 export type PanelKey = "task";
 
 /** The URL for `pathname?search` with panel `key` set to `id` (or removed when null). */
@@ -45,7 +47,7 @@ export function forgetPanelPush() {
  * current page.
  */
 export function useOpenPanel() {
-  const router = useRouter();
+  const samePage = useSamePage();
   return useCallback(
     (key: PanelKey, id: string, options?: { view?: string }) => {
       requestedView = options?.view ?? null;
@@ -56,13 +58,13 @@ export function useOpenPanel() {
       const href = panelHref(pathname, search, key, id);
       // Switching panels while one is open replaces it, so one Back closes it.
       if (new URLSearchParams(search).get(key)) {
-        router.replace(href, { scroll: false });
+        samePage.replace(href);
       } else {
         pushedHref = href;
-        router.push(href, { scroll: false });
+        samePage.push(href);
       }
     },
-    [router],
+    [samePage],
   );
 }
 
@@ -85,6 +87,7 @@ export function usePanelId(key: PanelKey): string | null {
 /** Close panel `key`: Back when the app opened it (like the gesture), else drop it from the URL. */
 export function useClosePanel() {
   const router = useRouter();
+  const samePage = useSamePage();
   const pathname = usePathname();
   const params = useSearchParams();
   return useCallback(
@@ -95,11 +98,8 @@ export function useClosePanel() {
       const action = closeAction(pushedHref, current);
       pushedHref = null;
       if (action === "back") router.back();
-      else
-        router.replace(panelHref(pathname, search, key, null), {
-          scroll: false,
-        });
+      else samePage.replace(panelHref(pathname, search, key, null));
     },
-    [router, pathname, params],
+    [router, samePage, pathname, params],
   );
 }

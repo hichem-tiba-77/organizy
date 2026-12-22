@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InstagramIcon } from "@/components/brand-icons";
 import { useSpaceMap } from "@/features/spaces/api";
+import { useOnline } from "@/lib/connection";
 import { type Person } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useDeletePhoto, useUpdatePerson, useUploadPhoto } from "./api";
@@ -45,6 +46,7 @@ export function PhotoButton({ person }: { person: Person }) {
   const upload = useUploadPhoto(person.id);
   const removePhoto = useDeletePhoto(person.id);
   const input = useRef<HTMLInputElement>(null);
+  const online = useOnline();
 
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -95,16 +97,19 @@ export function PhotoButton({ person }: { person: Person }) {
             </span>
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className="min-w-64">
           <DropdownMenuItem
             className="min-h-12 lg:min-h-8"
+            disabled={!online}
             onSelect={() => input.current?.click()}
           >
             <Camera /> {person.photo_url ? "Change photo" : "Add a photo"}
+            {!online && " (needs a connection)"}
           </DropdownMenuItem>
           {person.photo_url && (
             <DropdownMenuItem
               className="min-h-12 lg:min-h-8"
+              disabled={!online}
               onSelect={() =>
                 removePhoto
                   .mutateAsync()

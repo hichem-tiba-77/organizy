@@ -7,12 +7,18 @@
 //   pages                   network first; the stored copy after 3 s or on failure
 
 const STATIC = "organizy-static-v1";
-const PAGES = "organizy-pages-v1";
+const PAGES = "organizy-pages-v2";
 const OFFLINE_URL = "/offline.html";
 const PAGE_WAIT_MS = 3000;
 const NO_COPY_WAIT_MS = 10000;
 const MAX_STATIC = 500;
 const MAX_PAGES = 150;
+
+/**
+ * One copy serves every person and every space: the page reads its id from the
+ * address (lib/route-id.ts), so any of them opens, even one just made offline.
+ */
+const pageKey = (path) => path.replace(/^\/(people|spaces)\/[^/]+$/, "/$1/_");
 
 const isStatic = (path) =>
   path.startsWith("/_next/static/") ||
@@ -102,7 +108,9 @@ self.addEventListener("fetch", (event) => {
   } else if (request.mode === "navigate" && url.pathname !== "/login") {
     // The query (?task=...) is read in the browser: one copy per path is enough.
     event.respondWith(
-      networkFirst(event, url.pathname, () => caches.match(OFFLINE_URL)),
+      networkFirst(event, pageKey(url.pathname), () =>
+        caches.match(OFFLINE_URL),
+      ),
     );
   } else if (url.searchParams.has("_rsc")) {
     // Next's data for a link click. The URL's _rsc hash covers its headers.

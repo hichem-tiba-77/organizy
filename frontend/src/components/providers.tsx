@@ -8,7 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { useAnySheetOpen } from "@/lib/open-sheets";
-import { watchConnection } from "@/lib/connection";
+import { sendFirst, watchConnection } from "@/lib/connection";
 import { persistOptions } from "@/lib/persist";
 import { makeQueryClient } from "@/lib/query";
 
@@ -42,7 +42,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
         persistOptions={persistOptions}
         // The saved copy may miss the last second before a reload: show it,
         // but always ask the server again, however recent it looks.
-        onSuccess={() => queryClient.invalidateQueries({ refetchType: "none" })}
+        onSuccess={async () => {
+          await queryClient.invalidateQueries({ refetchType: "none" });
+          await sendFirst();
+        }}
       >
         <TooltipProvider delayDuration={400}>
           {children}

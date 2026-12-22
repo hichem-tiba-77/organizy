@@ -11,6 +11,7 @@ import { EmptyState, SkeletonList } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSpaceMap } from "@/features/spaces/api";
+import { useOnline } from "@/lib/connection";
 import { ApiError, type Task } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,7 @@ function PlanList({
   today: string;
 }) {
   const plan = usePlan(date, true);
+  const online = useOnline();
   const createPin = useCreatePin();
   const unpin = useDeletePin(date);
   const spaces = useSpaceMap();
@@ -113,6 +115,14 @@ function PlanList({
       );
   };
 
+  if (plan.isPending && !online)
+    return (
+      <EmptyState
+        icon={ListChecks}
+        title="This list needs a connection"
+        hint="Offline, open a task and pin it to Today from there."
+      />
+    );
   if (plan.isPending) return <SkeletonList count={3} />;
   if (plan.isError)
     return (

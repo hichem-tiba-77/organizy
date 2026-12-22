@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { EventDialog } from "@/features/events/event-dialog";
 import { useToday } from "@/features/meta/api";
 import { type EventItem } from "@/lib/api";
+import { useOnline } from "@/lib/connection";
 import { useAgenda } from "./api";
 import { dayHeading } from "./logic";
 
@@ -34,6 +35,7 @@ export function TodayView() {
   const today = useToday();
   const [date, setDate] = useViewedDate(today);
   const agenda = useAgenda(date);
+  const online = useOnline();
   const [dialog, setDialog] = useState<{
     open: boolean;
     event: EventItem | null;
@@ -62,6 +64,13 @@ export function TodayView() {
 
       {agenda.isPending ? (
         <SkeletonList count={2} />
+      ) : agenda.isPlaceholderData && !online ? (
+        // Never show another day's list under this day's name.
+        <EmptyState
+          icon={CalendarCheck}
+          title="This day isn’t saved on this device"
+          hint="It loads when you’re back online. What you add to it is kept."
+        />
       ) : agenda.isError ? (
         <EmptyState
           icon={CalendarCheck}

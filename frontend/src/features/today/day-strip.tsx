@@ -1,8 +1,9 @@
 "use client";
 
 import { CalendarDays } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { DateField } from "@/components/date-field";
+import { useSamePage } from "@/lib/same-page";
 import { cn } from "@/lib/utils";
 import { useAgendaOverview } from "./api";
 import { dayChips, dayState } from "./logic";
@@ -12,7 +13,7 @@ export const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** The viewed day lives in ?date= (so a reload keeps it); no param = today. */
 export function useViewedDate(today: string | undefined) {
   const params = useSearchParams();
-  const router = useRouter();
+  const samePage = useSamePage();
   const pathname = usePathname();
   const raw = params.get("date");
   const date = raw && ISO.test(raw) ? raw : today;
@@ -22,7 +23,7 @@ export function useViewedDate(today: string | undefined) {
     else q.set("date", next);
     const s = q.toString();
     // Replace, not push: switching days shouldn't fill the Back history.
-    router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
+    samePage.replace(s ? `${pathname}?${s}` : pathname);
   };
   return [date, setDate] as const;
 }

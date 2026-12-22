@@ -34,6 +34,7 @@ from app.services.errors import ConflictError, InvalidError, NotFoundError
 from app.services.ordering import apply_order, next_position
 from app.services.progress import step_progress
 from app.services.recurrence import Rule, occurs_on
+from app.services.replay import already_created, with_id
 
 WAITING_FIELDS = ("waiting_on_person_id", "waiting_on_text", "nudge_on")
 
@@ -170,9 +171,10 @@ def _group_filter(space_id: uuid.UUID, department_id: uuid.UUID | None):
 
 
 def create_task(db: Session, clock: Clock, data: dict[str, Any]) -> Task:
-    task = build_task(db, clock, data)
-    db.commit()
-    return get_task(db, task.id)
+    if already_created(db, Task, data.get("id")) is None:
+        data = {**data, "id": build_task(db, clock, data).id}
+        db.commit()
+    return get_task(db, data["id"])
 
 
 def build_task(db: Session, clock: Clock, data: dict[str, Any]) -> Task:
@@ -181,6 +183,7 @@ def build_task(db: Session, clock: Clock, data: dict[str, Any]) -> Task:
     """
     data = dict(data)
     data.setdefault("status", "todo")
+    data.update(with_id(data.pop("id", None)))
     _ensure_space(db, data["space_id"])
     _ensure_department_in_space(db, data["space_id"], data.get("department_id"))
     _ensure_person(db, data.get("waiting_on_person_id"))
@@ -296,12 +299,17 @@ def add_step(
     """Add a step at the end. A step created already done (Undo of a delete) is
     not a check: the status never changes here, even if progress reaches 100.
     """
+    row_id = data.pop("id", None)
+    existing = already_created(db, Step, row_id, task_id=task_id)
+    if existing is not None:
+        return existing
     task = get_task(db, task_id)
     if task.is_recurring:
         raise InvalidError("Recurring tasks can't have steps")
     done = data.pop("done", False)
     step = Step(
         **data,
+        **with_id(row_id),
         done=done,
         done_at=clock.now_utc() if done else None,
         position=next_position(db, Step.position, Step.task_id == task.id),

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.common import PatchModel, trimmed
+from app.schemas.common import ClientId, PatchModel, trimmed
 from app.services.progress import display_progress
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ Description = Annotated[str, Field(max_length=10_000)]
 
 class StepCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    id: ClientId = None
     title: StepTitle
     weight: Weight = 1
     due_date: date | None = None
@@ -118,6 +119,7 @@ class OccurrenceOut(BaseModel):
 class TaskCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    id: ClientId = None
     space_id: uuid.UUID
     department_id: uuid.UUID | None = None
     title: TaskTitle

@@ -6,8 +6,14 @@
 import type { Query, QueryClient } from "@tanstack/react-query";
 
 const hiddenIds = new Set<string>();
-/** For each hidden id, the queries it was pruned from: refetched on unhide. */
-const touched = new Map<string, Set<string>>();
+/**
+ * For each hidden id, the queries it was pruned from (refetched on unhide), with
+ * the data before and after: offline there is no refetch to bring it back.
+ */
+const touched = new Map<
+  string,
+  Map<string, { before: unknown; after: unknown }>
+>();
 
 function idOf(item: unknown): { id?: unknown; task_id?: unknown } | null {
   return item && typeof item === "object" ? (item as never) : null;
@@ -56,11 +62,12 @@ function prune(queryClient: QueryClient, query: Query) {
   const data = query.state.data;
   const next = pruneHidden(data, hiddenIds);
   if (next === data) return;
-  for (const id of hiddenIds) {
-    if (!touched.has(id)) touched.set(id, new Set());
-    touched.get(id)!.add(query.queryHash);
-  }
   queryClient.setQueryData(query.queryKey, next);
+  const after = query.state.data;
+  for (const id of hiddenIds) {
+    if (!touched.has(id)) touched.set(id, new Map());
+    touched.get(id)!.set(query.queryHash, { before: data, after });
+  }
 }
 
 /** Hide an item everywhere now (its delete is waiting). */
@@ -70,12 +77,17 @@ export function hideId(queryClient: QueryClient, id: string) {
     prune(queryClient, query);
 }
 
-/** Stop hiding (Undo, or the delete was sent): refetch every view it left. */
-export function unhideId(queryClient: QueryClient, id: string) {
+/**
+ * Stop hiding: refetch every view it left. `undo` (it was not deleted after all)
+ * also puts it back at once where nothing else changed since.
+ */
+export function unhideId(queryClient: QueryClient, id: string, undo = false) {
   hiddenIds.delete(id);
   const cache = queryClient.getQueryCache();
-  for (const hash of touched.get(id) ?? []) {
+  for (const [hash, { before, after }] of touched.get(id) ?? []) {
     const query = cache.get(hash);
+    if (query && undo && query.state.data === after)
+      queryClient.setQueryData(query.queryKey, before);
     if (query)
       void queryClient.invalidateQueries({
         queryKey: query.queryKey,

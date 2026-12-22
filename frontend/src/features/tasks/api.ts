@@ -17,6 +17,7 @@ import {
 } from "@/lib/api";
 import type { components, operations } from "@/lib/api/schema";
 import { deleteLater } from "@/lib/delete-later";
+import { newId } from "@/lib/new-id";
 import { qk } from "@/lib/query";
 import { forgetRecent } from "@/lib/recent";
 
@@ -27,6 +28,18 @@ import {
   revertSteps,
   type OptimisticPatch,
 } from "./logic";
+import {
+  cachedStepResult,
+  cachedTask,
+  localStep,
+  localTask,
+  reopenedStatus,
+  showNewTask,
+  showStepDone,
+  showTaskFields,
+  showTaskMoved,
+  showTaskStatus,
+} from "./offline";
 
 type TaskCreate = components["schemas"]["TaskCreate"];
 type TaskUpdate = components["schemas"]["TaskUpdate"];
@@ -149,8 +162,8 @@ const isLastWrite = (queryClient: QueryClient) =>
   queryClient.isMutating({ mutationKey: TASK_WRITE }) <= 1;
 
 /** A task answer from the server: into the detail and every list. */
-function storeTask(queryClient: QueryClient, task: Task | TaskDetail) {
-  if (!isLastWrite(queryClient)) return;
+function storeTask(queryClient: QueryClient, task?: Task | TaskDetail) {
+  if (!task || !isLastWrite(queryClient)) return;
   if ("steps" in task) queryClient.setQueryData(qk.task(task.id), task);
   else
     queryClient.setQueryData<TaskDetail>(qk.task(task.id), (t) =>
@@ -162,14 +175,24 @@ function storeTask(queryClient: QueryClient, task: Task | TaskDetail) {
 }
 
 /** A step answer: the step and the task's new progress/status, everywhere. */
-function storeStepResult(queryClient: QueryClient, res: StepMutation) {
-  if (!isLastWrite(queryClient)) return;
+function storeStepResult(queryClient: QueryClient, res: StepMutation | null) {
+  if (!res || !isLastWrite(queryClient)) return;
   queryClient.setQueryData<TaskDetail>(qk.task(res.task.id), (t) =>
     t ? mergeStepResult(t, res) : t,
   );
   queryClient.setQueriesData<Task[]>({ queryKey: qk.tasksAll }, (list) =>
     list?.map((t) => (t.id === res.task.id ? { ...t, ...res.task } : t)),
   );
+}
+
+/** The step as cached, in its task: the stand-in answer for a queued edit. */
+function cachedStep(queryClient: QueryClient, stepId: string) {
+  const task = queryClient
+    .getQueriesData<TaskDetail>({ queryKey: qk.taskAll })
+    .map(([, t]) => t)
+    .find((t) => t?.steps.some((s) => s.id === stepId));
+  const step = task?.steps.find((s) => s.id === stepId);
+  return task && step ? cachedStepResult(queryClient, task.id, step) : null;
 }
 
 // --- Queries -----------------------------------------------------------------
@@ -209,7 +232,15 @@ export function useCreateTask() {
       person_ids,
       ...body
     }: TaskCreate & { person_ids?: string[] }) => {
-      const task = await unwrap(api.POST("/api/tasks", { body }));
+      const id = newId();
+      const task = await unwrap(
+        api.POST("/api/tasks", { body: { ...body, id } }),
+        () => {
+          const local = localTask(id, body, person_ids);
+          showNewTask(queryClient, local);
+          return local;
+        },
+      );
       if (!person_ids?.length) return task;
       // The task exists now: a failed link must not look like a failed add
       // (a retry would create it twice).
@@ -219,6 +250,7 @@ export function useCreateTask() {
             params: { path: { task_id: task.id } },
             body: { person_ids },
           }),
+          () => ({ ...task, person_ids }),
         );
       } catch {
         toast.error("Task added, but the people couldn't be linked");
@@ -241,6 +273,11 @@ export function useUpdateTask(id: string) {
           params: { path: { task_id: id } },
           body,
         }),
+        () => {
+          if (body.status) showTaskStatus(queryClient, id, body.status);
+          showTaskFields(queryClient, id);
+          return cachedTask(queryClient, id) as TaskDetail;
+        },
       ),
     onMutate: async (body) => {
       const fields = Object.fromEntries(
@@ -272,6 +309,10 @@ export function useCompleteTask() {
         api.POST("/api/tasks/{task_id}/complete", {
           params: { path: { task_id: taskId } },
         }),
+        () => {
+          showTaskStatus(queryClient, taskId, "done");
+          return cachedTask(queryClient, taskId) as TaskDetail;
+        },
       ),
     onMutate: async (taskId) => ({
       snapshot: await optimistic(queryClient, taskId, {
@@ -297,6 +338,11 @@ export function useReopenTask() {
         api.POST("/api/tasks/{task_id}/reopen", {
           params: { path: { task_id: taskId } },
         }),
+        () => {
+          const task = cachedTask(queryClient, taskId);
+          showTaskStatus(queryClient, taskId, reopenedStatus(task));
+          return cachedTask(queryClient, taskId) as TaskDetail;
+        },
       ),
     onSuccess: (task) => storeTask(queryClient, task),
     onSettled: () => invalidateTaskViews(queryClient),
@@ -344,6 +390,10 @@ export function useMoveTask() {
           params: { path: { task_id: taskId } },
           body: { space_id: to.spaceId, department_id: to.departmentId },
         }),
+        () => {
+          showTaskMoved(queryClient, taskId);
+          return cachedTask(queryClient, taskId) as TaskDetail;
+        },
       ),
     onMutate: async ({ taskId, to }) => ({
       snapshot: await optimistic(queryClient, taskId, {
@@ -367,6 +417,7 @@ export function useSetTaskPeople(id: string) {
           params: { path: { task_id: id } },
           body: { person_ids: personIds },
         }),
+        () => cachedTask(queryClient, id) as TaskDetail,
       ),
     onMutate: async (personIds) => ({
       snapshot: await optimistic(queryClient, id, {
@@ -442,11 +493,15 @@ export function useSetStepDone() {
   return useMutation({
     mutationKey: TASK_WRITE,
     mutationFn: ({ stepId, done }: StepDoneVars) =>
-      unwrap(
+      unwrap<StepMutation | null>(
         api.PATCH("/api/steps/{step_id}", {
           params: { path: { step_id: stepId } },
           body: { done },
         }),
+        () => {
+          showStepDone(queryClient, stepId, done);
+          return cachedStep(queryClient, stepId);
+        },
       ),
     onMutate: async ({ stepId, done, taskId }) => {
       if (!taskId) return {};
@@ -472,11 +527,12 @@ export function useUpdateStep(taskId: string) {
   return useMutation({
     mutationKey: TASK_WRITE,
     mutationFn: ({ stepId, body }: { stepId: string; body: StepUpdate }) =>
-      unwrap(
+      unwrap<StepMutation | null>(
         api.PATCH("/api/steps/{step_id}", {
           params: { path: { step_id: stepId } },
           body,
         }),
+        () => cachedStep(queryClient, stepId),
       ),
     onMutate: async ({ stepId, body }) => {
       const change = Object.fromEntries(
@@ -504,13 +560,17 @@ export function useAddStep(taskId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: TASK_WRITE,
-    mutationFn: (body: StepCreate) =>
-      unwrap(
+    mutationFn: (body: StepCreate) => {
+      const id = newId();
+      return unwrap<StepMutation | null>(
         api.POST("/api/tasks/{task_id}/steps", {
           params: { path: { task_id: taskId } },
-          body,
+          body: { ...body, id },
         }),
-      ),
+        () =>
+          cachedStepResult(queryClient, taskId, localStep(id, taskId, body)),
+      );
+    },
     onMutate: async (body) => {
       const temp: Step = {
         id: `tmp-${++tempIds}`,
@@ -531,6 +591,7 @@ export function useAddStep(taskId: string) {
     },
     onError: (_e, _v, ctx) => restore(queryClient, ctx?.snapshot),
     onSuccess: (res, _v, ctx) => {
+      if (!res) return;
       // Swap the placeholder for the real step (other adds may still be in flight).
       queryClient.setQueryData<TaskDetail>(qk.task(taskId), (t) =>
         t
@@ -556,6 +617,7 @@ export function useDeleteStep(taskId: string) {
         api.DELETE("/api/steps/{step_id}", {
           params: { path: { step_id: stepId } },
         }),
+        () => cachedTask(queryClient, taskId) as TaskDetail,
       ),
     onMutate: async (stepId) => ({
       snapshot: await optimistic(queryClient, taskId, {
@@ -580,6 +642,7 @@ export function useReorderSteps(taskId: string) {
           params: { path: { task_id: taskId } },
           body: { ids },
         }),
+        () => cachedTask(queryClient, taskId) as TaskDetail,
       ),
     onMutate: async (ids) => ({
       snapshot: await optimistic(queryClient, taskId, {

@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Edit in place: shows text; tap/click turns it into an input. Enter or blur
- * saves (if changed and not empty), Escape cancels.
+ * saves (if changed and not empty), and so does closing the panel; Escape
+ * cancels.
  */
 export function InlineText({
   value,
@@ -47,6 +48,13 @@ export function InlineText({
     const next = draft.trim();
     if ((next || allowEmpty) && next !== value) onSave(next);
   };
+
+  // Android Back closes the panel without a blur: save what was typed then too.
+  const onLeave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    onLeave.current = editing ? commit : null;
+  });
+  useEffect(() => () => onLeave.current?.(), []);
 
   if (!editing) {
     return (

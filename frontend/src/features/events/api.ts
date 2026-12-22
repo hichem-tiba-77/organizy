@@ -7,6 +7,7 @@ import {
 import { api, unwrap, type Agenda, type EventItem } from "@/lib/api";
 import type { components } from "@/lib/api/schema";
 import { deleteLater } from "@/lib/delete-later";
+import { newId } from "@/lib/new-id";
 import { forgetRecent } from "@/lib/recent";
 import { qk } from "@/lib/query";
 
@@ -58,8 +59,25 @@ function rollback(queryClient: QueryClient, ctx?: Ctx) {
 export function useCreateEvent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: EventCreate) =>
-      unwrap(api.POST("/api/events", { body })),
+    mutationFn: (body: EventCreate) => {
+      const id = newId();
+      return unwrap(api.POST("/api/events", { body: { ...body, id } }), () => {
+        const now = new Date().toISOString();
+        return {
+          id,
+          title: body.title,
+          date: body.date,
+          start_time: body.start_time,
+          end_time: body.end_time ?? null,
+          location: body.location ?? null,
+          notes: body.notes ?? null,
+          space_id: body.space_id ?? null,
+          person_ids: body.person_ids ?? [],
+          created_at: now,
+          updated_at: now,
+        };
+      });
+    },
     onSuccess: (event) =>
       queryClient.setQueryData<Agenda>(qk.agenda(event.date), (a) =>
         a ? { ...a, events: [...a.events, event].sort(byTime) } : a,
@@ -86,6 +104,7 @@ export function useUpdateEvent() {
           params: { path: { event_id: event.id } },
           body,
         }),
+        () => ({ ...event, ...body }) as EventItem,
       );
       if (personIds) {
         saved = await unwrap(
@@ -93,6 +112,7 @@ export function useUpdateEvent() {
             params: { path: { event_id: event.id } },
             body: { person_ids: personIds },
           }),
+          () => ({ ...saved, person_ids: personIds }),
         );
       }
       return saved;

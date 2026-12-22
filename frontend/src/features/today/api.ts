@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  onlineManager,
   useMutation,
   useQuery,
   useQueryClient,
@@ -7,7 +8,14 @@ import {
 } from "@tanstack/react-query";
 
 import { invalidateTaskViews, TASK_WRITE } from "@/features/tasks/api";
-import { api, unwrap, type Agenda } from "@/lib/api";
+import {
+  cachedPin,
+  localPin,
+  showOccurrence,
+  showPinDone,
+} from "@/features/tasks/offline";
+import { api, ApiError, unwrap, type Agenda } from "@/lib/api";
+import { newId } from "@/lib/new-id";
 import { qk } from "@/lib/query";
 
 import {
@@ -95,6 +103,10 @@ export function useSetPinDone(date: string) {
           params: { path: { pin_id: pinId } },
           body: { done },
         }),
+        () => {
+          showPinDone(queryClient, pinId, done);
+          return null as never; // nobody reads it
+        },
       ),
     onMutate: async ({ pinId, done }) => ({
       snapshot: await patchAgenda(queryClient, date, (a) =>
@@ -117,6 +129,10 @@ export function useSetOccurrence(date: string) {
           params: { path: { task_id: taskId, on: date } },
           body: { done },
         }),
+        () => {
+          showOccurrence(queryClient, taskId, date, done);
+          return null as never; // nobody reads it
+        },
       ),
     onMutate: async ({ taskId, done }) => ({
       snapshot: await patchAgenda(queryClient, date, (a) =>
@@ -164,19 +180,38 @@ export function useMovePin() {
         }),
       ),
     onMutate: async ({ pinId, from }) => ({
+      pin: queryClient
+        .getQueryData<Agenda>(qk.agenda(from))
+        ?.pins.find((p) => p.id === pinId),
       snapshot: await patchAgenda(queryClient, from, (a) =>
         withoutPin(a, pinId),
       ),
     }),
     onError: (_e, _v, ctx) => restore(queryClient, ctx?.snapshot),
-    onSuccess: (pin) =>
+    onSuccess: (answer, { to }, ctx) => {
+      // No answer when it waits offline: the pin itself, on its new day.
+      const pin = answer ?? (ctx.pin && { ...ctx.pin, date: to });
+      if (!pin) return;
       queryClient.setQueryData<Agenda>(qk.agenda(pin.date), (a) =>
         a && !a.pins.some((p) => p.id === pin.id)
           ? { ...a, pins: [...a.pins, pin] }
           : a,
-      ),
+      );
+    },
     onSettled: () => invalidateTaskViews(queryClient),
   });
+}
+
+/** A day's pin ids: fresh from the server, or as cached when offline. */
+async function pinIds(queryClient: QueryClient, day: string) {
+  const agenda = await unwrap(
+    api.GET("/api/agenda", { params: { query: { date: day } } }),
+  ).catch((e: unknown) => {
+    const cached = queryClient.getQueryData<Agenda>(qk.agenda(day));
+    if (onlineManager.isOnline() || !cached) throw e;
+    return cached;
+  });
+  return agenda.pins.map((p) => p.id);
 }
 
 /**
@@ -184,6 +219,7 @@ export function useMovePin() {
  * from the server, so the order never names a pin that is gone.
  */
 export function useRestorePinPlace() {
+  const queryClient = useQueryClient();
   const reorder = useReorderPins();
   return async (
     day: string,
@@ -191,11 +227,8 @@ export function useRestorePinPlace() {
     oldId: string,
     newId: string,
   ) => {
-    const fresh = await unwrap(
-      api.GET("/api/agenda", { params: { query: { date: day } } }),
-    );
     const ids = placeBack(
-      fresh.pins.map((p) => p.id),
+      await pinIds(queryClient, day),
       oldOrder,
       oldId,
       newId,
@@ -209,12 +242,10 @@ export function useRestorePinPlace() {
  * Reads the day fresh, so the order never names a pin that is gone.
  */
 export function useRestoreDayOrder() {
+  const queryClient = useQueryClient();
   const reorder = useReorderPins();
   return async (day: string, oldOrder: string[]) => {
-    const fresh = await unwrap(
-      api.GET("/api/agenda", { params: { query: { date: day } } }),
-    );
-    const now = fresh.pins.map((p) => p.id);
+    const now = await pinIds(queryClient, day);
     const ids = [
       ...oldOrder.filter((id) => now.includes(id)),
       ...now.filter((id) => !oldOrder.includes(id)),
@@ -236,7 +267,16 @@ export function useCreatePin() {
       date: string;
       task_id?: string | null;
       step_id?: string | null;
-    }) => unwrap(api.POST("/api/pins", { body })),
+    }) => {
+      // As the server would say. Before anything is stored: an Undo of this
+      // "pin" would remove the older one.
+      if (!onlineManager.isOnline() && cachedPin(queryClient, body))
+        return Promise.reject(new ApiError(409, "Already pinned to that day"));
+      const id = newId();
+      return unwrap(api.POST("/api/pins", { body: { ...body, id } }), () =>
+        localPin(queryClient, id, body),
+      );
+    },
     meta: { silent: true },
     onMutate: async (body) => {
       if (!body.task_id) return {};

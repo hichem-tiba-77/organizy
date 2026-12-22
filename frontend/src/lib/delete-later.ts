@@ -58,7 +58,7 @@ export function deleteLater({
           toast.error("Already deleted");
           return;
         }
-        unhideId(queryClient, id);
+        unhideId(queryClient, id, true);
         refresh();
       },
     },

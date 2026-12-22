@@ -1,6 +1,15 @@
+import { onlineManager } from "@tanstack/react-query";
 import createClient, { type Middleware } from "openapi-fetch";
 
 import { probe, reportUnreachable } from "@/lib/connection";
+import {
+  canWait,
+  keep,
+  sendAndStore,
+  sendInTurn,
+  waiting,
+  type Kept,
+} from "@/lib/outbox";
 
 import type { paths } from "./schema";
 
@@ -50,20 +59,26 @@ const baseUrl =
 
 /** A proxy answered for a server that is down. */
 const GATEWAY_DOWN = new Set([502, 503, 504]);
-const READ_TIMEOUT_MS = 15_000;
+const TIMEOUT_MS = 15_000;
 
-/**
- * fetch that notices when the server is unreachable (lib/connection). Reads
- * give up after 15 s: a powered-off home server never answers at all.
- */
-export async function trackedFetch(request: Request): Promise<Response> {
-  const timeout =
-    request.method === "GET" ? AbortSignal.timeout(READ_TIMEOUT_MS) : null;
+/** Marks the answer of a write that was stored for later (lib/outbox). */
+const QUEUED = "x-organizy-queued";
+const queuedAnswer = () =>
+  new Response("null", { status: 202, headers: { [QUEUED]: "1" } });
+const NEEDS_CONNECTION = "You’re offline. This needs a connection.";
+
+/** fetch, plus: notice when the server is unreachable (lib/connection). */
+async function send(request: Request, timeoutMs?: number): Promise<Response> {
   try {
     const response = await fetch(
       request,
-      timeout
-        ? { signal: AbortSignal.any([request.signal, timeout]) }
+      timeoutMs
+        ? {
+            signal: AbortSignal.any([
+              request.signal,
+              AbortSignal.timeout(timeoutMs),
+            ]),
+          }
         : undefined,
     );
     if (GATEWAY_DOWN.has(response.status)) reportUnreachable();
@@ -75,6 +90,52 @@ export async function trackedFetch(request: Request): Promise<Response> {
     if (!request.signal.aborted) reportUnreachable();
     throw e;
   }
+}
+
+/**
+ * Every API call goes through here. Offline, a read fails at once (TanStack
+ * Query keeps the saved data on screen), and a write that can't wait says it
+ * needs a connection. Writes that can wait go through the outbox, online too;
+ * one that stays there is answered "queued" (see unwrap). Requests give up after 15 s: a powered-off home server never answers at all.
+ */
+export async function trackedFetch(request: Request): Promise<Response> {
+  if (typeof window === "undefined") return fetch(request);
+  const { pathname, search } = new URL(request.url);
+  if (pathname.startsWith("/api/auth/")) return send(request);
+  const { method } = request;
+  if (method === "GET") {
+    if (!onlineManager.isOnline()) throw new TypeError("offline");
+    return send(request, TIMEOUT_MS);
+  }
+  if (!canWait(method, pathname)) {
+    if (onlineManager.isOnline()) return send(request);
+    return Response.json({ detail: NEEDS_CONNECTION }, { status: 503 });
+  }
+
+  const body = method === "DELETE" ? null : await request.clone().text();
+  const write = { method, path: pathname + search, body: body || null };
+  if (!onlineManager.isOnline()) {
+    await keep(write);
+    return queuedAnswer();
+  }
+  let answer: Response | Kept;
+  try {
+    // Leaving the page: nothing waits, so nothing can be overtaken.
+    const leaving =
+      method === "DELETE" &&
+      document.visibilityState === "hidden" &&
+      waiting() === 0;
+    answer = leaving
+      ? await sendAndStore(write, fetch(request))
+      : await sendInTurn(write);
+  } catch {
+    return send(request); // can't store here (private mode): just send it
+  }
+  if (answer instanceof Response) return answer;
+  // Asks the server again soon, then sends what waits.
+  if (answer === "unreachable") reportUnreachable();
+  if (answer === "login") window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  return queuedAnswer();
 }
 
 /** The typed client. Every path, body and response is checked against schema.d.ts. */
@@ -90,8 +151,14 @@ type Result<T> = { data?: T; error?: unknown; response: Response };
 /**
  * Await an openapi-fetch call and return its data, or throw an ApiError.
  * TanStack Query hooks use this, so a failed request becomes a query/mutation error.
+ *
+ * A write that can wait (lib/outbox) also gives `queued`: what to show when it
+ * was stored for later instead of sent. It may update other cached views too.
  */
-export async function unwrap<T>(call: Promise<Result<T>>): Promise<T> {
+export async function unwrap<T>(
+  call: Promise<Result<T>>,
+  queued?: () => T,
+): Promise<T> {
   let result: Result<T>;
   try {
     result = await call;
@@ -101,6 +168,7 @@ export async function unwrap<T>(call: Promise<Result<T>>): Promise<T> {
     throw new ApiError(0, null, { cause: e });
   }
   const { data, error, response } = result;
+  if (response.headers.has(QUEUED)) return queued ? queued() : (null as T);
   if (!response.ok) {
     const detail =
       error && typeof error === "object" && "detail" in error

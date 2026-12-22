@@ -1,9 +1,14 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import {
+  MutationCache,
+  onlineManager,
+  QueryCache,
+  QueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
 import { installHiding } from "@/lib/hidden";
-import { KEEP_MS } from "@/lib/persist";
+import { KEEP_MS, saveNow } from "@/lib/persist";
 
 /** Query keys in one place, so invalidation stays consistent. */
 export const qk = {
@@ -52,7 +57,7 @@ function messageOf(error: unknown): string {
 }
 
 export function makeQueryClient() {
-  const client = new QueryClient({
+  const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         // 401 is handled by the shell (redirect to /login). A failed first load
@@ -71,6 +76,8 @@ export function makeQueryClient() {
         if (mutation.meta?.silent) return;
         toast.error(messageOf(error));
       },
+      // Awaited before the write counts as finished.
+      onSettled: () => (onlineManager.isOnline() ? undefined : saveNow(client)),
     }),
     defaultOptions: {
       queries: {

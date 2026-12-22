@@ -8,17 +8,17 @@ import { api, uniq } from "./helpers";
  */
 
 /** The app has stored its pages and data for offline use. */
-async function readyForOffline(page: Page, extra: string[] = []) {
+async function readyForOffline(page: Page) {
   await expect
     .poll(
       () =>
-        page.evaluate(async (extra) => {
+        page.evaluate(async () => {
           const names = (await caches.keys()).filter((n) => n.startsWith("organizy-pages"));
           if (!names.length || !navigator.serviceWorker.controller) return false;
           const cache = await caches.open(names[0]);
           const stored = (await cache.keys()).map((r) => new URL(r.url).pathname);
-          return ["/", "/today", "/ideas", "/people", "/spaces", ...extra].every((p) => stored.includes(p));
-        }, extra),
+          return ["/", "/today", "/ideas", "/people", "/spaces", "/people/_", "/spaces/_"].every((p) => stored.includes(p));
+        }),
       { timeout: 30_000, message: "the service worker stored the main pages" },
     )
     .toBe(true);
@@ -34,7 +34,7 @@ test.describe("offline reading", { tag: "@desktop" }, () => {
     try {
       await page.goto(`/people/${person.id}`);
       await expect(page.getByRole("heading", { name: person.full_name })).toBeVisible();
-      await readyForOffline(page, [`/people/${person.id}`]);
+      await readyForOffline(page);
       await page.goto("/today");
       await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
       await page.goto("/");
@@ -53,8 +53,12 @@ test.describe("offline reading", { tag: "@desktop" }, () => {
       await page.goto(`/people/${person.id}`);
       await expect(page.getByRole("heading", { name: person.full_name })).toBeVisible();
 
-      // A page never opened: a clear message, not the browser's error page.
+      // A person never opened: the page says so instead of failing.
       await page.goto("/people/00000000-0000-4000-8000-000000000000");
+      await expect(page.getByText("nothing is saved for this page yet").or(page.getByText("Some of this page wasn’t downloaded")).first()).toBeVisible();
+
+      // An address the app doesn't have: our own offline page, with a way back.
+      await page.goto("/nowhere");
       await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Try again" })).toBeVisible();
       await page.getByRole("link", { name: "Open Home" }).click();
@@ -120,5 +124,101 @@ test.describe("offline reading", { tag: "@desktop" }, () => {
     await page.waitForTimeout(1_500); // a late write must not bring it back
     expect(await savedBytes()).toBe(0);
     await context.close();
+  });
+});
+
+test.describe("offline changes", { tag: "@desktop" }, () => {
+  test.afterEach(async ({ context }) => context.setOffline(false));
+
+  test("check a step, add a task with a step, reload, reconnect: the server has all of it once", async ({ page, context }) => {
+    const spaces = (await api(page).get("/api/spaces")) as { id: string; name: string }[];
+    const space = spaces.find((s) => s.name === "Career") ?? spaces[0];
+    const old = await api(page).post("/api/tasks", { space_id: space.id, title: uniq("Offline old") });
+    await api(page).post(`/api/tasks/${old.id}/steps`, { title: "First" });
+    await api(page).post(`/api/tasks/${old.id}/steps`, { title: "Second" });
+    const title = uniq("Offline new");
+    const mine = async () =>
+      ((await api(page).get(`/api/tasks?space_id=${space.id}`)) as { id: string; title: string }[]).filter((t) => t.title === title);
+    try {
+      await page.goto(`/spaces/${space.id}?task=${old.id}`);
+      await expect(page.getByRole("checkbox", { name: "Check First" })).toBeVisible();
+      await readyForOffline(page);
+      await page.waitForTimeout(2_000);
+
+      await context.setOffline(true);
+      await page.getByRole("checkbox", { name: "Check First" }).click();
+      await expect(page.getByRole("checkbox", { name: "Uncheck First" })).toBeVisible();
+      await expect(page.getByText("1 change waiting to sync.")).toBeAttached();
+      await page.goto(`/spaces/${space.id}`);
+
+      await expect(page.getByText("1 change waiting to sync.")).toBeVisible();
+
+      // Add a task, open it from the toast, give it a step.
+      if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: "Quick add", exact: true }).click();
+      else await page.keyboard.press("n");
+      await page.getByRole("textbox", { name: "Task title" }).fill(title);
+      await page.keyboard.press("Enter");
+      await page.locator("[data-sonner-toast]").filter({ hasText: "Task added" }).getByRole("button", { name: "Open" }).click();
+      const panel = page.getByRole("dialog").filter({ hasText: title });
+      await panel.getByPlaceholder(/add a step/i).fill("Offline step");
+      await page.keyboard.press("Enter");
+      await panel.getByRole("checkbox", { name: "Check Offline step" }).click();
+      await expect(page.getByText("4 changes waiting to sync.")).toBeAttached();
+
+      // Closed and opened again, still offline: nothing is lost.
+      await page.goto(`/spaces/${space.id}`);
+      await expect(page.getByText("4 changes waiting to sync.")).toBeVisible();
+      await expect(page.getByText(title).first()).toBeVisible();
+      expect(await mine()).toEqual([]);
+
+      await context.setOffline(false);
+      await expect(page.getByText("Synced 4 changes")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText("waiting to sync")).toHaveCount(0);
+      expect((await api(page).get(`/api/tasks/${old.id}`)).progress).toBe(50);
+      const added = await mine();
+      expect(added).toHaveLength(1);
+      const task = await api(page).get(`/api/tasks/${added[0].id}`);
+      expect(task).toMatchObject({ progress: 100, status: "done", steps_total: 1 });
+    } finally {
+      await context.setOffline(false);
+      for (const t of [old, ...(await mine())]) await api(page).del(`/api/tasks/${t.id}`);
+    }
+  });
+
+  test("a person added offline is in the list and has a page at once", async ({ page, context }) => {
+    const name = uniq("Offline friend");
+    await page.goto("/people");
+    await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+    await readyForOffline(page);
+    await page.waitForTimeout(8_000); // the people list is saved in the background
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Person", exact: true }).click();
+    await page.getByRole("dialog").getByLabel(/name/i).first().fill(name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(name).first()).toBeVisible();
+    await page.goto("/people");
+    await page.getByRole("link", { name: new RegExp(name) }).first().click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+
+    await context.setOffline(false);
+    await expect(page.getByText(/^Synced \d+ change/)).toBeVisible({ timeout: 20_000 });
+    const people = (await api(page).get(`/api/people?q=${encodeURIComponent(name)}`)) as { id: string }[];
+    expect(people).toHaveLength(1);
+    await api(page).del(`/api/people/${people[0].id}`);
+  });
+
+  test("a change the server refuses is dropped with one message", async ({ page, context }) => {
+    const spaces = (await api(page).get("/api/spaces")) as { id: string }[];
+    const task = await api(page).post("/api/tasks", { space_id: spaces[0].id, title: uniq("Gone task") });
+    await api(page).post(`/api/tasks/${task.id}/steps`, { title: "Only" });
+    await page.goto(`/spaces/${spaces[0].id}?task=${task.id}`);
+    await expect(page.getByRole("checkbox", { name: "Check Only" })).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole("checkbox", { name: "Check Only" }).click();
+    await expect(page.getByText("1 change waiting to sync.")).toBeAttached();
+    await api(page).del(`/api/tasks/${task.id}`); // meanwhile, on another device
+    await context.setOffline(false);
+    await expect(page.getByText("1 change couldn’t be saved")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("waiting to sync")).toHaveCount(0);
   });
 });

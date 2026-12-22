@@ -1,18 +1,20 @@
 // Registers public/sw.js (production only: in dev it would serve stale code)
 // and asks it to store the main pages, so they open offline before a visit.
-const PAGES = ["/", "/today", "/ideas", "/people", "/spaces"];
+// "_": any person or space (pageKey in sw.js).
+const PAGES = [
+  "/",
+  "/today",
+  "/ideas",
+  "/people",
+  "/spaces",
+  "/people/_",
+  "/spaces/_",
+];
 
 const supported = () =>
   process.env.NODE_ENV === "production" && "serviceWorker" in navigator;
 
-/** Store the page being viewed, so it opens offline later (e.g. a person). */
-export async function savePage(path: string) {
-  if (!supported()) return;
-  const { active } = await navigator.serviceWorker.ready;
-  active?.postMessage({ type: "warm", pages: [path], assets: [] });
-}
-
-export async function startServiceWorker(spaceIds: string[]) {
+export async function startServiceWorker() {
   if (!supported()) return;
   try {
     await navigator.serviceWorker.register("/sw.js", {
@@ -21,7 +23,7 @@ export async function startServiceWorker(spaceIds: string[]) {
     const { active } = await navigator.serviceWorker.ready;
     active?.postMessage({
       type: "warm",
-      pages: [...PAGES, ...spaceIds.map((id) => `/spaces/${id}`)],
+      pages: PAGES,
       // Loaded before the worker took control (fonts, lazy chunks).
       assets: performance
         .getEntriesByType("resource")

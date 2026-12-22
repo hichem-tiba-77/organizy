@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.schemas.common import PatchModel, trimmed
+from app.schemas.common import ClientId, PatchModel, trimmed
 from app.schemas.events import EventOut
 from app.schemas.tasks import TaskOut
 from app.services.profiles import normalize_profile
@@ -227,6 +227,7 @@ class ContactLogCreate(BaseModel):
     """How we talked, a one-line summary (text) and what was said (details)."""
 
     model_config = ConfigDict(extra="forbid")
+    id: ClientId = None
     date: dt.date | None = None  # default: today (server time zone)
     kind: LogKind = "other"
     text: trimmed(2000)
@@ -261,6 +262,7 @@ NoteText = trimmed(10_000)
 
 class NoteCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    id: ClientId = None
     text: NoteText
     pinned: bool = False
 
@@ -289,6 +291,7 @@ class PersonCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    id: ClientId = None
     full_name: FullName
     nickname: Nickname | None = None
     birthday: BirthdayIn | None = None
