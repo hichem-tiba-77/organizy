@@ -18,8 +18,11 @@ export function OutboxSync() {
         if (sent > 0) toast.success(`Synced ${changes(sent)}`);
         if (refused.length > 0)
           toast.error(`${changes(refused.length)} couldn’t be saved`, {
-            description: refused[0],
-            duration: 10_000,
+            description: refused.join("\n"),
+            descriptionClassName: "whitespace-pre-line break-words select-text",
+            // Stays until closed: it holds what was typed.
+            duration: Infinity,
+            closeButton: true,
           });
       }),
     [queryClient],

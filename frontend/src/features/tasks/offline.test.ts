@@ -27,6 +27,7 @@ import {
   useCreateTask,
   useMoveTask,
   useReopenTask,
+  useSetRecurrence,
   useSetStepDone,
 } from "./api";
 
@@ -194,5 +195,29 @@ describe("offline, a change shows everywhere at once", () => {
       });
     expect(queue()).toHaveLength(before);
     expect(task(id)).toMatchObject({ status: "todo", steps_done: 0 });
+  });
+});
+
+describe("a task made repeating offline", () => {
+  it("leaves Home, where a tick would complete the whole routine", async () => {
+    const create = renderIt(() => useCreateTask());
+    let id = "";
+    await act(async () => {
+      const t = await create.current.mutateAsync({
+        space_id: "s1",
+        title: "Water the plants",
+        due_date: TODAY,
+      });
+      id = t.id;
+    });
+    expect(home().due_today).toHaveLength(1);
+    const repeat = renderIt(() => useSetRecurrence(id));
+    await act(async () => {
+      await repeat.current.mutateAsync({ frequency: "daily" });
+    });
+    expect(home().due_today).toEqual([]);
+    expect(home().focus.today).toBe(0);
+    expect(task(id)).toMatchObject({ is_recurring: true, due_date: null });
+    expect(queue().map((c) => c.method)).toEqual(["POST", "PUT"]);
   });
 });

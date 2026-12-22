@@ -1228,6 +1228,7 @@ export interface components {
         };
         /** DepartmentCreate */
         DepartmentCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Name */
             name: string;
         };
@@ -1454,6 +1455,7 @@ export interface components {
         };
         /** IdeaConvert */
         IdeaConvert: {
+            id?: components["schemas"]["ClientId"];
             /**
              * Space Id
              * Format: uuid
@@ -2010,6 +2012,7 @@ export interface components {
         };
         /** SpaceCreate */
         SpaceCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Name */
             name: string;
             /**

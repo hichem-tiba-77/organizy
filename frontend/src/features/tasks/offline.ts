@@ -346,6 +346,30 @@ export function showTaskFields(queryClient: QueryClient, id: string) {
   }));
 }
 
+/**
+ * Made repeating: no due date any more, so it leaves Home's lists and Today's
+ * suggestions. Ticking it there would complete the whole routine. Its days come
+ * with the sync.
+ */
+export function showTaskRepeats(queryClient: QueryClient, id: string) {
+  const keep = (list: DueItem[]) =>
+    list.filter((x) => x.kind !== "task" || x.task_id !== id);
+  eachDashboard(queryClient, (d) =>
+    recount({
+      ...d,
+      overdue: keep(d.overdue),
+      due_today: keep(d.due_today),
+      this_week: keep(d.this_week),
+      active: d.active.filter((t) => t.id !== id),
+      important: d.important.filter((t) => t.id !== id),
+    }),
+  );
+  eachAgenda(queryClient, (a) => ({
+    ...a,
+    suggestions: a.suggestions.filter((t) => t.id !== id),
+  }));
+}
+
 /** A routine checked for a day: also in Home's preview of today. */
 export function showOccurrence(
   queryClient: QueryClient,

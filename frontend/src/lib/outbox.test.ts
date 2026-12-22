@@ -20,6 +20,7 @@ import {
   onSynced,
   waiting,
   type SyncResult,
+  typedText,
 } from "./outbox";
 
 /** The server: what it was asked, and what it answers next. */
@@ -89,6 +90,17 @@ describe("what may wait", () => {
     ["PUT", "/api/tasks/t1/occurrences/2026-12-10"],
     ["DELETE", "/api/pins/p1"],
     ["POST", "/api/people/p1/notes"],
+    ["PATCH", "/api/people/p1"],
+    ["PUT", "/api/people/p1/contacts"],
+    ["PUT", "/api/people/p1/custom-fields"],
+    ["POST", "/api/spaces"],
+    ["PATCH", "/api/spaces/s1"],
+    ["POST", "/api/spaces/s1/archive"],
+    ["POST", "/api/spaces/s1/departments"],
+    ["PUT", "/api/spaces/s1/departments/order"],
+    ["PATCH", "/api/departments/d1"],
+    ["DELETE", "/api/tasks/t1/recurrence"],
+    ["POST", "/api/ideas/i1/convert"],
   ])("%s %s waits", (method, path) => expect(canWait(method, path)).toBe(true));
 
   it.each([
@@ -97,8 +109,7 @@ describe("what may wait", () => {
     ["PUT", "/api/people/p1/photo"],
     ["DELETE", "/api/people/p1"],
     ["DELETE", "/api/spaces/s1"],
-    ["POST", "/api/spaces/s1/archive"],
-    ["POST", "/api/ideas/i1/convert"],
+    ["DELETE", "/api/departments/d1"],
   ])("%s %s needs the server", (method, path) =>
     expect(canWait(method, path)).toBe(false),
   );
@@ -321,5 +332,21 @@ describe("offline changes", () => {
       await remove();
       expect(asked).toEqual(["POST /api/ideas", "DELETE /api/tasks/t1"]);
     });
+  });
+});
+
+describe("a change the server refuses", () => {
+  it("keeps the words that were typed, not the ids and settings", () => {
+    const body = {
+      id: "0a1b",
+      space_ids: ["5c6d"],
+      full_name: "Sami Example",
+      contacts: [{ kind: "email", label: "work", value: "sami@example.com" }],
+      priority: "high",
+    };
+    expect(typedText(JSON.stringify(body))).toBe(
+      "Sami Example, work, sami@example.com",
+    );
+    expect(typedText(null)).toBe("");
   });
 });

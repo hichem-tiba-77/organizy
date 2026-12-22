@@ -31,6 +31,7 @@ class IdeaUpdate(PatchModel):
 
 class IdeaConvert(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    id: ClientId = None  # of the new task
     space_id: uuid.UUID
     department_id: uuid.UUID | None = None
     title: TaskTitle | None = None  # default: the idea's first line

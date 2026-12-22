@@ -8,9 +8,17 @@ import {
 import { useMemo } from "react";
 
 import { revertFields } from "@/features/tasks/logic";
-import { api, unwrap, type Space, type SpaceColor } from "@/lib/api";
+import { api, ApiError, unwrap, type Space, type SpaceColor } from "@/lib/api";
+import { newId } from "@/lib/new-id";
 import { qk } from "@/lib/query";
 import { forgetRecent } from "@/lib/recent";
+
+import {
+  localSpace,
+  nameTaken,
+  showActiveSpace,
+  showNewSpace,
+} from "./offline";
 
 export function useSpaces(includeArchived = false) {
   return useQuery({
@@ -151,12 +159,39 @@ async function cancelSpaces(queryClient: QueryClient) {
   ]);
 }
 
+function checkSpaceName(queryClient: QueryClient, name: string, self?: string) {
+  if (nameTaken(queryClient.getQueryData(qk.spaces(true)), name, self))
+    throw new ApiError(409, "A space with this name already exists");
+}
+
+function checkDepartmentName(
+  queryClient: QueryClient,
+  spaceId: string,
+  name: string,
+  self?: string,
+) {
+  const space = queryClient.getQueryData<Space>(qk.space(spaceId));
+  if (nameTaken(space?.departments, name, self))
+    throw new ApiError(
+      409,
+      "A department with this name already exists in this space",
+    );
+}
+
 type SpaceInput = { name: string; color: SpaceColor; icon: string };
 
 export function useCreateSpace() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: SpaceInput) => unwrap(api.POST("/api/spaces", { body })),
+    mutationFn: async (body: SpaceInput) => {
+      checkSpaceName(queryClient, body.name);
+      const id = newId();
+      return unwrap(api.POST("/api/spaces", { body: { ...body, id } }), () => {
+        const local = localSpace(id, body);
+        showNewSpace(queryClient, local);
+        return local;
+      });
+    },
     onSettled: () => invalidateSpaces(queryClient),
   });
 }
@@ -164,13 +199,15 @@ export function useCreateSpace() {
 export function useUpdateSpace(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<SpaceInput>) =>
-      unwrap(
+    mutationFn: async (body: Partial<SpaceInput>) => {
+      if (body.name) checkSpaceName(queryClient, body.name, id);
+      return unwrap(
         api.PATCH("/api/spaces/{space_id}", {
           params: { path: { space_id: id } },
           body,
         }),
-      ),
+      );
+    },
     // Optimistic: the header and the sidebar update at once.
     onMutate: async (body) => ({
       rollback: await patchSpaceFields(queryClient, id, body),
@@ -194,6 +231,10 @@ export function useArchiveSpace(id: string) {
             api.POST("/api/spaces/{space_id}/unarchive", {
               params: { path: { space_id: id } },
             }),
+            () => {
+              showActiveSpace(queryClient, id);
+              return queryClient.getQueryData<Space>(qk.space(id)) as Space;
+            },
           ),
     onMutate: async (archive) => {
       const active = queryClient.getQueryData<Space[]>(qk.spaces(false));
@@ -306,13 +347,29 @@ export function useReorderSpaces() {
 export function useCreateDepartment(spaceId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) =>
-      unwrap(
+    mutationFn: async (name: string) => {
+      checkDepartmentName(queryClient, spaceId, name);
+      const id = newId();
+      return unwrap(
         api.POST("/api/spaces/{space_id}/departments", {
           params: { path: { space_id: spaceId } },
-          body: { name },
+          body: { name, id },
         }),
-      ),
+        () => {
+          const local = {
+            id,
+            space_id: spaceId,
+            name,
+            position: Number.MAX_SAFE_INTEGER,
+          };
+          patchSpaceEverywhere(queryClient, spaceId, (s) => ({
+            ...s,
+            departments: [...s.departments, local],
+          }));
+          return local;
+        },
+      );
+    },
     onSettled: () => invalidateSpaces(queryClient),
   });
 }
@@ -320,13 +377,15 @@ export function useCreateDepartment(spaceId: string) {
 export function useRenameDepartment(spaceId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      unwrap(
+    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      checkDepartmentName(queryClient, spaceId, name, id);
+      return unwrap(
         api.PATCH("/api/departments/{department_id}", {
           params: { path: { department_id: id } },
           body: { name },
         }),
-      ),
+      );
+    },
     onMutate: async ({ id, name }) => {
       await queryClient.cancelQueries({ queryKey: qk.space(spaceId) });
       const before = queryClient.getQueryData<Space>(qk.space(spaceId));

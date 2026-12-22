@@ -54,7 +54,6 @@ import {
   useUpdateSpace,
 } from "@/features/spaces/api";
 import { useTasks } from "@/features/tasks/api";
-import { useOnline } from "@/lib/connection";
 import { ApiError, type Space, type Task } from "@/lib/api";
 import { useOpenPanel } from "@/lib/panel";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
@@ -67,7 +66,6 @@ import { deleteSummary, plural } from "./logic";
 function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
   const router = useRouter();
   const archive = useArchiveSpace(space.id);
-  const online = useOnline();
   const remove = useDeleteSpace(space.id);
   const [confirming, setConfirming] = useState(false);
   const preview = useSpaceDeletePreview(space.id, confirming);
@@ -90,7 +88,6 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
             <Palette /> Edit name, colour, icon
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={!online}
             onSelect={() =>
               archive.mutate(!archived, {
                 onSuccess: () =>
@@ -110,7 +107,6 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
           >
             {archived ? <ArchiveRestore /> : <Archive />}
             {archived ? "Unarchive" : "Archive"}
-            {!online && " (needs a connection)"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem

@@ -44,27 +44,36 @@ const WAITS: [methods: string, path: string][] = [
   ["POST", `/api/tasks/${ID}/(complete|reopen|move|steps)`],
   ["PUT", `/api/tasks/${ID}/(people|steps/order)`],
   ["PUT", `/api/tasks/${ID}/occurrences/${ID}`],
+  ["PUT|DELETE", `/api/tasks/${ID}/recurrence`],
   ["PATCH|DELETE", `/api/steps/${ID}`],
   ["POST", "/api/pins"],
   ["PUT", "/api/pins/order"],
   ["PATCH|DELETE", `/api/pins/${ID}`],
   ["POST", "/api/ideas"],
   ["PATCH|DELETE", `/api/ideas/${ID}`],
+  ["POST", `/api/ideas/${ID}/convert`],
   ["POST", "/api/events"],
   ["PATCH|DELETE", `/api/events/${ID}`],
   ["PUT", `/api/events/${ID}/people`],
   ["POST", "/api/people"],
+  ["PATCH", `/api/people/${ID}`],
+  ["PUT", `/api/people/${ID}/(contacts|family|jobs|tags|custom-fields|spaces)`],
   ["POST", `/api/people/${ID}/(notes|logs)`],
   ["PATCH|DELETE", `/api/(person-notes|contact-logs)/${ID}`],
+  ["POST", "/api/spaces"],
+  ["PUT", "/api/spaces/order"],
+  ["PATCH", `/api/spaces/${ID}`],
+  ["POST", `/api/spaces/${ID}/(archive|unarchive|departments)`],
+  ["PUT", `/api/spaces/${ID}/departments/order`],
+  ["PATCH", `/api/departments/${ID}`],
 ];
 const RULES = WAITS.map(
   ([methods, path]) => new RegExp(`^(${methods}) ${path}$`),
 );
 
 /**
- * Everything else needs the server now: login, photos, permanent deletes of a
- * space or a person, archiving, converting an idea, "move unfinished", profile
- * lists, recurrence rules, departments and spaces.
+ * Everything else needs the server now: login, photos, "move unfinished" (the
+ * server picks the pins), and deleting a space, a department or a person.
  */
 export const canWait = (method: string, path: string) =>
   path !== "/api/pins/carry-over" &&
@@ -222,7 +231,8 @@ export async function clearOutbox() {
 
 /** The answer means "it's already so": an earlier try got through. */
 function alreadyDone(c: Change, status: number) {
-  if (c.method === "DELETE") return status === 404;
+  if (c.method === "DELETE")
+    return status === 404 || (status === 409 && c.path.endsWith("/recurrence"));
   if (status === 409) return /\/reopen$|^\/api\/pins$/.test(c.path);
   // An order made of an older list: the server's own order is fine.
   return status === 422 && c.path.endsWith("/order");
@@ -264,7 +274,35 @@ async function reasonOf(response: Response) {
     (b: { detail?: unknown }) => b.detail,
     () => null,
   );
-  return typeof detail === "string" ? detail : "The server refused it";
+  if (typeof detail === "string") return detail;
+  // 422 from Pydantic: a list of {loc, msg}.
+  const msg: unknown = Array.isArray(detail) ? detail[0]?.msg : null;
+  return typeof msg === "string"
+    ? msg.replace(/^Value error, /, "")
+    : "The server refused it";
+}
+
+/**
+ * The words in a refused change, so nothing typed is lost with it: they are
+ * shown with the reason. Ids and settings say nothing to the reader.
+ */
+export function typedText(body: string | null): string {
+  const words: string[] = [];
+  const TYPED =
+    /^(title|description|text|details|name|full_name|nickname|value|label|company|role|note|notes|waiting_on_text|location)$/;
+  const walk = (v: unknown, key = "") => {
+    if (typeof v === "string") {
+      if (TYPED.test(key) && v.trim()) words.push(v.trim());
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+    else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) walk(x, k);
+  };
+  try {
+    walk(JSON.parse(body ?? "null"));
+  } catch {
+    // Not JSON: nothing to show.
+  }
+  return words.join(", ").slice(0, 500);
 }
 
 async function sendAll(result: SyncResult) {
@@ -301,7 +339,11 @@ async function sendAll(result: SyncResult) {
         continue;
       }
       if (response.ok || alreadyDone(next, status)) result.sent++;
-      else result.refused.push(await reasonOf(response));
+      else {
+        const typed = typedText(next.body);
+        const reason = await reasonOf(response);
+        result.refused.push(typed ? `${reason}. You wrote: ${typed}` : reason);
+      }
     }
     // By id, not "the first": a change may have been added meanwhile.
     await edit((l) => l.filter((c) => c.id !== next.id));

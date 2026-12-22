@@ -7,6 +7,7 @@ import {
 import { toast } from "sonner";
 
 import { invalidateTaskViews } from "@/features/tasks/api";
+import { localTask, showNewTask } from "@/features/tasks/offline";
 import { api, unwrap, type Idea } from "@/lib/api";
 import type { operations } from "@/lib/api/schema";
 import { deferredDeletes } from "@/lib/deferred";
@@ -157,13 +158,34 @@ export function useConvertIdea() {
     }: {
       idea: Idea;
       body: { space_id: string; department_id?: string | null; title?: string };
-    }) =>
-      unwrap(
+    }) => {
+      const id = newId(); // of the new task
+      return unwrap(
         api.POST("/api/ideas/{idea_id}/convert", {
           params: { path: { idea_id: idea.id } },
-          body,
+          body: { ...body, id },
         }),
-      ),
+        () => {
+          const title =
+            body.title ??
+            idea.text.trim().split(/\r?\n/)[0].trim().slice(0, 200);
+          const task = localTask(id, {
+            ...body,
+            title,
+            description: idea.text === title ? null : idea.text,
+          });
+          showNewTask(queryClient, task);
+          return {
+            idea: {
+              ...idea,
+              status: "converted" as const,
+              converted_task_id: id,
+            },
+            task,
+          };
+        },
+      );
+    },
     onMutate: async ({ idea }) => {
       await queryClient.cancelQueries({ queryKey: qk.ideasAll });
       hide(queryClient, idea.id);

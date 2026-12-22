@@ -185,6 +185,63 @@ test.describe("offline changes", { tag: "@desktop" }, () => {
     }
   });
 
+  test("a person's contacts and a new space with a task are saved offline", async ({ page, context }) => {
+    const person = await api(page).post("/api/people", { full_name: uniq("Offline contact") });
+    const [spaceName, department, title] = [uniq("Sp"), uniq("Dep"), uniq("In new space")];
+    const mine = async () => ((await api(page).get("/api/spaces")) as { id: string; name: string }[]).filter((s) => s.name === spaceName);
+    try {
+      await page.goto(`/people/${person.id}`);
+      await expect(page.getByRole("heading", { name: person.full_name })).toBeVisible();
+      await readyForOffline(page);
+      await page.waitForTimeout(8_000); // the other screens are saved in the background
+      await context.setOffline(true);
+
+      await page.getByRole("button", { name: "Edit contacts" }).click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByRole("button", { name: "Email", exact: true }).click();
+      await sheet.getByRole("textbox", { name: "Email" }).fill("offline@example");
+      await sheet.getByRole("button", { name: "Save" }).click();
+      // Said now, not at the sync, when the typed text would be gone.
+      await expect(page.getByText(/is not an email address/)).toBeVisible();
+      await sheet.getByRole("textbox", { name: "Email" }).fill("offline@example.com");
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("Contacts saved")).toBeVisible();
+      await expect(page.getByText("offline@example.com").first()).toBeVisible();
+
+      await page.goto("/spaces");
+      await page.getByRole("button", { name: "New space" }).click();
+      await page.getByRole("dialog").getByRole("textbox").first().fill(spaceName);
+      await page.getByRole("button", { name: "Create space" }).click();
+      await expect(page.getByRole("heading", { name: new RegExp(spaceName) })).toBeVisible();
+      await page.getByRole("button", { name: "Department", exact: true }).click();
+      await page.getByRole("textbox", { name: "New department name" }).fill(department);
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(`“${department}” added`)).toBeVisible();
+      await page.keyboard.press("Escape");
+      if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: "Quick add", exact: true }).click();
+      else await page.keyboard.press("n");
+      await page.getByRole("textbox", { name: "Task title" }).fill(title);
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(title).first()).toBeVisible();
+      await expect(page.getByText("needs a connection")).toHaveCount(0);
+
+      await context.setOffline(false);
+      await expect(page.getByText("Synced 4 changes")).toBeVisible({ timeout: 20_000 });
+      const saved = await api(page).get(`/api/people/${person.id}`);
+      expect(saved.contacts.map((c: { value: string }) => c.value)).toEqual(["offline@example.com"]);
+      const [space, ...more] = await mine();
+      expect(more).toEqual([]);
+      const full = await api(page).get(`/api/spaces/${space.id}`);
+      expect(full.departments.map((d: { name: string }) => d.name)).toEqual([department]);
+      const tasks = await api(page).get(`/api/tasks?space_id=${space.id}`);
+      expect(tasks.map((t: { title: string }) => t.title)).toEqual([title]);
+    } finally {
+      await context.setOffline(false);
+      await api(page).del(`/api/people/${person.id}`);
+      for (const s of await mine()) await api(page).del(`/api/spaces/${s.id}`);
+    }
+  });
+
   test("a person added offline is in the list and has a page at once", async ({ page, context }) => {
     const name = uniq("Offline friend");
     await page.goto("/people");
