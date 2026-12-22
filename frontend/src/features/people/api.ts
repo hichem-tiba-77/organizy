@@ -31,8 +31,14 @@ import { qk } from "@/lib/query";
 import { revertFields } from "@/features/tasks/logic";
 import { forgetRecent } from "@/lib/recent";
 
-import type { ContactDraft } from "./logic";
-import { localLog, localNote, localPerson, showNewPerson } from "./offline";
+import { contactProblem, type ContactDraft } from "./logic";
+import {
+  localLog,
+  localNote,
+  localPerson,
+  showNewPerson,
+  showPersonEdit,
+} from "./offline";
 
 export type PeopleFilters = NonNullable<
   operations["list_people_api_people_get"]["parameters"]["query"]
@@ -155,13 +161,24 @@ async function patchPerson(
 
 type Rollback = { rollback?: () => void };
 
+/** Before sending: see contactProblem. Rejects like a refused request. */
+function checkContacts(contacts: Pick<ContactDraft, "kind" | "value">[]) {
+  const problem = contactProblem(contacts);
+  if (problem) throw new ApiError(422, problem);
+}
+
 export function useCreatePerson() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: PersonCreate) => {
+    mutationFn: async (body: PersonCreate) => {
+      checkContacts(body.contacts ?? []);
       const id = newId();
       return unwrap(api.POST("/api/people", { body: { ...body, id } }), () => {
-        const local = localPerson(id, body);
+        const local = localPerson(
+          id,
+          body,
+          queryClient.getQueryData<Meta>(qk.meta)?.today,
+        );
         showNewPerson(queryClient, local);
         return local;
       });
@@ -187,6 +204,7 @@ export function useUpdatePerson(id: string) {
           params: { path: { person_id: id } },
           body,
         }),
+        () => showPersonEdit(queryClient, id, body) as Person,
       ),
     onMutate: async (body): Promise<Rollback> => {
       const { birthday: _skip, ...text } = body;
@@ -221,8 +239,10 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
   return useMutation({
     scope: scopeOf(id),
     mutationKey: writeKey(id),
-    mutationFn: (items: Collections[K]) => {
+    mutationFn: async (items: Collections[K]) => {
       const path = { params: { path: { person_id: id } } };
+      const queued = () => showPersonEdit(queryClient, id) as Person;
+      if (kind === "contacts") checkContacts(items as ContactDraft[]);
       switch (kind) {
         case "contacts":
           return unwrap(
@@ -230,6 +250,7 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               ...path,
               body: { contacts: items as ContactDraft[] },
             }),
+            queued,
           );
         case "family":
           return unwrap(
@@ -237,6 +258,7 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               ...path,
               body: { family: items as FamilyEntry[] },
             }),
+            queued,
           );
         case "jobs":
           return unwrap(
@@ -244,6 +266,7 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               ...path,
               body: { jobs: items as JobEntry[] },
             }),
+            queued,
           );
         case "tags":
           return unwrap(
@@ -251,6 +274,7 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               ...path,
               body: { tags: items as TagEntry[] },
             }),
+            queued,
           );
         case "custom-fields":
           return unwrap(
@@ -258,6 +282,7 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               ...path,
               body: { custom_fields: items as CustomField[] },
             }),
+            queued,
           );
         default:
           return unwrap(
@@ -265,6 +290,7 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               ...path,
               body: { space_ids: items as string[] },
             }),
+            queued,
           );
       }
     },
@@ -277,6 +303,10 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               // The normalized phone comes back from the server.
               contacts: (items as ContactDraft[]).map((c) => ({
                 ...c,
+                // A profile is shown (and linked) by its bare name.
+                value: ["phone", "email", "website"].includes(c.kind)
+                  ? c.value
+                  : c.value.replace(/^@/, ""),
                 value_e164:
                   p.contacts.find((o) => o.value === c.value)?.value_e164 ??
                   null,

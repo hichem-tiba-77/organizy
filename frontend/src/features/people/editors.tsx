@@ -41,8 +41,8 @@ export const birthdayDraftOf = (
 });
 
 /**
- * Draft → API body. Day and month together, or nothing (decision 23). Whether
- * the date is real (e.g. 31 April) is checked by the server.
+ * Draft → API body. Day and month together, or nothing (decision 23), and a
+ * real date: offline the server can't say so while the form is open.
  */
 export function birthdayFromDraft(d: BirthdayDraft):
   | {
@@ -52,13 +52,17 @@ export function birthdayFromDraft(d: BirthdayDraft):
   | { ok: false; error: string } {
   if (!d.day && !d.month && !d.year) return { ok: true, value: null };
   if (!d.day || !d.month) return { ok: false, error: "Pick a day and a month" };
+  const [day, month] = [Number(d.day), Number(d.month)];
+  const year = d.year ? Number(d.year) : null;
+  if (year !== null && (year < 1900 || year > 2100))
+    return { ok: false, error: "Use a year like 1999" };
+  // 2000 is a leap year: Feb 29 is fine when the year is unknown.
+  const date = new Date(Date.UTC(year ?? 2000, month - 1, day));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+    return { ok: false, error: "That day doesn’t exist" };
   return {
     ok: true,
-    value: {
-      day: Number(d.day),
-      month: Number(d.month),
-      year: d.year ? Number(d.year) : null,
-    },
+    value: { day, month, year },
   };
 }
 

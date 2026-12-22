@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.schemas.common import PatchModel, trimmed
+from app.schemas.common import ClientId, PatchModel, trimmed
 
 # Must match app.models.space.SPACE_COLORS (checked by a unit test).
 SpaceColor = Literal[
@@ -29,6 +29,7 @@ Icon = trimmed(64)  # an emoji or a lucide icon name
 
 class DepartmentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    id: ClientId = None
     name: DepartmentName
 
 
@@ -47,6 +48,7 @@ class DepartmentOut(BaseModel):
 
 class SpaceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    id: ClientId = None
     name: SpaceName
     color: SpaceColor
     icon: Icon

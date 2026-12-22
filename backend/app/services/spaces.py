@@ -22,6 +22,7 @@ from app.models import Department, Event, Idea, Space, Step, Task, person_spaces
 from app.services.errors import ConflictError, NotFoundError
 from app.services.ordering import apply_order as _apply_order
 from app.services.ordering import next_position as _next_position
+from app.services.replay import already_created, with_id
 
 SPACE_NAME_TAKEN = "A space with this name already exists"
 DEPARTMENT_NAME_TAKEN = "A department with this name already exists in this space"
@@ -78,9 +79,14 @@ def get_space(db: Session, space_id: uuid.UUID) -> Space:
     return space
 
 
-def create_space(db: Session, *, name: str, color: str, icon: str) -> Space:
+def create_space(
+    db: Session, *, name: str, color: str, icon: str, row_id: uuid.UUID | None = None
+) -> Space:
+    if already_created(db, Space, row_id) is not None:
+        return get_space(db, row_id)
     _ensure_space_name_free(db, name)
     space = Space(
+        **with_id(row_id),
         name=name,
         color=color,
         icon=icon,
@@ -169,10 +175,16 @@ def get_department(db: Session, department_id: uuid.UUID) -> Department:
     return department
 
 
-def create_department(db: Session, space_id: uuid.UUID, *, name: str) -> Department:
+def create_department(
+    db: Session, space_id: uuid.UUID, *, name: str, row_id: uuid.UUID | None = None
+) -> Department:
     get_space(db, space_id)
+    existing = already_created(db, Department, row_id, space_id=space_id)
+    if existing is not None:
+        return existing
     _ensure_department_name_free(db, space_id, name)
     department = Department(
+        **with_id(row_id),
         space_id=space_id,
         name=name,
         position=_next_position(

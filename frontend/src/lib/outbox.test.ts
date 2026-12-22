@@ -89,6 +89,17 @@ describe("what may wait", () => {
     ["PUT", "/api/tasks/t1/occurrences/2026-12-10"],
     ["DELETE", "/api/pins/p1"],
     ["POST", "/api/people/p1/notes"],
+    ["PATCH", "/api/people/p1"],
+    ["PUT", "/api/people/p1/contacts"],
+    ["PUT", "/api/people/p1/custom-fields"],
+    ["POST", "/api/spaces"],
+    ["PATCH", "/api/spaces/s1"],
+    ["POST", "/api/spaces/s1/archive"],
+    ["POST", "/api/spaces/s1/departments"],
+    ["PUT", "/api/spaces/s1/departments/order"],
+    ["PATCH", "/api/departments/d1"],
+    ["DELETE", "/api/tasks/t1/recurrence"],
+    ["POST", "/api/ideas/i1/convert"],
   ])("%s %s waits", (method, path) => expect(canWait(method, path)).toBe(true));
 
   it.each([
@@ -97,8 +108,7 @@ describe("what may wait", () => {
     ["PUT", "/api/people/p1/photo"],
     ["DELETE", "/api/people/p1"],
     ["DELETE", "/api/spaces/s1"],
-    ["POST", "/api/spaces/s1/archive"],
-    ["POST", "/api/ideas/i1/convert"],
+    ["DELETE", "/api/departments/d1"],
   ])("%s %s needs the server", (method, path) =>
     expect(canWait(method, path)).toBe(false),
   );

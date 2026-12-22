@@ -110,15 +110,20 @@ def convert_idea(
     space_id: uuid.UUID,
     department_id: uuid.UUID | None,
     title: str | None,
+    task_id: uuid.UUID | None = None,
 ) -> tuple[Idea, Task]:
     idea = get_idea(db, idea_id)
     if idea.status == "converted":
+        # The same request again: its first answer was lost (services/replay.py).
+        if task_id is not None and idea.converted_task_id == task_id:
+            return idea, task_service.get_task(db, task_id)
         raise ConflictError("Idea already converted")
     task_title = title or _title_from(idea.text)
     task = task_service.build_task(
         db,
         clock,
         {
+            "id": task_id,
             "space_id": space_id,
             "department_id": department_id,
             "title": task_title,

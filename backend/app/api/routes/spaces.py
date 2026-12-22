@@ -38,7 +38,9 @@ def list_spaces(db: DbDep, include_archived: bool = False):
     responses=CONFLICT,
 )
 def create_space(body: SpaceCreate, db: DbDep):
-    return service.create_space(db, **body.model_dump())
+    return service.create_space(
+        db, name=body.name, color=body.color, icon=body.icon, row_id=body.id
+    )
 
 
 @router.put("/spaces/order", response_model=list[SpaceOut])
@@ -99,7 +101,7 @@ def delete_space(space_id: uuid.UUID, db: DbDep) -> Response:
     responses=NOT_FOUND | CONFLICT,
 )
 def create_department(space_id: uuid.UUID, body: DepartmentCreate, db: DbDep):
-    return service.create_department(db, space_id, name=body.name)
+    return service.create_department(db, space_id, name=body.name, row_id=body.id)
 
 
 @router.put(

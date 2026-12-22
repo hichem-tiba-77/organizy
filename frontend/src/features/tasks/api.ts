@@ -441,6 +441,7 @@ export function useSetRecurrence(id: string) {
           params: { path: { task_id: id } },
           body: rule,
         }),
+        () => cachedTask(queryClient, id) as TaskDetail,
       ),
     onMutate: async (rule) => ({
       snapshot: await optimistic(queryClient, id, {
@@ -473,6 +474,7 @@ export function useClearRecurrence(id: string) {
         api.DELETE("/api/tasks/{task_id}/recurrence", {
           params: { path: { task_id: id } },
         }),
+        () => cachedTask(queryClient, id) as TaskDetail,
       ),
     onMutate: async () => ({
       snapshot: await optimistic(queryClient, id, {

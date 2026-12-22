@@ -70,6 +70,7 @@ def convert_idea(idea_id: uuid.UUID, body: IdeaConvert, db: DbDep, clock: ClockD
         space_id=body.space_id,
         department_id=body.department_id,
         title=body.title,
+        task_id=body.id,
     )
     return IdeaConvertOut(
         idea=IdeaOut.model_validate(idea), task=TaskDetailOut.of(task)

@@ -31,6 +31,7 @@ def cases(post, space):
     """For each create route: (path, body, where the new id is in the answer)."""
     task = post("/api/tasks", {"space_id": space["id"], "title": "Read chapter 1"})
     person = post("/api/people", {"full_name": "Rania Example"})
+    idea = post("/api/ideas", {"text": "Start a reading club"})
     top = lambda out: out["id"]  # noqa: E731
     return {
         "task": ("/api/tasks", {"space_id": space["id"], "title": "Lab"}, top),
@@ -49,10 +50,29 @@ def cases(post, space):
         "person": ("/api/people", {"full_name": "Sam Example"}, top),
         "note": (f"/api/people/{person['id']}/notes", {"text": "Likes tea"}, top),
         "log": (f"/api/people/{person['id']}/logs", {"text": "Called"}, top),
+        "space": ("/api/spaces", {"name": "Club", "color": "teal", "icon": "🎯"}, top),
+        "department": (f"/api/spaces/{space['id']}/departments", {"name": "Labs"}, top),
+        "converted": (
+            f"/api/ideas/{idea['id']}/convert",
+            {"space_id": space["id"]},
+            lambda out: out["task"]["id"],
+        ),
     }
 
 
-KINDS = ["task", "step", "idea", "pin", "event", "person", "note", "log"]
+KINDS = [
+    "task",
+    "step",
+    "idea",
+    "pin",
+    "event",
+    "person",
+    "note",
+    "log",
+    "space",
+    "department",
+    "converted",
+]
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -106,3 +126,18 @@ def test_an_id_used_under_another_parent_is_refused(cases, post, space, kind):
         other = post("/api/people", {"full_name": "Lina Example"})
         elsewhere = f"/api/people/{other['id']}/{path.rsplit('/', 1)[1]}"
     post(elsewhere, body, expected=409)
+
+
+def test_a_department_id_used_in_another_space_is_refused(post, space):
+    body = {"id": str(uuid.uuid4()), "name": "Labs"}
+    post(f"/api/spaces/{space['id']}/departments", body)
+    other = post("/api/spaces", {"name": "Club", "color": "teal", "icon": "🎯"})
+    post(f"/api/spaces/{other['id']}/departments", body, expected=409)
+
+
+def test_an_idea_is_still_converted_only_once(post, space):
+    idea = post("/api/ideas", {"text": "A podcast"})
+    path = f"/api/ideas/{idea['id']}/convert"
+    post(path, {"space_id": space["id"], "id": str(uuid.uuid4())})
+    post(path, {"space_id": space["id"], "id": str(uuid.uuid4())}, expected=409)
+    post(path, {"space_id": space["id"]}, expected=409)

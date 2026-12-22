@@ -44,27 +44,36 @@ const WAITS: [methods: string, path: string][] = [
   ["POST", `/api/tasks/${ID}/(complete|reopen|move|steps)`],
   ["PUT", `/api/tasks/${ID}/(people|steps/order)`],
   ["PUT", `/api/tasks/${ID}/occurrences/${ID}`],
+  ["PUT|DELETE", `/api/tasks/${ID}/recurrence`],
   ["PATCH|DELETE", `/api/steps/${ID}`],
   ["POST", "/api/pins"],
   ["PUT", "/api/pins/order"],
   ["PATCH|DELETE", `/api/pins/${ID}`],
   ["POST", "/api/ideas"],
   ["PATCH|DELETE", `/api/ideas/${ID}`],
+  ["POST", `/api/ideas/${ID}/convert`],
   ["POST", "/api/events"],
   ["PATCH|DELETE", `/api/events/${ID}`],
   ["PUT", `/api/events/${ID}/people`],
   ["POST", "/api/people"],
+  ["PATCH", `/api/people/${ID}`],
+  ["PUT", `/api/people/${ID}/(contacts|family|jobs|tags|custom-fields|spaces)`],
   ["POST", `/api/people/${ID}/(notes|logs)`],
   ["PATCH|DELETE", `/api/(person-notes|contact-logs)/${ID}`],
+  ["POST", "/api/spaces"],
+  ["PUT", "/api/spaces/order"],
+  ["PATCH", `/api/spaces/${ID}`],
+  ["POST", `/api/spaces/${ID}/(archive|unarchive|departments)`],
+  ["PUT", `/api/spaces/${ID}/departments/order`],
+  ["PATCH", `/api/departments/${ID}`],
 ];
 const RULES = WAITS.map(
   ([methods, path]) => new RegExp(`^(${methods}) ${path}$`),
 );
 
 /**
- * Everything else needs the server now: login, photos, permanent deletes of a
- * space or a person, archiving, converting an idea, "move unfinished", profile
- * lists, recurrence rules, departments and spaces.
+ * Everything else needs the server now: login, photos, "move unfinished" (the
+ * server picks the pins), and deleting a space, a department or a person.
  */
 export const canWait = (method: string, path: string) =>
   path !== "/api/pins/carry-over" &&
@@ -222,7 +231,8 @@ export async function clearOutbox() {
 
 /** The answer means "it's already so": an earlier try got through. */
 function alreadyDone(c: Change, status: number) {
-  if (c.method === "DELETE") return status === 404;
+  if (c.method === "DELETE")
+    return status === 404 || (status === 409 && c.path.endsWith("/recurrence"));
   if (status === 409) return /\/reopen$|^\/api\/pins$/.test(c.path);
   // An order made of an older list: the server's own order is fine.
   return status === 422 && c.path.endsWith("/order");
@@ -264,7 +274,12 @@ async function reasonOf(response: Response) {
     (b: { detail?: unknown }) => b.detail,
     () => null,
   );
-  return typeof detail === "string" ? detail : "The server refused it";
+  if (typeof detail === "string") return detail;
+  // 422 from Pydantic: a list of {loc, msg}.
+  const msg: unknown = Array.isArray(detail) ? detail[0]?.msg : null;
+  return typeof msg === "string"
+    ? msg.replace(/^Value error, /, "")
+    : "The server refused it";
 }
 
 async function sendAll(result: SyncResult) {

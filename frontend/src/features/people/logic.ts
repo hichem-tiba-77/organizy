@@ -142,6 +142,38 @@ export type ContactDraft = {
   is_main: boolean;
 };
 
+const SOCIAL: Partial<Record<ContactKind, string>> = {
+  instagram: "Instagram",
+  linkedin: "LinkedIn",
+  facebook: "Facebook",
+  tiktok: "TikTok",
+  telegram: "Telegram",
+};
+
+/**
+ * What the server would surely refuse, said while the form is still open: a
+ * change made offline is only checked at the sync, when the typed text is gone.
+ * The server's rules are stricter (services/profiles.py); links are left to it.
+ */
+export function contactProblem(
+  contacts: Pick<ContactDraft, "kind" | "value">[],
+): string | null {
+  for (const { kind, value } of contacts) {
+    const v = value.trim();
+    if (kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))
+      return `“${v}” is not an email address`;
+    if (
+      kind === "website" &&
+      !/^[^\s/]+\.[^\s/]{2,}(\/\S*)?$/.test(v.replace(/^https?:\/\//i, ""))
+    )
+      return `“${v}” is not a website address`;
+    const network = SOCIAL[kind];
+    if (network && !v.includes("/") && !/^@?[\w.-]{1,100}$/.test(v))
+      return `“${v}” is not a ${network} name`;
+  }
+  return null;
+}
+
 /** Star contact `index` as the main one of its kind (the others of that kind lose it). */
 export function setMain(
   contacts: ContactDraft[],

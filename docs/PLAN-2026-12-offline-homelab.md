@@ -61,7 +61,7 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - [x] D0. *Hichem:* give homelab hardware/OS + SSH access from this PC (done: "Fors", ThinkPad, Ubuntu 26.04, 4 cores, 7 GB; SSH works) (Proxmox → small Debian/Ubuntu VM or LXC with Docker)
 - [x] D1. Install Docker on the homelab, Docker starts on boot
 - [x] D2. `docker-compose.homelab.yml`: pull `ghcr.io/hichem-tiba-77/organizy-{backend,frontend}:main`, same volume names, `restart: unless-stopped`; `.env.example` updated (names only)
-- [ ] D3. *Hichem:* log into Tailscale on the phone (the homelab is logged in)
+- [x] D3. *Hichem:* log into Tailscale on the phone (the homelab is logged in)
 - [x] D4. *Hichem:* one click to allow Serve on the tailnet (`sudo tailscale serve --bg 3000` on the server prints the link), then run it again. `tailscale serve` → HTTPS on a `*.ts.net` name; set `BACKEND_URL` / cookie settings for that host
 - [x] D5. Backup the PC's real DB: `pg_dump` → `organizy-db-backups\organizy-pre-homelab-<date>.dump` + copy `organizy_uploads`
 - [x] D6. Restore on the homelab; compare row counts per table (PC stack stays untouched until Hichem confirms)
@@ -75,7 +75,7 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - [x] D14. Observability lite: JSON logs with request ID, `/ready` (DB reachable) next to `/health`
 - [ ] D15. *Hichem:* BIOS "power on after power loss" (optional UPS)
 - [x] D16. README "Run on the homelab" section + architecture diagram update
-- [ ] D17. Phone test: install the PWA from the homelab URL
+- [x] D17. Phone test: install the PWA from the homelab URL
 - [ ] D18. Phase D recap + stop
 
 ## Phase E: offline Level 2, queued changes (6–10 h)
