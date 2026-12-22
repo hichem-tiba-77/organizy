@@ -16,10 +16,6 @@ on:
   pull_request_review_comment:
     types: [created]
 
-# One run per PR/issue at a time: a second question waits for the first answer.
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-
 permissions: {}
 
 jobs:
@@ -28,6 +24,10 @@ jobs:
     if: >-
       github.event.comment.author_association == 'OWNER' &&
       contains(github.event.comment.body, '@claude')
+    # One answer per PR/issue at a time. On the job, not the workflow: there, any
+    # stranger's comment would join the group and replace a waiting question.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -54,4 +54,14 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          claude_args: --max-turns 25
+          # Other people's text must not steer a shell that can see the token:
+          # skip their comments, ignore the repo's own settings (they allow Bash),
+          # and allow only two read-only commands. (Issue and PR bodies are still
+          # read: look at them before asking Claude about a stranger's PR.)
+          include_comments_by_actor: ${{ github.repository_owner }}
+          claude_args: >-
+            --max-turns 25
+            --permission-mode acceptEdits
+            --setting-sources user
+            --allowedTools "Bash(git diff:*),Bash(git log:*)"
+            --disallowedTools "Edit,Write"
