@@ -38,6 +38,7 @@ import {
   showStepDone,
   showTaskFields,
   showTaskMoved,
+  showTaskRepeats,
   showTaskStatus,
 } from "./offline";
 
@@ -441,7 +442,10 @@ export function useSetRecurrence(id: string) {
           params: { path: { task_id: id } },
           body: rule,
         }),
-        () => cachedTask(queryClient, id) as TaskDetail,
+        () => {
+          showTaskRepeats(queryClient, id);
+          return cachedTask(queryClient, id) as TaskDetail;
+        },
       ),
     onMutate: async (rule) => ({
       snapshot: await optimistic(queryClient, id, {

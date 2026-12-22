@@ -5,7 +5,7 @@ import type { Person, PersonCard } from "@/lib/api";
 import { qk } from "@/lib/query";
 
 import { birthdayFromDraft } from "./editors";
-import { contactProblem } from "./logic";
+import { contactProblem, storedContact } from "./logic";
 import {
   localBirthday,
   localPerson,
@@ -99,8 +99,34 @@ describe("said while the form is open", () => {
     ["instagram", "https://instagram.com/sami.example", true],
     ["telegram", "sami example", false],
     ["phone", "0000 00 00 00", true],
+    ["facebook", "profile.php?id=1000123", true],
+    ["instagram", "instagram.com/p/abc", false],
+    ["linkedin", "https://linkedin.com/company/example", false],
+    ["email", "sam..x@example.com", false],
+    ["email", "sam@home.local", false],
+    ["phone", "0".repeat(201), false],
   ] as const)("%s %s", (kind, value, ok) =>
     expect(contactProblem([{ kind, value }]) === null).toBe(ok),
+  );
+
+  // The same cases as backend/tests (services/profiles.py).
+  it.each([
+    [
+      "instagram",
+      "https://www.instagram.com/sam.example/?hl=en",
+      "sam.example",
+    ],
+    ["linkedin", "linkedin.com/in/sam-example/", "sam-example"],
+    ["tiktok", "https://www.tiktok.com/@sam", "sam"],
+    ["telegram", "t.me/sam", "sam"],
+    [
+      "facebook",
+      "https://m.facebook.com/profile.php?id=42&x=1",
+      "profile.php?id=42",
+    ],
+    ["website", "example.com/me", "https://example.com/me"],
+  ] as const)("%s %s is kept as %s", (kind, typed, stored) =>
+    expect(storedContact(kind, typed)).toBe(stored),
   );
 
   it("a day that doesn't exist", () => {

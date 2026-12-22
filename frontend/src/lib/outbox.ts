@@ -282,6 +282,29 @@ async function reasonOf(response: Response) {
     : "The server refused it";
 }
 
+/**
+ * The words in a refused change, so nothing typed is lost with it: they are
+ * shown with the reason. Ids and settings say nothing to the reader.
+ */
+export function typedText(body: string | null): string {
+  const words: string[] = [];
+  const TYPED =
+    /^(title|description|text|details|name|full_name|nickname|value|label|company|role|note|notes|waiting_on_text|location)$/;
+  const walk = (v: unknown, key = "") => {
+    if (typeof v === "string") {
+      if (TYPED.test(key) && v.trim()) words.push(v.trim());
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+    else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) walk(x, k);
+  };
+  try {
+    walk(JSON.parse(body ?? "null"));
+  } catch {
+    // Not JSON: nothing to show.
+  }
+  return words.join(", ").slice(0, 500);
+}
+
 async function sendAll(result: SyncResult) {
   for (;;) {
     const list = (await get<Change[]>(KEY)) ?? [];
@@ -316,7 +339,11 @@ async function sendAll(result: SyncResult) {
         continue;
       }
       if (response.ok || alreadyDone(next, status)) result.sent++;
-      else result.refused.push(await reasonOf(response));
+      else {
+        const typed = typedText(next.body);
+        const reason = await reasonOf(response);
+        result.refused.push(typed ? `${reason}. You wrote: ${typed}` : reason);
+      }
     }
     // By id, not "the first": a change may have been added meanwhile.
     await edit((l) => l.filter((c) => c.id !== next.id));

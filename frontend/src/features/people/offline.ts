@@ -12,6 +12,8 @@ import type {
 import type { components } from "@/lib/api/schema";
 import { qk } from "@/lib/query";
 
+import { storedContact } from "./logic";
+
 type S = components["schemas"];
 
 const now = () => new Date().toISOString();
@@ -97,7 +99,7 @@ export function localPerson(
     contacts: (body.contacts ?? []).map((c) => ({
       kind: c.kind,
       label: c.label ?? null,
-      value: c.value,
+      value: storedContact(c.kind, c.value) ?? c.value,
       value_e164: null,
       is_main: c.is_main ?? false,
     })),

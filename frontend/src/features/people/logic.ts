@@ -142,34 +142,113 @@ export type ContactDraft = {
   is_main: boolean;
 };
 
-const SOCIAL: Partial<Record<ContactKind, string>> = {
-  instagram: "Instagram",
-  linkedin: "LinkedIn",
-  facebook: "Facebook",
-  tiktok: "TikTok",
-  telegram: "Telegram",
+type Social = Exclude<ContactKind, "email" | "phone" | "website">;
+/** Same rules as the server's (services/profiles.py): keep them in step. */
+const NETWORKS: Record<
+  Social,
+  { name: string; host: string; prefix: string; notProfiles: string[] }
+> = {
+  instagram: {
+    name: "Instagram",
+    host: "instagram.com",
+    prefix: "",
+    notProfiles: ["p", "reel", "reels", "stories", "explore", "tv"],
+  },
+  linkedin: {
+    name: "LinkedIn",
+    host: "linkedin.com",
+    prefix: "in/",
+    notProfiles: [],
+  },
+  facebook: {
+    name: "Facebook",
+    host: "facebook.com",
+    prefix: "",
+    notProfiles: ["groups", "events", "pages", "watch", "photo", "share"],
+  },
+  tiktok: {
+    name: "TikTok",
+    host: "tiktok.com",
+    prefix: "@",
+    notProfiles: ["video", "tag", "music"],
+  },
+  telegram: { name: "Telegram", host: "t.me", prefix: "", notProfiles: [] },
 };
+const SCHEME = /^https?:\/\//i;
+
+/** The handle inside a pasted profile link, the value if it is no link, or null. */
+function handleFromLink(kind: Social, value: string): string | null {
+  const { host, prefix, notProfiles } = NETWORKS[kind];
+  let url: URL;
+  try {
+    url = new URL(SCHEME.test(value) ? value : `https://${value}`);
+  } catch {
+    return value;
+  }
+  // A login or a port in it: not a link to a profile.
+  if (url.username || /:\d/.test(value)) return value;
+  if (url.host.replace(/^www\./, "").replace(/^m\./, "") !== host) return value;
+  let path = url.pathname.replace(/^\/+|\/+$/g, "");
+  if (kind === "facebook" && path === "profile.php") {
+    const id = url.searchParams.get("id");
+    return id ? `profile.php?id=${id}` : null;
+  }
+  if (prefix) {
+    if (!path.startsWith(prefix)) return null; // e.g. a company page
+    path = path.slice(prefix.length);
+  }
+  const first = path.split("/")[0];
+  return notProfiles.includes(first.toLowerCase()) ? null : first;
+}
+
+/** The value the server will store for this contact, or null if it refuses it. */
+export function storedContact(kind: ContactKind, typed: string): string | null {
+  const value = typed.trim();
+  if (!value || value.length > 200) return null;
+  if (kind === "phone") return value;
+  if (kind === "email") {
+    const [local, domain = "", ...more] = value.split("@");
+    const odd = /[\s,;:()<>[\]\\"/]/; // never in an address
+    const ok =
+      more.length === 0 &&
+      !/[\s,;:()<>[\]\\"]/.test(local) &&
+      local.split(".").every(Boolean) &&
+      !odd.test(domain) &&
+      domain.includes(".") &&
+      domain.split(".").every((part) => /^[^-_]([^_]*[^-_])?$/.test(part)) &&
+      !/\.(local|localhost|invalid|test|onion|arpa)$/i.test(domain);
+    return ok ? value : null;
+  }
+  if (kind === "website") {
+    if (!/^[^\s/]+\.[^\s/]{2,}(\/\S*)?$/.test(value.replace(SCHEME, "")))
+      return null;
+    return SCHEME.test(value) ? value : `https://${value}`;
+  }
+  const handle = handleFromLink(kind, value)
+    ?.trim()
+    .replace(/^@/, "")
+    .replace(/\/+$/, "");
+  if (!handle) return null;
+  if (kind === "facebook" && /^profile\.php\?id=\d{1,30}$/.test(handle))
+    return handle;
+  return /^[A-Za-z0-9._-]{1,100}$/.test(handle) ? handle : null;
+}
 
 /**
- * What the server would surely refuse, said while the form is still open: a
- * change made offline is only checked at the sync, when the typed text is gone.
- * The server's rules are stricter (services/profiles.py); links are left to it.
+ * What the server would refuse, said while the form is still open: a change
+ * made offline is only checked at the sync, when the form is long gone.
  */
 export function contactProblem(
   contacts: Pick<ContactDraft, "kind" | "value">[],
 ): string | null {
   for (const { kind, value } of contacts) {
-    const v = value.trim();
-    if (kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))
-      return `“${v}” is not an email address`;
-    if (
-      kind === "website" &&
-      !/^[^\s/]+\.[^\s/]{2,}(\/\S*)?$/.test(v.replace(/^https?:\/\//i, ""))
-    )
-      return `“${v}” is not a website address`;
-    const network = SOCIAL[kind];
-    if (network && !v.includes("/") && !/^@?[\w.-]{1,100}$/.test(v))
-      return `“${v}” is not a ${network} name`;
+    if (storedContact(kind, value) !== null) continue;
+    const v = value.trim().slice(0, 60);
+    if (value.trim().length > 200) return `“${v}…” is too long`;
+    if (kind === "email") return `“${v}” is not an email address`;
+    if (kind === "website") return `“${v}” is not a website address`;
+    const network = kind === "phone" ? "" : NETWORKS[kind].name;
+    return `“${v}” is not a profile on ${network}`;
   }
   return null;
 }

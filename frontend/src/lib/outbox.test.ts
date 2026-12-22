@@ -20,6 +20,7 @@ import {
   onSynced,
   waiting,
   type SyncResult,
+  typedText,
 } from "./outbox";
 
 /** The server: what it was asked, and what it answers next. */
@@ -331,5 +332,21 @@ describe("offline changes", () => {
       await remove();
       expect(asked).toEqual(["POST /api/ideas", "DELETE /api/tasks/t1"]);
     });
+  });
+});
+
+describe("a change the server refuses", () => {
+  it("keeps the words that were typed, not the ids and settings", () => {
+    const body = {
+      id: "0a1b",
+      space_ids: ["5c6d"],
+      full_name: "Sami Example",
+      contacts: [{ kind: "email", label: "work", value: "sami@example.com" }],
+      priority: "high",
+    };
+    expect(typedText(JSON.stringify(body))).toBe(
+      "Sami Example, work, sami@example.com",
+    );
+    expect(typedText(null)).toBe("");
   });
 });

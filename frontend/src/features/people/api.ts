@@ -31,7 +31,7 @@ import { qk } from "@/lib/query";
 import { revertFields } from "@/features/tasks/logic";
 import { forgetRecent } from "@/lib/recent";
 
-import { contactProblem, type ContactDraft } from "./logic";
+import { contactProblem, storedContact, type ContactDraft } from "./logic";
 import {
   localLog,
   localNote,
@@ -303,10 +303,8 @@ export function useReplace<K extends keyof Collections>(id: string, kind: K) {
               // The normalized phone comes back from the server.
               contacts: (items as ContactDraft[]).map((c) => ({
                 ...c,
-                // A profile is shown (and linked) by its bare name.
-                value: ["phone", "email", "website"].includes(c.kind)
-                  ? c.value
-                  : c.value.replace(/^@/, ""),
+                // As the server will store it: a pasted link becomes the name.
+                value: storedContact(c.kind, c.value) ?? c.value,
                 value_e164:
                   p.contacts.find((o) => o.value === c.value)?.value_e164 ??
                   null,
