@@ -207,7 +207,7 @@ The app must look beautiful and modern, and let me find any information in secon
 - Organizy is mainly an ANDROID phone app: an installable PWA (Chrome WebAPK), designed phone-first (412×915), with desktop as the secondary layout. Decided 2026-11-27.
 - Android extras: the back gesture closes sheets and panels, safe areas, a status-bar color per theme, app shortcuts (Today / Quick add / New idea), a share target (share text from any app into Ideas), haptics on check/complete, touch targets of at least 48dp
 - Live preview during development: hot reload, a dev-only /dev/preview page with phone frames, and the real phone through USB port forwarding
-- PWA: installable on my phone's home screen (web app manifest, app icons, theme color, standalone display). No offline mode in v1
+- PWA: installable on my phone's home screen (web app manifest, app icons, theme color, standalone display). Offline reading: the app opens and shows its last data without a network (decision 40)
 - Bottom navigation: Home, Today, People, Spaces, + (quick add)
 - Floating "+" button for quick add
 - Swipe gestures on task cards: swipe right = done, swipe left = pin to today / move
@@ -262,7 +262,7 @@ The app must look beautiful and modern, and let me find any information in secon
 - Instagram content calendar (posts, captions, max 5 hashtags per post)
 - Stats: completed tasks per week per space, progress charts
 - Notifications/reminders (including birthday reminders)
-- Recurring events, steps on recurring tasks, offline mode
+- Recurring events, steps on recurring tasks
 - Importing contacts from my phone / exporting people (vCard/CSV)
 
 ## How I want to work with you

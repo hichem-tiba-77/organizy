@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
 import { installHiding } from "@/lib/hidden";
+import { KEEP_MS } from "@/lib/persist";
 
 /** Query keys in one place, so invalidation stays consistent. */
 export const qk = {
@@ -74,6 +75,9 @@ export function makeQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 30_000,
+        // As long as the copy on the device. Never a timer on the server: it
+        // would keep each request's client in memory for days.
+        gcTime: typeof window === "undefined" ? Infinity : KEEP_MS,
         refetchOnWindowFocus: true,
         retry: (count, error) =>
           !(
@@ -82,6 +86,9 @@ export function makeQueryClient() {
             error.status < 500
           ) && count < 2,
       },
+      // Offline, a write must answer at once (fail and roll back) instead of
+      // waiting in memory, where it is lost when Android closes the app.
+      mutations: { networkMode: "always" },
     },
   });
   installHiding(client); // deletes waiting for Undo stay hidden

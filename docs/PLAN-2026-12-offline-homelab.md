@@ -46,16 +46,16 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - [ ] B6. Phase B recap + stop
 
 ## Phase C: offline Level 1, offline reading (3–5 h)
-- [ ] C1. Spec change: new decision row in `docs/PROPOSAL.md` + update "out of scope" in `docs/SPEC.md` (offline reading + queued changes now in scope)
-- [ ] C2. Check Serwist (`@serwist/next`) supports Next 16 (Context7); fallback = small hand-written `public/sw.js`
-- [ ] C3. Service worker: cache app shell, JS/CSS, fonts, icons; never cache `/api/auth/*` or authed photos
-- [ ] C4. Persist the TanStack Query cache to IndexedDB (`@tanstack/react-query-persist-client` + `@tanstack/query-async-storage-persister` + `idb-keyval`) in `frontend/src/lib/query.ts`; long `gcTime` (7 days); buster = app version; cleared on logout
-- [ ] C5. Offline banner "Offline: showing your last data from <time>" (tokens, both themes, phone first)
-- [ ] C6. Vitest tests: persister setup + banner
-- [ ] C7. e2e spec (`e2e-writer` agent) with `context.setOffline(true)`: load Home/Today/a person → offline → reload → data still shows
-- [ ] C8. Phone-size screenshots (light + dark), reviewers, PR, merge
-- [ ] C9. Phase C recap + stop
-- Deps added (approved with this plan): `@serwist/next` (+ `serwist`), `@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister`, `idb-keyval`
+- [x] C1. Spec change: new decision row in `docs/PROPOSAL.md` + update "out of scope" in `docs/SPEC.md` (offline reading + queued changes now in scope)
+- [x] C2. Check Serwist (`@serwist/next`) supports Next 16 (Context7); fallback = small hand-written `public/sw.js` (done: the fallback; why in decision 40)
+- [x] C3. Service worker: cache app shell, JS/CSS, fonts, icons; never cache `/api/auth/*` or authed photos
+- [x] C4. Persist the TanStack Query cache to IndexedDB (`@tanstack/react-query-persist-client` + `@tanstack/query-async-storage-persister` + `idb-keyval`) in `frontend/src/lib/query.ts`; long `gcTime` (7 days); buster = app version; cleared on logout
+- [x] C5. Offline banner "Offline: showing your last data from <time>" (tokens, both themes, phone first)
+- [x] C6. Vitest tests: persister setup + banner
+- [x] C7. e2e spec (`e2e-writer` agent) with `context.setOffline(true)`: load Home/Today/a person → offline → reload → data still shows
+- [x] C8. Phone-size screenshots (light + dark), reviewers, PR, merge
+- [x] C9. Phase C recap + stop
+- Deps added (approved with this plan; no Serwist in the end): `@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister`, `idb-keyval`
 
 ## Phase D: deploy to the homelab (5–8 h)
 - [ ] D0. *Hichem:* give homelab hardware/OS + SSH access from this PC (Proxmox → small Debian/Ubuntu VM or LXC with Docker)

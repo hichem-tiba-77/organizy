@@ -8,13 +8,16 @@ import { CommandPalette } from "@/features/palette/command-palette";
 import { TaskPanelHost } from "@/features/tasks/panel/task-panel";
 
 import { UNAUTHORIZED_EVENT } from "@/lib/api";
+import { clearSavedData } from "@/lib/persist";
 import { shortcutFor } from "@/lib/shortcuts";
 
 import { BottomNav } from "./bottom-nav";
+import { OfflineBanner } from "./offline-banner";
 import { QuickAdd } from "./quick-add";
 import { ShellProvider, useShell } from "./shell-context";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
+import { useOfflineCopy } from "./use-offline-copy";
 
 /** Any 401 from the API (expired or revoked session) sends the app to /login. */
 function useRedirectOnUnauthorized() {
@@ -22,7 +25,7 @@ function useRedirectOnUnauthorized() {
   const queryClient = useQueryClient();
   useEffect(() => {
     const onUnauthorized = () => {
-      queryClient.clear();
+      void clearSavedData(queryClient);
       // Keep the query string: open panels live there (?task=...).
       const here = window.location.pathname + window.location.search;
       router.replace(`/login?next=${encodeURIComponent(here)}`);
@@ -122,10 +125,12 @@ function AddFromUrl() {
 function ShellChrome({ children }: { children: React.ReactNode }) {
   useRedirectOnUnauthorized();
   useShortcuts();
+  useOfflineCopy();
   return (
     <>
       <Sidebar />
       <main className="flex min-h-dvh flex-col pt-safe pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-64">
+        <OfflineBanner />
         {children}
       </main>
       <BottomNav />
