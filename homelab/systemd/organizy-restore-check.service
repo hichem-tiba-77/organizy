@@ -1,0 +1,6 @@
+[Unit]
+Description=Organizy: monthly restore check
+
+[Service]
+Type=oneshot
+ExecStart=%h/organizy/app/homelab/restore-check.sh

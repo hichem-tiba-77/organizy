@@ -1,0 +1,6 @@
+[Unit]
+Description=Organizy: nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=%h/organizy/app/homelab/backup.sh nightly

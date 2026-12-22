@@ -1,0 +1,6 @@
+[Unit]
+Description=Organizy: is the app answering
+
+[Service]
+Type=oneshot
+ExecStart=%h/organizy/app/homelab/health.sh

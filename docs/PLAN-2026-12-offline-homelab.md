@@ -58,23 +58,23 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - Deps added (approved with this plan; no Serwist in the end): `@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister`, `idb-keyval`
 
 ## Phase D: deploy to the homelab (5–8 h)
-- [ ] D0. *Hichem:* give homelab hardware/OS + SSH access from this PC (Proxmox → small Debian/Ubuntu VM or LXC with Docker)
-- [ ] D1. Install Docker on the homelab, Docker starts on boot
-- [ ] D2. `docker-compose.homelab.yml`: pull `ghcr.io/hichem-tiba-77/organizy-{backend,frontend}:main`, same volume names, `restart: unless-stopped`; `.env.example` updated (names only)
+- [x] D0. *Hichem:* give homelab hardware/OS + SSH access from this PC (done: "Fors", ThinkPad, Ubuntu 26.04, 4 cores, 7 GB; SSH works) (Proxmox → small Debian/Ubuntu VM or LXC with Docker)
+- [x] D1. Install Docker on the homelab, Docker starts on boot
+- [x] D2. `docker-compose.homelab.yml`: pull `ghcr.io/hichem-tiba-77/organizy-{backend,frontend}:main`, same volume names, `restart: unless-stopped`; `.env.example` updated (names only)
 - [ ] D3. *Hichem:* log into Tailscale on the homelab and the phone
 - [ ] D4. `tailscale serve` → HTTPS on a `*.ts.net` name; set `BACKEND_URL` / cookie settings for that host
 - [ ] D5. Backup the PC's real DB: `pg_dump` → `organizy-db-backups\organizy-pre-homelab-<date>.dump` + copy `organizy_uploads`
 - [ ] D6. Restore on the homelab; compare row counts per table (PC stack stays untouched until Hichem confirms)
 - [ ] D7. *Hichem:* run `set_password.py` for the real password on the homelab
-- [ ] D8. B10 follow-up: count rows breaking the 3 NOT VALID checks; fix if any; `VALIDATE CONSTRAINT` migration (backup first)
+- [x] D8. B10 follow-up: count rows breaking the 3 NOT VALID checks; fix if any; `VALIDATE CONSTRAINT` migration (backup first)
 - [ ] D9. Nightly backups: timer on the homelab, `pg_dump` + uploads tar, keep 14, copied off the box (PC `organizy-db-backups\` over Tailscale, or Drive)
-- [ ] D10. `/restore-check` skill: restore the latest dump into a throwaway `*_restore_test` DB, count rows; run once now, monthly after
+- [x] D10. `/restore-check` skill: restore the latest dump into a throwaway `*_restore_test` DB, count rows; run once now, monthly after
 - [ ] D11. Down alert: check `/health` from outside, send to Hichem's own Telegram through Bibo's bot
-- [ ] D12. *Hichem:* create a Tailscale auth key, add it as a GitHub secret
-- [ ] D13. `deploy` job in `ci.yml` after `docker` on push to `main`: `tailscale/github-action` + SSH `docker compose pull && up -d`, then poll `/health` (not a required check)
-- [ ] D14. Observability lite: JSON logs with request ID, `/ready` (DB reachable) next to `/health`
+- [x] D12. Not needed any more (see D13)
+- [x] D13. Changed: the server pulls new versions itself (`homelab/deploy.sh`, timer), so the public repo holds no key to it. Was: `deploy` job in `ci.yml` after `docker` on push to `main`: `tailscale/github-action` + SSH `docker compose pull && up -d`, then poll `/health` (not a required check)
+- [x] D14. Observability lite: JSON logs with request ID, `/ready` (DB reachable) next to `/health`
 - [ ] D15. *Hichem:* BIOS "power on after power loss" (optional UPS)
-- [ ] D16. README "Run on the homelab" section + architecture diagram update
+- [x] D16. README "Run on the homelab" section + architecture diagram update
 - [ ] D17. Phone test: install the PWA from the homelab URL
 - [ ] D18. Phase D recap + stop
 

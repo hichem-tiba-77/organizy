@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # true (local development). gen:api reads the schema from the code instead.
     api_docs: bool = False
 
+    # Log lines as JSON (the Docker images set it; plain text in development).
+    json_logs: bool = False
+
     # --- Auth ---
     # argon2 hash of the single user's password (python -m app.cli hash-password).
     # None = nobody can log in (safe default for a fresh clone).
