@@ -49,7 +49,18 @@ jobs:
         working-directory: backend
         run: |
           uv export --frozen --no-dev --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/req.txt"
-          uvx pip-audit -r "$RUNNER_TEMP/req.txt" --disable-pip --progress-spinner off
+          # Accepted risk with an end date: CVE-2026-137940 (Pillow <= 13.0.0, no fixed release yet) crashes
+          # only programs that divide with PIL.ImageMath. We never use it (checked below) and people photos
+          # accept JPEG/PNG/WebP only. After the date this turns red again: upgrade Pillow or decide again.
+          ignore=()
+          if [[ "$(date -u +%F)" < "2027-02-15" ]]; then
+            if grep -rn "ImageMath" app; then
+              echo "::error::ImageMath is used: CVE-2026-137940 is reachable, remove the exception"
+              exit 1
+            fi
+            ignore=(--ignore-vuln CVE-2026-137940)
+          fi
+          uvx pip-audit -r "$RUNNER_TEMP/req.txt" --disable-pip --progress-spinner off "${ignore[@]}"
       - name: MCP server deps (pip-audit, from the lockfile)
         working-directory: mcp
         run: |
