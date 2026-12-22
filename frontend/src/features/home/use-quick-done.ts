@@ -67,7 +67,7 @@ export function useQuickDone(spaceId: string | null) {
         const res = await setStep.mutateAsync({ stepId, done: true });
         // The check that takes progress to 100 auto-completes the task; unchecking
         // never reopens it (spec), so Undo reopens it explicitly.
-        const autoDone = res.task.status === "done" && item.status !== "done";
+        const autoDone = res?.task.status === "done" && item.status !== "done";
         toast.success(
           autoDone ? "Step checked · task done 🎉" : "Step checked",
           {

@@ -17,6 +17,7 @@ from app.core.clock import Clock
 from app.models import Idea, Space, Task
 from app.services import tasks as task_service
 from app.services.errors import ConflictError, NotFoundError
+from app.services.replay import already_created, with_id
 
 TITLE_MAX = 200
 
@@ -52,11 +53,23 @@ def _ensure_space(db: Session, space_id: uuid.UUID | None) -> None:
         raise NotFoundError("Space not found")
 
 
-def create_idea(db: Session, text: str, space_id: uuid.UUID | None) -> Idea:
+def create_idea(
+    db: Session,
+    text: str,
+    space_id: uuid.UUID | None,
+    row_id: uuid.UUID | None = None,
+) -> Idea:
+    if already_created(db, Idea, row_id) is not None:
+        return get_idea(db, row_id)
     _ensure_space(db, space_id)
     # clock_timestamp(): the real insert time, so several captures in one
     # transaction still sort newest first (now() is fixed per transaction).
-    idea = Idea(text=text, space_id=space_id, created_at=func.clock_timestamp())
+    idea = Idea(
+        **with_id(row_id),
+        text=text,
+        space_id=space_id,
+        created_at=func.clock_timestamp(),
+    )
     db.add(idea)
     db.commit()
     return get_idea(db, idea.id)

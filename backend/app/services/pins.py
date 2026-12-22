@@ -18,6 +18,7 @@ from app.models import Pin, Step, Task
 from app.services import tasks as task_service
 from app.services.errors import ConflictError, InvalidError, NotFoundError
 from app.services.ordering import apply_order, next_position
+from app.services.replay import already_created, with_id
 
 ALREADY_PINNED = "Already pinned to that day"
 
@@ -62,8 +63,14 @@ def _same_target_on(db: Session, pin_like: Pin, day: date) -> Pin | None:
 
 
 def create_pin(
-    db: Session, day: date, task_id: uuid.UUID | None, step_id: uuid.UUID | None
+    db: Session,
+    day: date,
+    task_id: uuid.UUID | None,
+    step_id: uuid.UUID | None,
+    row_id: uuid.UUID | None = None,
 ) -> Pin:
+    if already_created(db, Pin, row_id) is not None:
+        return get_pin(db, row_id)
     if task_id is not None:
         task = db.get(Task, task_id)
         if task is None:
@@ -73,7 +80,7 @@ def create_pin(
     elif db.get(Step, step_id) is None:
         raise NotFoundError("Step not found")
 
-    pin = Pin(date=day, task_id=task_id, step_id=step_id)
+    pin = Pin(**with_id(row_id), date=day, task_id=task_id, step_id=step_id)
     if _same_target_on(db, pin, day) is not None:
         raise ConflictError(ALREADY_PINNED)
     pin.position = next_position(db, Pin.position, Pin.date == day)

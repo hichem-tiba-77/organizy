@@ -166,7 +166,7 @@ function TaskBody({
   view: View;
   setView: (view: View) => void;
   burst: number;
-  onChecked: (res: StepMutation) => void;
+  onChecked: (res: StepMutation | null) => void;
   celebrate: () => void;
 }) {
   const today = useToday();
@@ -493,11 +493,11 @@ export function TaskPanelHost() {
     setBurst((b) => b + 1);
   };
 
-  const onChecked = (res: StepMutation) => {
+  const onChecked = (res: StepMutation | null) => {
     // `data` is from the render where the step was checked, so this is the
     // status before the check (the cache already holds the answer).
     const before = data?.status ?? "todo";
-    if (isAutoDone(before, res.task.status)) {
+    if (res && isAutoDone(before, res.task.status)) {
       celebrate();
       toast.success("Done 🎉");
     }

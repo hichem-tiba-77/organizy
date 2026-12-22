@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.schemas.common import PatchModel, trimmed
+from app.schemas.common import ClientId, PatchModel, trimmed
 from app.schemas.tasks import TaskDetailOut, TaskTitle
 
 IdeaText = trimmed(5000)
@@ -14,6 +14,7 @@ IdeaText = trimmed(5000)
 
 class IdeaCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    id: ClientId = None
     text: IdeaText
     space_id: uuid.UUID | None = None
 

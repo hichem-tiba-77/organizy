@@ -303,7 +303,7 @@ export function StepsSection({
   steps: Step[];
   today: string | undefined;
   /** The server's answer to a check (the panel decides whether to celebrate). */
-  onChecked: (res: StepMutation) => void;
+  onChecked: (res: StepMutation | null) => void;
 }) {
   const setDone = useSetStepDone();
   const update = useUpdateStep(taskId);
@@ -349,7 +349,7 @@ export function StepsSection({
       .getQueryData<TaskDetail>(qk.task(taskId))
       ?.steps.map((s) => s.id)
       .filter((id) => !isTempId(id));
-    if (!now) return;
+    if (!now || !res) return;
     const back = order
       .map((id) => (id === step.id ? res.step.id : id))
       .filter((id) => id === res.step.id || now.includes(id));

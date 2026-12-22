@@ -1043,6 +1043,7 @@ export interface components {
             /** Pin Ids */
             pin_ids: string[];
         };
+        ClientId: string | null;
         /** ContactIn */
         ContactIn: {
             /**
@@ -1065,6 +1066,7 @@ export interface components {
          * @description How we talked, a one-line summary (text) and what was said (details).
          */
         ContactLogCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Date */
             date?: string | null;
             /**
@@ -1280,6 +1282,7 @@ export interface components {
         };
         /** EventCreate */
         EventCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Title */
             title: string;
             /**
@@ -1451,6 +1454,7 @@ export interface components {
         };
         /** IdeaCreate */
         IdeaCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Text */
             text: string;
             /** Space Id */
@@ -1549,6 +1553,7 @@ export interface components {
         };
         /** NoteCreate */
         NoteCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Text */
             text: string;
             /**
@@ -1680,6 +1685,7 @@ export interface components {
          * @description Everything can be given at once (quick add), or filled in later.
          */
         PersonCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Full Name */
             full_name: string;
             /** Nickname */
@@ -1783,6 +1789,7 @@ export interface components {
         };
         /** PinCreate */
         PinCreate: {
+            id?: components["schemas"]["ClientId"];
             /**
              * Date
              * Format: date
@@ -2070,6 +2077,7 @@ export interface components {
         };
         /** StepCreate */
         StepCreate: {
+            id?: components["schemas"]["ClientId"];
             /** Title */
             title: string;
             /**
@@ -2160,6 +2168,7 @@ export interface components {
         };
         /** TaskCreate */
         TaskCreate: {
+            id?: components["schemas"]["ClientId"];
             /**
              * Space Id
              * Format: uuid

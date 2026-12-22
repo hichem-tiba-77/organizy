@@ -40,7 +40,7 @@ def list_ideas(
     responses=NOT_FOUND,
 )
 def create_idea(body: IdeaCreate, db: DbDep):
-    return service.create_idea(db, body.text, body.space_id)
+    return service.create_idea(db, body.text, body.space_id, body.id)
 
 
 @router.patch("/ideas/{idea_id}", response_model=IdeaOut, responses=NOT_FOUND)

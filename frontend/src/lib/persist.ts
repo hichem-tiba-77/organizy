@@ -4,6 +4,7 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import {
   defaultShouldDehydrateQuery,
+  dehydrate,
   type Query,
   type QueryClient,
 } from "@tanstack/react-query";
@@ -16,18 +17,27 @@ export const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 /** While logging out, no write may land after the delete (see clearSavedData). */
 let blockedUntil = 0;
 
+/** Private mode or a full disk: the app must still work, just not offline. */
+async function quietly<T>(work: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await work();
+  } catch {
+    return undefined;
+  }
+}
+
+const storage = {
+  getItem: (key: string) => quietly(() => get<string>(key)),
+  setItem: async (key: string, value: string) => {
+    if (Date.now() >= blockedUntil) await quietly(() => set(key, value));
+  },
+  removeItem: (key: string) => quietly(() => del(key)),
+};
+
 const persister = createAsyncStoragePersister({
   key: CACHE_KEY,
   throttleTime: 1_000,
-  // Private mode or a full disk: the app must still work, just not offline.
-  storage: {
-    getItem: (key) => get<string>(key).catch(() => undefined),
-    setItem: async (key, value) => {
-      if (Date.now() < blockedUntil) return;
-      await set(key, value).catch(() => undefined);
-    },
-    removeItem: (key) => del(key).catch(() => undefined),
-  },
+  storage,
 });
 
 /** Short-lived answers that mean nothing later. */
@@ -52,6 +62,21 @@ export const persistOptions: PersistQueryClientProviderProps["persistOptions"] =
       shouldDehydrateMutation: () => false,
     },
   };
+
+/**
+ * Save right now instead of within a second. For a change made offline: the
+ * next tap may load the page again, which starts from the saved copy.
+ */
+export async function saveNow(queryClient: QueryClient) {
+  await storage.setItem(
+    CACHE_KEY,
+    JSON.stringify({
+      buster: persistOptions.buster,
+      timestamp: Date.now(),
+      clientState: dehydrate(queryClient, persistOptions.dehydrateOptions),
+    }),
+  );
+}
 
 /** Logout: nothing personal stays on the device. */
 export async function clearSavedData(queryClient: QueryClient) {

@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { useToday } from "@/features/meta/api";
 import { useSpaceMap, useSpaces } from "@/features/spaces/api";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useSamePage } from "@/lib/same-page";
 import type { PersonCard } from "@/lib/api";
 import { daysBetween, formatAgo } from "@/lib/dates";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -53,7 +54,7 @@ import {
 
 /** Write filters to the URL (replace: no Back entry per keystroke). */
 function useSetParams() {
-  const router = useRouter();
+  const samePage = useSamePage();
   const pathname = usePathname();
   const params = useSearchParams();
   return useCallback(
@@ -64,9 +65,9 @@ function useSetParams() {
         else next.delete(k);
       }
       const q = next.toString();
-      router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+      samePage.replace(q ? `${pathname}?${q}` : pathname);
     },
-    [router, pathname, params],
+    [samePage, pathname, params],
   );
 }
 

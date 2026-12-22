@@ -61,4 +61,19 @@ describe("hiding in the query cache", () => {
     expect(state(["person", "p"]).isInvalidated).toBe(false); // never touched
     stop();
   });
+
+  it("Undo puts the item back at once, without a refetch (offline)", () => {
+    const qc = new QueryClient();
+    const stop = installHiding(qc);
+    qc.setQueryData(["dashboard"], { active: [{ id: "u1" }, { id: "u2" }] });
+    hideId(qc, "u1");
+    unhideId(qc, "u1", true);
+    expect(qc.getQueryData(["dashboard"])).toEqual({
+      active: [{ id: "u1" }, { id: "u2" }],
+    });
+    hideId(qc, "u1");
+    unhideId(qc, "u1"); // sent: it stays away
+    expect(qc.getQueryData(["dashboard"])).toEqual({ active: [{ id: "u2" }] });
+    stop();
+  });
 });

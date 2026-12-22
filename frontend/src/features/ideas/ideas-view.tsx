@@ -16,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -46,6 +46,7 @@ import { useSpaceMap, useSpaces } from "@/features/spaces/api";
 import { DepartmentChips } from "@/features/tasks/panel/move";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useIsDesktop } from "@/hooks/use-media-query";
+import { useSamePage } from "@/lib/same-page";
 import type { Idea } from "@/lib/api";
 import { formatAgo, localDate } from "@/lib/dates";
 import { useOpenPanel } from "@/lib/panel";
@@ -216,16 +217,14 @@ function Capture({
 // --- Filter --------------------------------------------------------------------
 
 function FilterChips({ value }: { value: IdeaFilter }) {
-  const router = useRouter();
+  const samePage = useSamePage();
   const pathname = usePathname();
   const fetched = useSpaces(false).data;
   // Space chips appear after hydration (see useHydrated).
   const hydrated = useHydrated();
   const spaces = (hydrated && fetched) || [];
   const go = (query: string) =>
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
+    samePage.replace(query ? `${pathname}?${query}` : pathname);
   const chip = (
     key: string,
     label: React.ReactNode,
@@ -606,7 +605,7 @@ export function IdeasSkeleton() {
  * then tidy it (Back or a reload shouldn't bring the text back).
  */
 function useArrival(params: URLSearchParams, loaded: boolean) {
-  const router = useRouter();
+  const samePage = useSamePage();
   const pathname = usePathname();
   const [arrival, setArrival] = useState(() => ({
     shared: sharedText(params, MAX),
@@ -622,10 +621,8 @@ function useArrival(params: URLSearchParams, loaded: boolean) {
     if (![...SHARE_PARAMS, "add"].some((k) => next.has(k))) return;
     for (const k of [...SHARE_PARAMS, "add"]) next.delete(k);
     const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
-  }, [loaded, params, pathname, router]);
+    samePage.replace(query ? `${pathname}?${query}` : pathname);
+  }, [loaded, params, pathname, samePage]);
   /** The capture box took it: switching filters later won't fill it again. */
   const consume = () => setArrival({ shared: null, focus: false });
   return { ...arrival, consume };

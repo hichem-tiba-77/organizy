@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useToday } from "@/features/meta/api";
+import { useOnline } from "@/lib/connection";
 import { ApiError, type Agenda, type EventItem, type Task } from "@/lib/api";
 import { addDays, formatLongDate } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
@@ -67,6 +68,7 @@ export function DayBody({
   const restoreOrder = useRestoreDayOrder();
   const carryOver = useCarryOver();
   const today = useToday();
+  const online = useOnline(); // moving a whole day is done by the server
   const [bannerHidden, setBannerHidden] = useState(false);
   const [planning, setPlanning] = useState(false);
 
@@ -224,7 +226,7 @@ export function DayBody({
               </Button>
               <Button
                 className="h-12 lg:h-9"
-                disabled={stale || carryOver.isPending}
+                disabled={stale || carryOver.isPending || !online}
                 onClick={() => moveUnfinished(addDays(date, -1), "today")}
               >
                 Bring them here
@@ -334,11 +336,12 @@ export function DayBody({
               <Button
                 variant="outline"
                 className="h-12 self-start lg:h-9"
-                disabled={stale || carryOver.isPending}
+                disabled={stale || carryOver.isPending || !online}
                 onClick={() => moveUnfinished(date, nextLabel)}
               >
                 <ArrowRight /> Move {unfinished.length} unfinished to{" "}
                 {agenda.is_today ? "tomorrow" : "next day"}
+                {!online && " (needs a connection)"}
               </Button>
             )}
           </div>

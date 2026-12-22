@@ -254,6 +254,7 @@ def add_log(person_id: uuid.UUID, body: ContactLogCreate, db: DbDep, clock: Cloc
         body.text,
         kind=body.kind,
         details=body.details,
+        row_id=body.id,
     )
 
 
@@ -284,7 +285,7 @@ def delete_log(log_id: uuid.UUID, db: DbDep) -> Response:
     responses=NOT_FOUND,
 )
 def add_note(person_id: uuid.UUID, body: NoteCreate, db: DbDep, clock: ClockDep):
-    return service.add_note(db, clock, person_id, body.text, body.pinned)
+    return service.add_note(db, clock, person_id, body.text, body.pinned, body.id)
 
 
 @router.patch("/person-notes/{note_id}", response_model=NoteOut, responses=NOT_FOUND)

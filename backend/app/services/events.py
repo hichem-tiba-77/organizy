@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Event, Person, Space
 from app.services.errors import InvalidError, NotFoundError
 from app.services.people import load_people
+from app.services.replay import already_created, with_id
 
 
 def _event_query():
@@ -53,9 +54,12 @@ def _ensure_space(db: Session, space_id: uuid.UUID | None) -> None:
 
 
 def create_event(db: Session, data: dict[str, Any]) -> Event:
+    row_id = data.pop("id", None)
+    if already_created(db, Event, row_id) is not None:
+        return get_event(db, row_id)
     person_ids = data.pop("person_ids", [])
     _ensure_space(db, data.get("space_id"))
-    event = Event(**data)
+    event = Event(**data, **with_id(row_id))
     event.people = load_people(db, person_ids)
     db.add(event)
     db.commit()

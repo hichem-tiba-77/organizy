@@ -1,4 +1,5 @@
 import {
+  onlineManager,
   useMutation,
   useQuery,
   useQueryClient,
@@ -14,6 +15,7 @@ import {
   unwrap,
   type ContactLog,
   type FamilyEntry,
+  type Meta,
   type JobEntry,
   type LogKind,
   type Person,
@@ -23,11 +25,14 @@ import {
 } from "@/lib/api";
 import type { components, operations } from "@/lib/api/schema";
 import { deferredDeletes } from "@/lib/deferred";
+import { localDate } from "@/lib/dates";
+import { newId } from "@/lib/new-id";
 import { qk } from "@/lib/query";
 import { revertFields } from "@/features/tasks/logic";
 import { forgetRecent } from "@/lib/recent";
 
 import type { ContactDraft } from "./logic";
+import { localLog, localNote, localPerson, showNewPerson } from "./offline";
 
 export type PeopleFilters = NonNullable<
   operations["list_people_api_people_get"]["parameters"]["query"]
@@ -153,8 +158,14 @@ type Rollback = { rollback?: () => void };
 export function useCreatePerson() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: PersonCreate) =>
-      unwrap(api.POST("/api/people", { body })),
+    mutationFn: (body: PersonCreate) => {
+      const id = newId();
+      return unwrap(api.POST("/api/people", { body: { ...body, id } }), () => {
+        const local = localPerson(id, body);
+        showNewPerson(queryClient, local);
+        return local;
+      });
+    },
     onSuccess: (person) =>
       queryClient.setQueryData(qk.person(person.id), person),
     onSettled: () => invalidatePeople(queryClient),
@@ -323,13 +334,27 @@ export function useAddLog(id: string) {
   return useMutation({
     scope: scopeOf(id),
     mutationKey: writeKey(id),
-    mutationFn: (body: LogDraft) =>
-      unwrap(
+    mutationFn: (draft: LogDraft) => {
+      const logId = newId();
+      const meta = queryClient.getQueryData<Meta>(qk.meta);
+      const today = meta?.today ?? "";
+      // Online the server dates it. Offline it is sent later, so it needs the
+      // day it was written: the one case that asks the device clock, because the
+      // server's last "today" may be days old by then. Never before that day.
+      const offlineDay = () => {
+        if (!meta || onlineManager.isOnline()) return undefined;
+        const device = localDate(new Date().toISOString(), meta.timezone);
+        return device > today ? device : today;
+      };
+      const body = { ...draft, date: draft.date ?? offlineDay() };
+      return unwrap(
         api.POST("/api/people/{person_id}/logs", {
           params: { path: { person_id: id } },
-          body,
+          body: { ...body, id: logId },
         }),
-      ),
+        () => localLog(logId, id, { ...body, date: body.date ?? today }),
+      );
+    },
     onSuccess: (log) => {
       queryClient.setQueryData<Person>(qk.person(id), (p) =>
         p
@@ -444,13 +469,16 @@ export function useAddNote(id: string) {
   return useMutation({
     scope: scopeOf(id),
     mutationKey: writeKey(id),
-    mutationFn: (body: { text: string; pinned?: boolean }) =>
-      unwrap(
+    mutationFn: (body: { text: string; pinned?: boolean }) => {
+      const noteId = newId();
+      return unwrap(
         api.POST("/api/people/{person_id}/notes", {
           params: { path: { person_id: id } },
-          body,
+          body: { ...body, id: noteId },
         }),
-      ),
+        () => localNote(noteId, id, body),
+      );
+    },
     onSuccess: (note) => {
       queryClient.setQueryData<Person>(qk.person(id), (p) =>
         p ? { ...p, notes: [note, ...p.notes].sort(notesOrder) } : p,
@@ -479,6 +507,7 @@ export function useUpdateNote(id: string) {
           params: { path: { note_id: note.id } },
           body: patch,
         }),
+        () => ({ ...note, ...patch }),
       ),
     onMutate: async ({ note, patch }): Promise<Rollback> => ({
       rollback: await patchPerson(queryClient, id, (p) => ({

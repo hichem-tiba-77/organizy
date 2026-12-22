@@ -14,6 +14,10 @@ def trimmed(max_length: int) -> Any:
     ]
 
 
+# On create bodies: the id the client picked (services/replay.py). Optional.
+type ClientId = uuid.UUID | None
+
+
 class PatchModel(BaseModel):
     """Base for PATCH bodies. Omitted fields are left alone (exclude_unset).
     Sending null is a 422 unless the field is listed in ``nullable`` (e.g. a

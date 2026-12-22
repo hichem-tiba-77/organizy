@@ -79,18 +79,18 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - [ ] D18. Phase D recap + stop
 
 ## Phase E: offline Level 2, queued changes (6–10 h)
-- [ ] E1. Backend tests first: create with a client `id` → row has that id; same id again → returns the existing row (idempotent replay)
-- [ ] E2. Optional client `id` (UUID) on create schemas (`TaskCreate`, `StepCreate`, `IdeaCreate`, `PinCreate`, `EventCreate`, `NoteCreate`, `ContactLogCreate`, `PersonCreate`…), logic in `backend/app/services`
-- [ ] E3. Regenerate API types (`npm run gen:api`)
-- [ ] E4. Move mutations to `queryClient.setMutationDefaults(...)` so paused changes resume after an app restart
-- [ ] E5. Persist paused mutations (Phase C persister); `resumePausedMutations()` when back online; replay in order (`scope` per entity so steps wait for their task)
-- [ ] E6. Queued offline: add/edit/check task and step, pin/unpin/reorder Today, add idea, note, contact log, occurrence check
-- [ ] E7. Online-only (disabled with a hint offline): login, photo upload, permanent deletes, space archive, "move unfinished to tomorrow"
-- [ ] E8. Sync badge "3 changes waiting to sync" + "Synced" toast; a failed replay (e.g. 404) shows one clear toast and drops that change
-- [ ] E9. Vitest: pause, persist, resume, order, failure
-- [ ] E10. e2e: offline → check a step + add a task with a step → reload → online → server has both, progress correct
-- [ ] E11. `user-tester` persona run on the sandbox; fix findings
-- [ ] E12. Phase E recap + stop
+- [x] E1. Backend tests first: create with a client `id` → row has that id; same id again → returns the existing row (idempotent replay)
+- [x] E2. Optional client `id` (UUID) on create schemas (`TaskCreate`, `StepCreate`, `IdeaCreate`, `PinCreate`, `EventCreate`, `NoteCreate`, `ContactLogCreate`, `PersonCreate`…), logic in `backend/app/services`
+- [x] E3. Regenerate API types (`npm run gen:api`)
+- [x] E4. Move mutations to `queryClient.setMutationDefaults(...)` so paused changes resume after an app restart (changed: an outbox of plain requests instead of paused mutations; why in decision 41)
+- [x] E5. Persist paused mutations (Phase C persister); `resumePausedMutations()` when back online; replay in order (`scope` per entity so steps wait for their task)
+- [x] E6. Queued offline: add/edit/check task and step, pin/unpin/reorder Today, add idea, note, contact log, occurrence check
+- [x] E7. Online-only (disabled with a hint offline): login, photo upload, permanent deletes, space archive, "move unfinished to tomorrow"
+- [x] E8. Sync badge "3 changes waiting to sync" + "Synced" toast; a failed replay (e.g. 404) shows one clear toast and drops that change
+- [x] E9. Vitest: pause, persist, resume, order, failure
+- [x] E10. e2e: offline → check a step + add a task with a step → reload → online → server has both, progress correct
+- [x] E11. `user-tester` persona run on the sandbox; fix findings
+- [x] E12. Phase E recap + stop
 
 ## Final check
 - [ ] F1. Homelab off → app opens on the phone with data → check a step, add a task → homelab on → changes on the server and on the PC

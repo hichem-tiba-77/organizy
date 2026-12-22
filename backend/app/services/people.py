@@ -41,6 +41,7 @@ from app.models import (
 from app.services.birthdays import next_birthday
 from app.services.errors import InvalidError, NotFoundError
 from app.services.profiles import normalize_profile
+from app.services.replay import already_created, with_id
 from app.services.search import like_pattern
 
 DEFAULT_PHONE_REGION = "DZ"
@@ -276,7 +277,12 @@ def _apply_birthday(person: Person, birthday: dict | None) -> None:
 
 
 def create_person(db: Session, data: dict[str, Any], clock: Clock) -> Person:
-    person = Person(full_name=data["full_name"], nickname=data.get("nickname"))
+    row_id = data.get("id")
+    if already_created(db, Person, row_id) is not None:
+        return get_person(db, row_id)
+    person = Person(
+        **with_id(row_id), full_name=data["full_name"], nickname=data.get("nickname")
+    )
     _apply_birthday(person, data.get("birthday"))
     person.contacts = _contacts(data.get("contacts", []))
     person.family = _family(db, data.get("family", []), owner_id=None)
@@ -455,10 +461,14 @@ def add_log(
     *,
     kind: str = "other",
     details: str | None = None,
+    row_id: uuid.UUID | None = None,
 ) -> ContactLog:
+    if already_created(db, ContactLog, row_id, person_id=person_id) is not None:
+        return get_log(db, row_id)
     _not_future(on, clock)
     get_person(db, person_id)
     log = ContactLog(
+        **with_id(row_id),
         person_id=person_id,
         date=on or clock.today(),
         kind=kind,
@@ -502,14 +512,26 @@ def get_note(db: Session, note_id: uuid.UUID) -> PersonNote:
 
 
 def add_note(
-    db: Session, clock: Clock, person_id: uuid.UUID, text: str, pinned: bool
+    db: Session,
+    clock: Clock,
+    person_id: uuid.UUID,
+    text: str,
+    pinned: bool,
+    row_id: uuid.UUID | None = None,
 ) -> PersonNote:
+    if already_created(db, PersonNote, row_id, person_id=person_id) is not None:
+        return get_note(db, row_id)
     get_person(db, person_id)
     # The clock, not now(): now() is the transaction start, so notes added
     # in one transaction would tie and lose their order.
     now = clock.now_utc()
     note = PersonNote(
-        person_id=person_id, text=text, pinned=pinned, created_at=now, updated_at=now
+        **with_id(row_id),
+        person_id=person_id,
+        text=text,
+        pinned=pinned,
+        created_at=now,
+        updated_at=now,
     )
     db.add(note)
     db.commit()

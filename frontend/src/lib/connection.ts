@@ -5,6 +5,8 @@
 import { onlineManager } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
+import { flush, loadOutbox, waiting } from "@/lib/outbox";
+
 const RETRY_MS = 10_000;
 const PROBE_TIMEOUT_MS = 5_000;
 
@@ -32,10 +34,14 @@ function retryLater() {
 /** Ask the server now; keeps asking every 10 s while it doesn't answer. */
 export function probe(): Promise<boolean> {
   probing ??= healthy()
-    .then((ok) => {
+    .then(async (up) => {
+      // Send what waits first: screens refetch as soon as we are online.
+      const ok = up && (await flush());
       clearTimeout(timer);
       onlineManager.setOnline(ok);
       if (!ok) retryLater();
+      // Added in the last instant, while still offline.
+      else if (waiting() > 0) void flush();
       return ok;
     })
     .finally(() => (probing = undefined));
@@ -51,6 +57,17 @@ export function reportUnreachable() {
     clearTimeout(timer);
     timer = setTimeout(() => void probe(), 1_000);
   }
+}
+
+/**
+ * The app just opened: changes from last time go out before anything is
+ * refetched, or the screens would briefly show the state without them.
+ */
+export async function sendFirst() {
+  await loadOutbox();
+  if (waiting() === 0) return;
+  onlineManager.setOnline(false);
+  void probe();
 }
 
 /** Follow the phone's network and the server. Returns the cleanup. */

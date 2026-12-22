@@ -6,7 +6,10 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useOnline } from "@/lib/connection";
 import { formatUpdatedAt } from "@/lib/dates";
+import { useWaiting } from "@/lib/outbox";
 import { screenDataFrom } from "@/lib/persist";
+
+export const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 
 /** Something on this screen has never been loaded, so there is nothing to show. */
 function useMissingData(): boolean {
@@ -35,6 +38,7 @@ export function OfflineBanner() {
   const restoring = useIsRestoring();
   const online = useOnline();
   const missing = useMissingData();
+  const waiting = useWaiting();
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (online) return;
@@ -58,7 +62,12 @@ export function OfflineBanner() {
             {at
               ? `Offline: showing your last data from ${formatUpdatedAt(at)}.`
               : "Offline: nothing is saved for this page yet."}
-            {at > 0 && missing && " Part of this page isn’t saved yet."}
+            {at > 0 && missing && " Some of this page wasn’t downloaded."}
+            {waiting > 0 && (
+              <strong className="font-medium text-text">
+                {` ${changes(waiting)} waiting to sync.`}
+              </strong>
+            )}
           </span>
         </p>
       )}

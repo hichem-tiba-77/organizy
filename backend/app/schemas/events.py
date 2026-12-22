@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.common import PatchModel, trimmed
+from app.schemas.common import ClientId, PatchModel, trimmed
 
 if TYPE_CHECKING:
     from app.models import Event
@@ -24,6 +24,7 @@ def _check_times(start: dt.time | None, end: dt.time | None) -> None:
 class EventCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    id: ClientId = None
     title: EventTitle
     date: dt.date
     start_time: dt.time

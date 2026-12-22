@@ -84,7 +84,7 @@ describe("OfflineBanner", () => {
     );
     wait(2_000);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Part of this page isn’t saved yet.",
+      "Some of this page wasn’t downloaded.",
     );
   });
 });

@@ -211,7 +211,7 @@ npm run dev            # http://localhost:3000, proxies /api to http://127.0.0.1
 
 The installed app opens without a network, or with the server off, and shows its last data: a service worker
 ([`frontend/public/sw.js`](frontend/public/sw.js)) keeps the app itself, and the query cache is saved in IndexedDB (deleted on logout).
-A bar says how old the data is. It only runs in production builds: try it on the sandbox by stopping its frontend container.
+A bar says how old the data is. Everyday changes made offline are kept on the device and sent in order when the server is back. It only runs in production builds: try it on the sandbox by stopping its frontend container.
 
 ## Testing
 

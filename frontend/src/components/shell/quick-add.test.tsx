@@ -34,6 +34,9 @@ vi.mock("@/components/responsive-dialog", async () => {
         : null,
   };
 });
+// Ids are picked on the device (lib/new-id): a fixed one here.
+vi.mock("@/lib/new-id", () => ({ newId: () => "t-1" }));
+
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
   api: {
@@ -222,6 +225,7 @@ describe("QuickAdd", () => {
 
     expect(taskBodies()).toEqual([
       {
+        id: "t-1",
         title: "Book the room",
         space_id: "s-studies",
         due_date: "2026-12-11",
@@ -251,6 +255,7 @@ describe("QuickAdd", () => {
 
     expect(taskBodies()).toEqual([
       {
+        id: "t-1",
         title: "Call the admin",
         space_id: "s-studies",
         due_date: null,
@@ -280,7 +285,7 @@ describe("QuickAdd", () => {
     await user.click(screen.getByRole("button", { name: "Save idea" }));
 
     expect(api.POST).toHaveBeenCalledWith("/api/ideas", {
-      body: { text: "Workshop on Docker", space_id: null },
+      body: { id: "t-1", text: "Workshop on Docker", space_id: null },
     });
   });
 
@@ -313,8 +318,8 @@ describe("QuickAdd", () => {
     await waitFor(() => expect(taskBodies()).toHaveLength(2));
     const same = { space_id: "s-studies", due_date: TODAY, priority: "low" };
     expect(taskBodies()).toEqual([
-      { title: "Read chapter 3", ...same },
-      { title: "Read chapter 4", ...same },
+      { id: "t-1", title: "Read chapter 3", ...same },
+      { id: "t-1", title: "Read chapter 4", ...same },
     ]);
   });
 
@@ -435,7 +440,9 @@ describe("QuickAdd on a page", () => {
     await user.click(addTask());
 
     await waitFor(() =>
-      expect(pinBodies()).toEqual([{ date: "2026-12-12", task_id: "t-1" }]),
+      expect(pinBodies()).toEqual([
+        { id: "t-1", date: "2026-12-12", task_id: "t-1" },
+      ]),
     );
   });
 

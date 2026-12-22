@@ -6,20 +6,34 @@ import {
 } from "@tanstack/react-query";
 
 import { invalidateTaskViews, TASK_WRITE } from "@/features/tasks/api";
-import { api, unwrap } from "@/lib/api";
+import { patchDetail } from "@/features/tasks/logic";
+import { cachedStepResult, localStep } from "@/features/tasks/offline";
+import { api, unwrap, type StepMutation, type TaskDetail } from "@/lib/api";
 import type { components } from "@/lib/api/schema";
+import { useOnline } from "@/lib/connection";
+import { newId } from "@/lib/new-id";
 import { qk } from "@/lib/query";
+
+import { searchSaved } from "./saved-search";
 
 export type SearchHit = components["schemas"]["SearchHit"];
 export type SearchOut = components["schemas"]["SearchOut"];
 
-/** Grouped search (tasks, spaces, people, ideas, events); fuzzy on the server. */
+/** Grouped search (tasks, spaces, people, ideas, events); fuzzy on the server,
+ * a simple one over the saved data offline. */
 export function useSearch(q: string) {
+  const queryClient = useQueryClient();
+  const online = useOnline();
   const query = q.trim();
+  // The client is where the saved data is, not part of what is searched.
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
   return useQuery({
-    queryKey: qk.search(query),
+    queryKey: online ? qk.search(query) : ["search", "saved", query],
     queryFn: () =>
-      unwrap(api.GET("/api/search", { params: { query: { q: query } } })),
+      online
+        ? unwrap(api.GET("/api/search", { params: { query: { q: query } } }))
+        : searchSaved(queryClient, query),
+    networkMode: online ? "online" : "always",
     enabled: query.length >= 2,
     placeholderData: keepPreviousData,
     staleTime: 10_000,
@@ -31,13 +45,22 @@ export function useAddStepTo() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: TASK_WRITE,
-    mutationFn: ({ taskId, title }: { taskId: string; title: string }) =>
-      unwrap(
+    mutationFn: ({ taskId, title }: { taskId: string; title: string }) => {
+      const id = newId();
+      return unwrap<StepMutation | null>(
         api.POST("/api/tasks/{task_id}/steps", {
           params: { path: { task_id: taskId } },
-          body: { title },
+          body: { id, title },
         }),
-      ),
+        () => {
+          const step = localStep(id, taskId, { title });
+          queryClient.setQueryData<TaskDetail>(qk.task(taskId), (t) =>
+            t ? patchDetail(t, { steps: (all) => [...all, step] }) : t,
+          );
+          return cachedStepResult(queryClient, taskId, step);
+        },
+      );
+    },
     onSettled: (_d, _e, { taskId }) => {
       void queryClient.invalidateQueries({ queryKey: qk.task(taskId) });
       invalidateTaskViews(queryClient);

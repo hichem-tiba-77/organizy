@@ -31,6 +31,7 @@ import {
   useOpenMove,
   usePinToday,
 } from "@/features/tasks/card-actions";
+import { useSamePage } from "@/lib/same-page";
 import { ApiError, type DueItem } from "@/lib/api";
 import { formatLongDate, greeting } from "@/lib/dates";
 import { useOpenPanel } from "@/lib/panel";
@@ -134,6 +135,7 @@ export function HomeSkeleton() {
 
 export function HomeView() {
   const router = useRouter();
+  const samePage = useSamePage();
   const pathname = usePathname();
   const params = useSearchParams();
   const spaceId = params.get("space");
@@ -154,7 +156,7 @@ export function HomeView() {
     if (id) next.set("space", id);
     else next.delete("space");
     const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    samePage.replace(qs ? `${pathname}?${qs}` : pathname);
   };
 
   const focus = (id: SectionId) => {

@@ -7,12 +7,14 @@ import { Suspense, useEffect } from "react";
 import { CommandPalette } from "@/features/palette/command-palette";
 import { TaskPanelHost } from "@/features/tasks/panel/task-panel";
 
+import { useSamePage } from "@/lib/same-page";
 import { UNAUTHORIZED_EVENT } from "@/lib/api";
 import { clearSavedData } from "@/lib/persist";
 import { shortcutFor } from "@/lib/shortcuts";
 
 import { BottomNav } from "./bottom-nav";
 import { OfflineBanner } from "./offline-banner";
+import { OutboxSync } from "./outbox-sync";
 import { QuickAdd } from "./quick-add";
 import { ShellProvider, useShell } from "./shell-context";
 import { ShortcutsDialog } from "./shortcuts-dialog";
@@ -104,7 +106,7 @@ function useShortcuts() {
 function AddFromUrl() {
   const params = useSearchParams();
   const pathname = usePathname();
-  const router = useRouter();
+  const samePage = useSamePage();
   const { openQuickAdd } = useShell();
   const add = params.get("add");
   useEffect(() => {
@@ -113,9 +115,7 @@ function AddFromUrl() {
     const next = new URLSearchParams(params.toString());
     next.delete("add");
     const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
+    samePage.replace(query ? `${pathname}?${query}` : pathname);
     // Only when ?add= appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [add]);
@@ -135,6 +135,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
       </main>
       <BottomNav />
       <QuickAdd />
+      <OutboxSync />
       <CommandPalette />
       <ShortcutsDialog />
       {/* Reads ?task= from the URL; Suspense keeps static pages prerenderable. */}

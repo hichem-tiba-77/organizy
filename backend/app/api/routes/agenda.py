@@ -87,7 +87,9 @@ def get_overview(
     tags=["pins"],
 )
 def create_pin(body: PinCreate, db: DbDep):
-    return PinOut.of(pin_service.create_pin(db, body.date, body.task_id, body.step_id))
+    return PinOut.of(
+        pin_service.create_pin(db, body.date, body.task_id, body.step_id, body.id)
+    )
 
 
 @router.put("/pins/order", response_model=list[PinOut], tags=["pins"])

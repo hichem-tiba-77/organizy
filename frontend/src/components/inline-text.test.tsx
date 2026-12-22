@@ -91,4 +91,17 @@ describe("InlineText", () => {
     await user.keyboard("{Control>}{Enter}{/Control}");
     expect(onSave).toHaveBeenCalledExactlyOnceWith("Line one\nLine two");
   });
+
+  it("saves what was typed when the panel closes without a blur (Android Back)", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <InlineText value="Old" label="Notes" onSave={onSave} />,
+    );
+    await user.click(screen.getByRole("button"));
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "New");
+    unmount();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("New");
+  });
 });

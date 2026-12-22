@@ -11,6 +11,7 @@ import { ThemeSwitch } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout } from "@/features/auth/api";
+import { useOnline } from "@/lib/connection";
 import { useSpaces } from "@/features/spaces/api";
 import { spaceStyle } from "@/lib/spaces";
 
@@ -31,6 +32,7 @@ export function Sidebar() {
   const { openQuickAdd, openPalette } = useShell();
   const spaces = useSpaces();
   const logout = useLogout();
+  const online = useOnline();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-subtle bg-bg lg:flex">
@@ -130,7 +132,8 @@ export function Sidebar() {
           variant="ghost"
           size="icon"
           className="ml-auto"
-          aria-label="Log out"
+          aria-label={online ? "Log out" : "Log out (needs a connection)"}
+          disabled={!online}
           onClick={() => logout.mutate()}
         >
           <LogOut />

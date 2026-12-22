@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from app.schemas.common import ClientId
 from app.schemas.events import EventOut
 from app.schemas.tasks import TaskOut
 
@@ -26,6 +27,7 @@ class MetaOut(BaseModel):
 class PinCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    id: ClientId = None
     date: dt.date
     task_id: uuid.UUID | None = None
     step_id: uuid.UUID | None = None

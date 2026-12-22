@@ -1,5 +1,4 @@
 import { useIsRestoring, useQueryClient } from "@tanstack/react-query";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import type { IdeaFilters } from "@/features/ideas/api";
@@ -10,8 +9,9 @@ import { peopleFilterFromParams } from "@/features/people/logic";
 import { useSpaces } from "@/features/spaces/api";
 import { api, unwrap } from "@/lib/api";
 import { useOnline } from "@/lib/connection";
+import { addDays } from "@/lib/dates";
 import { qk } from "@/lib/query";
-import { savePage, startServiceWorker } from "@/lib/service-worker";
+import { startServiceWorker } from "@/lib/service-worker";
 
 /** Don't reload what is already fresh enough for offline use. */
 const FRESH_MS = 30 * 60_000;
@@ -20,7 +20,7 @@ const FRESH_MS = 30 * 60_000;
  * Once per app start, while online: load what the main screens need, so they
  * work offline even if they weren't opened (Home, Today, Ideas, People, every
  * space page). Runs a few seconds in, one request at a time, so it never slows
- * the screen being opened. A person's page is saved when it is opened.
+ * the screen being opened. A person is saved when their page is opened.
  */
 export function useOfflineCopy() {
   const queryClient = useQueryClient();
@@ -29,12 +29,6 @@ export function useOfflineCopy() {
   const today = useToday();
   const spaces = useSpaces().data;
   const done = useRef(false);
-  const pathname = usePathname();
-
-  // A link click only fetches the page's data; a cold start needs its HTML.
-  useEffect(() => {
-    if (online) void savePage(pathname);
-  }, [online, pathname]);
 
   useEffect(() => {
     if (done.current || restoring || !online || !today || !spaces) return;
@@ -56,11 +50,15 @@ export function useOfflineCopy() {
         save(qk.ideas(query), () =>
           unwrap(api.GET("/api/ideas", { params: { query } })),
         );
-      void startServiceWorker(spaces.map((s) => s.id));
+      void startServiceWorker();
       await save(qk.dashboard(null), () => unwrap(api.GET("/api/dashboard")));
-      await save(qk.agenda(today), () =>
-        unwrap(api.GET("/api/agenda", { params: { query: { date: today } } })),
-      );
+      // The week's days on Today's strip.
+      for (let i = 0; i < 7; i++) {
+        const date = addDays(today, i);
+        await save(qk.agenda(date), () =>
+          unwrap(api.GET("/api/agenda", { params: { query: { date } } })),
+        );
+      }
       await save([...qk.overview(today), 7], () =>
         unwrap(
           api.GET("/api/agenda/overview", {
