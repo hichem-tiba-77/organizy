@@ -1,0 +1,6 @@
+[Unit]
+Description=Organizy: run the newest main
+
+[Service]
+Type=oneshot
+ExecStart=%h/organizy/app/homelab/deploy.sh

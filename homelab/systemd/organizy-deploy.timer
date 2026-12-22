@@ -1,0 +1,9 @@
+[Unit]
+Description=Organizy: run the newest main (timer)
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

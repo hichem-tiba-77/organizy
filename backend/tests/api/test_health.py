@@ -2,6 +2,7 @@ import time
 from collections.abc import Iterator
 
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -38,3 +39,16 @@ def test_health_fails_fast_with_503_when_database_is_unreachable():
     assert response.status_code == 503
     assert response.json() == {"status": "error", "database": "unavailable"}
     assert elapsed < 10
+
+
+def test_ready_when_the_schema_is_up_to_date(client: TestClient):
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "schema": "current"}
+
+
+def test_not_ready_when_migrations_are_missing(client: TestClient, db_session: Session):
+    db_session.execute(text("UPDATE alembic_version SET version_num = 'older'"))
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "error", "schema": "behind"}

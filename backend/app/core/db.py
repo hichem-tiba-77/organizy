@@ -39,6 +39,8 @@ def make_engine(url: str, connect_timeout: int = 5) -> Engine:
     return create_engine(
         url,
         pool_pre_ping=True,
+        # Errors are logged: without the values, which are people's names, phones...
+        hide_parameters=True,
         connect_args={"connect_timeout": connect_timeout},
     )
 

@@ -34,7 +34,8 @@ FROM python:3.12-slim AS runtime
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    UPLOADS_DIR=/data/uploads
+    UPLOADS_DIR=/data/uploads \
+    JSON_LOGS=true
 
 # Debian security fixes often land before the next python:slim rebuild (Trivy
 # in CI flags them). Only upgrades already-installed packages; nothing new.

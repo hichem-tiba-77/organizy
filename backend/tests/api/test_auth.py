@@ -224,7 +224,11 @@ def test_safe_methods_ignore_the_origin(logged_in: TestClient):
 
 # --- Every route is protected by default -------------------------------------
 
-PUBLIC_OPERATIONS = {("get", "/health"), ("post", "/api/auth/login")}
+PUBLIC_OPERATIONS = {
+    ("get", "/health"),
+    ("get", "/ready"),
+    ("post", "/api/auth/login"),
+}
 DUMMY_ID = "00000000-0000-0000-0000-000000000000"
 
 

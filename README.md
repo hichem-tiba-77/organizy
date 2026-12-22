@@ -111,6 +111,33 @@ flowchart LR
 - **Login rate limit (5/min) per device.** Behind the proxy every request has the frontend container's address, and a client's own `X-Forwarded-For` can't be trusted, so the limit is not per IP. A successful login gives the device a signed cookie (`organizy_device`, httpOnly, 1 year); attempts from a known device get their own bucket, everyone else shares one "anonymous" bucket. A stranger can burn the anonymous tries but can't lock your phone out. A new password invalidates all device cookies.
 - Check it all in one go with **`/phase-check`** (a Claude Code skill): lint, tests, then a throwaway stack that is health-checked, smoke-tested and removed.
 
+## Run on the homelab
+
+Organizy runs 24/7 on a small Linux server, reachable only from my own devices through Tailscale (a private network).
+
+```mermaid
+flowchart LR
+  main[push to main] --> ci[GitHub Actions] --> ghcr[(images on ghcr.io)]
+  phone[phone: the installed app] -- "Tailscale, HTTPS" --> serve
+  subgraph homelab
+    serve[tailscale serve] --> frontend --> backend --> db[(Postgres)]
+    deploy[deploy.sh<br/>every 10 min] -- new version --> frontend & backend
+    backup[backup.sh<br/>every night] --> files[(14 backups)]
+    health[health.sh<br/>every 5 min] -- down / back up --> telegram[Telegram]
+  end
+  ghcr -. pulled by .-> deploy
+  files -- daily --> pc[PC: organizy-db-backups]
+```
+
+- **Install** (once, as a normal user in the `docker` group): `bash homelab/install.sh https://<machine>.<tailnet>.ts.net`. It clones this repo into `~/organizy/app`, makes `~/organizy/.env` with a random database password, starts the published images and turns the timers on.
+- **HTTPS for the phone:** `sudo tailscale serve --bg 3000` (needs HTTPS certificates enabled in the Tailscale admin page). The login cookie is `Secure`, so plain http doesn't work.
+- **Password:** `ssh -t <server> '~/organizy/app/homelab/set-password.sh'`. Until then nobody can log in.
+- **Deploys itself:** the server *asks* for new versions, so this public repo holds no key to it. `deploy.sh` waits until CI has published both images of a commit, backs up, starts them and checks `/health`. If they don't start it goes back to the previous version and sends an alert.
+- **Backups:** every night, 14 kept, database and photos, each one checked. Prove one restores: `homelab/restore-check.sh` (also on the 1st of each month, or `/restore-check` in Claude Code). `pwsh -File scripts\pull-backups.ps1 -Server <user@host> -Install` copies them to the PC every day.
+- **Restore for real:** `homelab/restore.sh <backup.dump>`. It backs up first, and keeps the replaced database under another name.
+- **Alerts:** put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `~/organizy/telegram.env` (mode 600). Without that file, alerts only go to the log.
+- **Look inside:** `systemctl --user list-timers 'organizy-*'`, `journalctl --user -u organizy-deploy`, `docker logs organizy-backend-1`. The backend logs one JSON line per request; its `request_id` is also in the `X-Request-ID` response header. `/health` = up with its database, `/ready` = and its schema matches the code (both only inside the server's network, except `/health`).
+
 ## Git hooks (secret scan before each commit)
 
 Once per clone: `scoop install lefthook gitleaks`, then `lefthook install`. Every commit is then scanned by gitleaks and

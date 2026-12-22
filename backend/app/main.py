@@ -24,6 +24,7 @@ from app.api.routes import (
 from app.core.body_limit import BodySizeLimit
 from app.core.config import Settings, get_settings
 from app.core.ratelimit import limiter
+from app.core.request_log import RequestLog, log_as_json
 from app.services.errors import DomainError
 
 logger = logging.getLogger(__name__)
@@ -69,15 +70,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
     )
-    # Outermost: an oversized body is refused before anything reads it (B13).
+    # An oversized body is refused before anything reads it (B13).
     app.add_middleware(BodySizeLimit)
+    # Added last = outermost: refused requests are logged too.
+    app.add_middleware(RequestLog)
+    if settings.json_logs:
+        log_as_json()
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     # Services raise NotFoundError / ConflictError / InvalidError -> 404/409/422.
     app.add_exception_handler(DomainError, _domain_error_handler)
     app.add_exception_handler(IntegrityError, _integrity_error_handler)
 
-    # Public routes: /health and /api/auth/login only.
+    # Public routes: /health, /ready and /api/auth/login only.
     app.include_router(health.router)
     app.include_router(auth.public_router, prefix="/api")
 

@@ -1,0 +1,22 @@
+# The homelab: the same stack as docker-compose.yml, but it runs the images CI
+# published on GHCR instead of building them. Not started by hand:
+# homelab/deploy.sh does (see README "Run on the homelab").
+#   docker compose -f docker-compose.yml -f docker-compose.homelab.yml ...
+#
+# IMAGE_TAG is sha-<commit>, set by deploy.sh: always the images built from the
+# very commit whose compose files are being used.
+
+services:
+  migrate:
+    image: ghcr.io/hichem-tiba-77/organizy-backend:${IMAGE_TAG:?set by homelab/deploy.sh}
+  backend:
+    image: ghcr.io/hichem-tiba-77/organizy-backend:${IMAGE_TAG}
+    build: !reset null
+    logging: &logs
+      # JSON lines, kept small: 5 files of 10 MB per container.
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+  frontend:
+    image: ghcr.io/hichem-tiba-77/organizy-frontend:${IMAGE_TAG}
+    build: !reset null
+    logging: *logs
