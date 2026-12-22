@@ -7,6 +7,8 @@ import {
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { probe } from "@/lib/connection";
+
 import { OfflineBanner } from "./offline-banner";
 
 const NOW = Date.parse("2026-12-10T13:05:00Z");
@@ -68,6 +70,25 @@ describe("OfflineBanner", () => {
     act(() => onlineManager.setOnline(true));
     wait(5_000);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("offers to log in when the login in front of the server has expired", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ type: "opaqueredirect", ok: false }),
+    );
+    show(<Loaded name="meta" minutesAgo={0} />);
+    await act(() => probe());
+    wait(2_000);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Your login has expired. Showing your last data from 14:05.",
+    );
+    expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("down")));
+    await act(() => probe());
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("says so when part of the page was never loaded", () => {

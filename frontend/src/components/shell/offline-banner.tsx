@@ -1,10 +1,11 @@
 "use client";
 
 import { useIsRestoring, useQueryClient } from "@tanstack/react-query";
-import { CloudOff } from "lucide-react";
+import { CloudOff, LogIn } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { useOnline } from "@/lib/connection";
+import { Button } from "@/components/ui/button";
+import { useNeedsSignIn, useOnline } from "@/lib/connection";
 import { formatUpdatedAt } from "@/lib/dates";
 import { useWaiting } from "@/lib/outbox";
 import { screenDataFrom } from "@/lib/persist";
@@ -39,6 +40,7 @@ export function OfflineBanner() {
   const online = useOnline();
   const missing = useMissingData();
   const waiting = useWaiting();
+  const signIn = useNeedsSignIn();
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (online) return;
@@ -57,11 +59,16 @@ export function OfflineBanner() {
     <div role="status" className="mx-auto w-full max-w-5xl px-4 lg:px-8">
       {show && (
         <p className="mt-3 flex items-center gap-2 rounded-card border border-subtle bg-surface-sunken px-3 py-2 text-meta text-muted-text">
-          <CloudOff className="size-4 shrink-0" aria-hidden />
-          <span>
+          {signIn ? (
+            <LogIn className="size-4 shrink-0" aria-hidden />
+          ) : (
+            <CloudOff className="size-4 shrink-0" aria-hidden />
+          )}
+          <span className="min-w-0 flex-1">
+            {signIn && "Your login has expired. "}
             {at
-              ? `Offline: showing your last data from ${formatUpdatedAt(at)}.`
-              : "Offline: nothing is saved for this page yet."}
+              ? `${signIn ? "Showing" : "Offline: showing"} your last data from ${formatUpdatedAt(at)}.`
+              : `${signIn ? "Nothing" : "Offline: nothing"} is saved for this page yet.`}
             {at > 0 && missing && " Some of this page wasn’t downloaded."}
             {waiting > 0 && (
               <strong className="font-medium text-text">
@@ -69,6 +76,12 @@ export function OfflineBanner() {
               </strong>
             )}
           </span>
+          {signIn && (
+            // Opening the page again is what brings up the login.
+            <Button variant="outline" onClick={() => window.location.reload()}>
+              Log in
+            </Button>
+          )}
         </p>
       )}
     </div>

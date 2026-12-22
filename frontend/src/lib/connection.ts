@@ -13,15 +13,34 @@ const PROBE_TIMEOUT_MS = 5_000;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let probing: Promise<boolean> | undefined;
 
+// The server is there, but a login page in front of it (Cloudflare Access)
+// wants the user again. Only opening a page can show that login.
+let signIn = false;
+const signInListeners = new Set<() => void>();
+function setSignIn(value: boolean) {
+  if (signIn === value) return;
+  signIn = value;
+  signInListeners.forEach((cb) => cb());
+}
+export const needsSignIn = () => signIn;
+
 async function healthy(): Promise<boolean> {
-  if (!navigator.onLine) return false;
+  if (!navigator.onLine) {
+    setSignIn(false);
+    return false;
+  }
   try {
     const res = await fetch("/health", {
       cache: "no-store",
+      // /health never redirects by itself. Followed, a redirect to another
+      // site fails like a missing network, and the two couldn't be told apart.
+      redirect: "manual",
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
+    setSignIn(res.type === "opaqueredirect");
     return res.ok;
   } catch {
+    setSignIn(false);
     return false;
   }
 }
@@ -122,5 +141,16 @@ export function useOnline(): boolean {
     (cb) => onlineManager.subscribe(cb),
     () => onlineManager.isOnline(),
     () => true,
+  );
+}
+
+export function useNeedsSignIn(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      signInListeners.add(cb);
+      return () => signInListeners.delete(cb);
+    },
+    needsSignIn,
+    () => false,
   );
 }

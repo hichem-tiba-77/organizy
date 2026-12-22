@@ -195,7 +195,10 @@ test.describe("offline changes", { tag: "@desktop" }, () => {
     await page.getByRole("button", { name: "Person", exact: true }).click();
     await page.getByRole("dialog").getByLabel(/name/i).first().fill(name);
     await page.keyboard.press("Enter");
-    await expect(page.getByText(name).first()).toBeVisible();
+    // The app opens the new person's page by itself: wait for it, or it would
+    // take the place of the list opened next.
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { name })).toBeVisible();
     await page.goto("/people");
     await page.getByRole("link", { name: new RegExp(name) }).first().click();
     await expect(page.getByRole("heading", { name })).toBeVisible();
