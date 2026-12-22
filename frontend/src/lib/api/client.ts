@@ -1,5 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 
+import { probe, reportUnreachable } from "@/lib/connection";
+
 import type { paths } from "./schema";
 
 /** An API call that failed. `detail` is FastAPI's error message when present. */
@@ -46,8 +48,41 @@ const baseUrl =
     ? window.location.origin
     : (process.env.BACKEND_URL ?? "http://127.0.0.1:8000");
 
+/** A proxy answered for a server that is down. */
+const GATEWAY_DOWN = new Set([502, 503, 504]);
+const READ_TIMEOUT_MS = 15_000;
+
+/**
+ * fetch that notices when the server is unreachable (lib/connection). Reads
+ * give up after 15 s: a powered-off home server never answers at all.
+ */
+export async function trackedFetch(request: Request): Promise<Response> {
+  const timeout =
+    request.method === "GET" ? AbortSignal.timeout(READ_TIMEOUT_MS) : null;
+  try {
+    const response = await fetch(
+      request,
+      timeout
+        ? { signal: AbortSignal.any([request.signal, timeout]) }
+        : undefined,
+    );
+    if (GATEWAY_DOWN.has(response.status)) reportUnreachable();
+    // Next's rewrite answers 500 when the backend is down: ask /health.
+    else if (response.status === 500 && typeof window !== "undefined")
+      void probe();
+    return response;
+  } catch (e) {
+    if (!request.signal.aborted) reportUnreachable();
+    throw e;
+  }
+}
+
 /** The typed client. Every path, body and response is checked against schema.d.ts. */
-export const api = createClient<paths>({ baseUrl, credentials: "same-origin" });
+export const api = createClient<paths>({
+  baseUrl,
+  credentials: "same-origin",
+  fetch: trackedFetch,
+});
 api.use(notifyUnauthorized);
 
 type Result<T> = { data?: T; error?: unknown; response: Response };

@@ -109,3 +109,19 @@ export function localDate(timestamp: string, timeZone: string): string {
     day: "2-digit",
   }).format(new Date(timestamp));
 }
+
+/**
+ * When saved data arrived: "14:05", or "21 Dec, 14:05" on another day. A device
+ * moment (not a task date), shown in the app's time zone.
+ */
+export function formatUpdatedAt(
+  at: number,
+  now = Date.now(),
+  timeZone = "Africa/Algiers",
+): string {
+  const part = (options: Intl.DateTimeFormatOptions, ms: number) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone, ...options }).format(ms);
+  const time = part({ hour: "2-digit", minute: "2-digit" }, at);
+  const day = (ms: number) => part({ day: "numeric", month: "short" }, ms);
+  return day(at) === day(now) ? time : `${day(at)}, ${time}`;
+}

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { Avatar, AvatarStack, initials } from "./avatar";
@@ -31,6 +31,14 @@ describe("Avatar", () => {
     expect(screen.getByRole("img", { name: "Sam Roe" })).toHaveAttribute(
       "src",
       "/api/people/p-1/photo",
+    );
+  });
+
+  it("a photo that can't load (offline): back to the initials", () => {
+    render(<Avatar name="Sam Roe" photoUrl="/api/people/p-1/photo" />);
+    fireEvent.error(screen.getByRole("img", { name: "Sam Roe" }));
+    expect(screen.getByRole("img", { name: "Sam Roe" })).toHaveTextContent(
+      "SR",
     );
   });
 

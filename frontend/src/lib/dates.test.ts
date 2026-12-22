@@ -8,6 +8,7 @@ import {
   formatLongDate,
   formatShortDate,
   formatTime,
+  formatUpdatedAt,
   formatWeekday,
   formatWeekdayShort,
   greeting,
@@ -214,5 +215,13 @@ describe("formatTime and greeting", () => {
     expect(greeting(12)).toBe("Good afternoon");
     expect(greeting(17)).toBe("Good afternoon");
     expect(greeting(18)).toBe("Good evening");
+  });
+});
+
+describe("formatUpdatedAt", () => {
+  const at = Date.parse("2026-12-10T13:05:00Z");
+  it("is a time today and adds the day after that (Algiers)", () => {
+    expect(formatUpdatedAt(at, at + 60_000)).toBe("14:05");
+    expect(formatUpdatedAt(at, at + 86_400_000)).toBe("10 Dec, 14:05");
   });
 });

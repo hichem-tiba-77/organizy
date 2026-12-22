@@ -22,6 +22,6 @@ export const config = {
   // dev-only reference pages and the PWA files (exact names: "/icon.svgX"
   // still needs login).
   matcher: [
-    "/((?!(?:login|api|health|_next|icons|design|dev)(?:/|$)|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|manifest\\.webmanifest)$).*)",
+    "/((?!(?:login|api|health|_next|icons|design|dev)(?:/|$)|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|manifest\\.webmanifest|sw\\.js|offline\\.html)$).*)",
   ],
 };

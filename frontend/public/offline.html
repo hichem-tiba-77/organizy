@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline · Organizy</title>
+    <script>
+      // The theme picked in the app (next-themes), not only the phone's.
+      try {
+        const theme = localStorage.getItem("theme");
+        if (theme === "light" || theme === "dark")
+          document.documentElement.style.colorScheme = theme;
+      } catch {}
+    </script>
+    <style>
+      /* Standalone file (no app CSS offline): same values as --bg, --text,
+         --text-muted, --primary and --primary-fg in globals.css. */
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(oklch(0.982 0.003 80), oklch(0.155 0.004 60));
+        --text: light-dark(oklch(0.22 0.008 60), oklch(0.955 0.004 80));
+        --muted: light-dark(oklch(0.47 0.01 60), oklch(0.73 0.008 70));
+        --primary: light-dark(oklch(0.52 0.2 277), oklch(0.68 0.16 277));
+        --on-primary: light-dark(oklch(0.99 0 0), oklch(0.17 0.03 277));
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 8px;
+        padding: 24px;
+        box-sizing: border-box;
+        text-align: center;
+        font-family: system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.25rem;
+      }
+      p {
+        margin: 0;
+        max-width: 18rem;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      nav {
+        display: grid;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      a.quiet {
+        background: none;
+        color: var(--primary);
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-height: 48px;
+        min-width: 11rem;
+        padding: 0 24px;
+        border-radius: 10px;
+        font-weight: 600;
+        text-decoration: none;
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>You’re offline</h1>
+    <p>
+      This page isn’t saved on this device yet. Open it once while online and it
+      will be here next time.
+    </p>
+    <nav>
+      <a href="">Try again</a>
+      <a href="/" class="quiet">Open Home</a>
+    </nav>
+  </body>
+</html>

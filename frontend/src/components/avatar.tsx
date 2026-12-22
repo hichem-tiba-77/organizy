@@ -1,5 +1,8 @@
+import { useState } from "react";
+
 import { cn } from "@/lib/utils";
 
+import { useReconnects } from "@/lib/connection";
 import { SPACE_COLORS, spaceStyle } from "@/lib/spaces";
 
 export function initials(name: string): string {
@@ -45,7 +48,11 @@ export function Avatar({
     SIZES[size],
     className,
   );
-  if (photoUrl) {
+  // Photos are never stored offline: fall back to the initials.
+  // Each reconnection gives the photo another try.
+  const attempt = `${useReconnects()} ${photoUrl}`;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (photoUrl && failed !== attempt) {
     // Photos come from the protected API route (same-origin cookie), so next/image's
     // optimizer (which fetches without the cookie) can't be used here.
     return (
@@ -53,6 +60,7 @@ export function Avatar({
       <img
         src={photoUrl}
         alt={decorative ? "" : name}
+        onError={() => setFailed(attempt)}
         className={cn(base, "object-cover")}
       />
     );

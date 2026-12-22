@@ -207,6 +207,12 @@ npm run dev            # http://localhost:3000, proxies /api to http://127.0.0.1
 - **`/design`** (from Phase 2 step 2): every design token and component in both themes.
 - **On a real Android phone over USB:** turn on USB debugging, open `chrome://inspect` on the PC → *Port forwarding* → `3000` → `localhost:3000`, then open `localhost:3000` on the phone. The phone treats it as localhost, so the secure session cookie works and the app can be installed.
 
+### Offline
+
+The installed app opens without a network, or with the server off, and shows its last data: a service worker
+([`frontend/public/sw.js`](frontend/public/sw.js)) keeps the app itself, and the query cache is saved in IndexedDB (deleted on logout).
+A bar says how old the data is. It only runs in production builds: try it on the sandbox by stopping its frontend container.
+
 ## Testing
 
 | Level | Tool | Where it runs | Command |
