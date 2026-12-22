@@ -62,10 +62,10 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - [x] D1. Install Docker on the homelab, Docker starts on boot
 - [x] D2. `docker-compose.homelab.yml`: pull `ghcr.io/hichem-tiba-77/organizy-{backend,frontend}:main`, same volume names, `restart: unless-stopped`; `.env.example` updated (names only)
 - [ ] D3. *Hichem:* log into Tailscale on the phone (the homelab is logged in)
-- [ ] D4. *Hichem:* one click to allow Serve on the tailnet (`tailscale serve --bg 3000` on the server prints the link), then run it again. `tailscale serve` → HTTPS on a `*.ts.net` name; set `BACKEND_URL` / cookie settings for that host
+- [x] D4. *Hichem:* one click to allow Serve on the tailnet (`sudo tailscale serve --bg 3000` on the server prints the link), then run it again. `tailscale serve` → HTTPS on a `*.ts.net` name; set `BACKEND_URL` / cookie settings for that host
 - [x] D5. Backup the PC's real DB: `pg_dump` → `organizy-db-backups\organizy-pre-homelab-<date>.dump` + copy `organizy_uploads`
 - [x] D6. Restore on the homelab; compare row counts per table (PC stack stays untouched until Hichem confirms)
-- [ ] D7. *Hichem:* `ssh -t <server> '~/organizy/app/homelab/set-password.sh'`
+- [x] D7. *Hichem:* `ssh -t <server> '~/organizy/app/homelab/set-password.sh'`
 - [x] D8. B10 follow-up: count rows breaking the 3 NOT VALID checks; fix if any; `VALIDATE CONSTRAINT` migration (backup first)
 - [x] D9. Nightly backups: timer on the homelab, `pg_dump` + uploads tar, keep 14, copied off the box (PC `organizy-db-backups\` over Tailscale, or Drive)
 - [x] D10. `/restore-check` skill: restore the latest dump into a throwaway `*_restore_test` DB, count rows; run once now, monthly after
