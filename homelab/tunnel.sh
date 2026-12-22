@@ -23,34 +23,43 @@ for path in / /login /health /api/spaces /icons/../api/spaces; do
 done
 log "the Cloudflare login is in front of $host"
 
-if grep -qF "hostname: $host" "$config"; then
-  log "the tunnel already knows $host"
-else
-  new=$(mktemp --suffix=.yml)
-  trap 'rm -f "$new"' EXIT
-  # Before the last rule, the catch-all (a rule with no hostname).
-  awk -v host="$host" -v url="$LOCAL_URL" '
-    /^[[:space:]]*-[[:space:]]*service:/ && !done {
-      print "  - hostname: " host; print "    service: " url; done = 1
-    }
-    { print }' "$config" >"$new"
-  grep -qF "hostname: $host" "$new" || { echo "STOP: no catch-all rule in $config" >&2; exit 1; }
-  cloudflared tunnel --config "$new" ingress validate
-  backup=$config.bak-$(date +%Y%m%d-%H%M%S)
-  sudo cp -p "$config" "$backup"
-  # In one detached job: when you are connected through this very tunnel, the
-  # restart cuts your terminal, and the way back must still happen.
-  sudo cp "$new" "$config.new"
-  sudo systemd-run --quiet --collect --unit=organizy-tunnel-switch bash -c "
-    cat '$config.new' >'$config' && rm -f '$config.new'
-    systemctl restart cloudflared && sleep 5 && systemctl is-active --quiet cloudflared && exit 0
-    cat '$backup' >'$config'; systemctl restart cloudflared; exit 1"
-  log "tunnel restarting (old settings: $backup)"
+exec 9>"$HOME_DIR/.deploy.lock"
+flock -w 900 9 # not in the middle of a deploy
+
+# First, because the last step can cut this terminal. The backend only accepts
+# changes sent from addresses it knows. (compose does nothing if it is up to date.)
+grep -qE "^ALLOWED_ORIGINS=(.*,)?https://${host//./\\.}(,.*)?$" "$HOME_DIR/.env" ||
+  sed -i "s|^ALLOWED_ORIGINS=.*|&,https://$host|" "$HOME_DIR/.env"
+compose "$(cat "$DEPLOYED")" up -d --wait --no-deps backend
+
+if grep -qE "^[[:space:]]*-[[:space:]]*hostname:[[:space:]]*${host//./\\.}[[:space:]]*$" "$config"; then
+  log "done: the tunnel already knows $host"
+  exit 0
 fi
 
-# The backend only accepts changes sent from addresses it knows.
-if ! grep -qE "^ALLOWED_ORIGINS=(.*,)?https://$host(,.*)?$" "$HOME_DIR/.env"; then
-  sed -i "s|^ALLOWED_ORIGINS=.*|&,https://$host|" "$HOME_DIR/.env"
-  compose "$(cat "$DEPLOYED")" up -d --wait --no-deps backend
+new=$(mktemp --suffix=.yml)
+trap 'rm -f "$new"' EXIT
+# Before the last rule, the catch-all (a rule with no hostname).
+awk -v host="$host" -v url="$LOCAL_URL" '
+  /^[[:space:]]*-[[:space:]]*service:/ && !done {
+    print "  - hostname: " host; print "    service: " url; done = 1
+  }
+  { print }' "$config" >"$new"
+grep -qF "hostname: $host" "$new" || { echo "STOP: no catch-all rule in $config" >&2; exit 1; }
+cloudflared tunnel --config "$new" ingress validate
+
+backup=$config.bak-$(date +%Y%m%d-%H%M%S)
+sudo cp -p "$config" "$backup"
+sudo cp "$new" "$config.new"
+log "restarting the tunnel (old settings: $backup)."
+log "If this terminal is cut, wait 10 seconds, reconnect and run this again: it checks."
+# A job of its own: it goes on (and can go back) when the terminal is cut.
+if sudo systemd-run --quiet --collect --wait --unit=organizy-tunnel-switch bash -c "
+  cat '$config.new' >'$config' && rm -f '$config.new'
+  systemctl restart cloudflared && sleep 5 && systemctl is-active --quiet cloudflared && exit 0
+  cat '$backup' >'$config'; systemctl restart cloudflared; exit 1"; then
+  log "done: open https://$host"
+else
+  echo "STOP: the tunnel didn't start with the new settings, the old ones are back." >&2
+  exit 1
 fi
-log "done: open https://$host"

@@ -31,8 +31,9 @@ async function loginInFront(target: string) {
   const { hostname, port } = new URL(target);
   const proxy = http.createServer((req, res) => {
     if (expired) {
-      res.writeHead(302, { Location: `http://127.0.0.1:${loginPort}/login` });
-      return res.end();
+      const redirect = () => res.writeHead(302, { Location: `http://127.0.0.1:${loginPort}/login` }).end();
+      // Slower than the 3 s after which the app shows its stored page.
+      return req.headers["sec-fetch-mode"] === "navigate" ? setTimeout(redirect, 4_000) : redirect();
     }
     // The sandbox only accepts changes from its own address.
     const headers = { ...req.headers, ...(req.headers.origin && { origin: target }) };
@@ -70,7 +71,7 @@ test("an expired login in front of the app asks to log in, and keeps what was ch
     await info.attach("expired", { body: await page.screenshot({ path: info.outputPath("expired.png") }), contentType: "image/png" });
 
     await status.getByRole("button", { name: "Log in" }).click();
-    await expect(page.getByRole("heading", { name: "Fake access login" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Fake access login" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("link", { name: "Continue" }).click();
 
     await expect.poll(async () => JSON.stringify(await api(page).get("/api/ideas")), { timeout: 20_000 }).toContain(title);

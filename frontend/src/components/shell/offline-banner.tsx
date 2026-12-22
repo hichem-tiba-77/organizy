@@ -12,6 +12,15 @@ import { screenDataFrom } from "@/lib/persist";
 
 export const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 
+/**
+ * Opening the page again is what brings up the login. The service worker is
+ * told first: on a slow network it would show its stored copy instead.
+ */
+function openLogin() {
+  navigator.serviceWorker?.controller?.postMessage({ type: "sign-in" });
+  window.location.reload();
+}
+
 /** Something on this screen has never been loaded, so there is nothing to show. */
 function useMissingData(): boolean {
   const cache = useQueryClient().getQueryCache();
@@ -77,8 +86,7 @@ export function OfflineBanner() {
             )}
           </span>
           {signIn && (
-            // Opening the page again is what brings up the login.
-            <Button variant="outline" onClick={() => window.location.reload()}>
+            <Button variant="outline" onClick={openLogin}>
               Log in
             </Button>
           )}
