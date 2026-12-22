@@ -14,11 +14,14 @@ import { qk } from "@/lib/query";
 
 import type { SearchHit, SearchOut } from "./api";
 
-const LIMIT = 5;
 const fold = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
-export function searchSaved(queryClient: QueryClient, q: string): SearchOut {
+export function searchSaved(
+  queryClient: QueryClient,
+  q: string,
+  limit = 5,
+): SearchOut {
   const needle = fold(q);
   const all = <T>(key: readonly unknown[]) =>
     queryClient
@@ -37,7 +40,7 @@ export function searchSaved(queryClient: QueryClient, q: string): SearchOut {
   ): SearchHit[] =>
     [...new Map(rows.map((r) => [r.id, r])).values()]
       .filter((r) => text(r).some((t) => t && fold(t).includes(needle)))
-      .slice(0, LIMIT)
+      .slice(0, limit)
       .map((r) => ({
         id: r.id,
         subtitle: null,

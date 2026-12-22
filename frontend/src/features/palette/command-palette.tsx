@@ -4,6 +4,7 @@ import { Command } from "cmdk";
 import {
   ArrowRight,
   CalendarClock,
+  ChevronDown,
   CornerDownLeft,
   Home,
   Keyboard,
@@ -37,7 +38,14 @@ import { useIsDesktop } from "@/hooks/use-media-query";
 import { describeDue } from "@/lib/dates";
 import { rememberRecent, useRecent, type RecentItem } from "@/lib/recent";
 
-import { useAddStepTo, useSearch, type SearchHit, type SearchOut } from "./api";
+import {
+  FEW,
+  MANY,
+  useAddStepTo,
+  useSearch,
+  type SearchHit,
+  type SearchOut,
+} from "./api";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useOpenPanel } from "@/lib/panel";
 
@@ -237,7 +245,10 @@ function PaletteBody({
   const [selected, setSelected] = useState({ rows: "", value: "" });
   const input = parseInput(value);
   const query = useDebounced(input.mode === "search" ? input.query : "", 150);
-  const search = useSearch(query);
+  // "Show more" belongs to the words it was asked for.
+  const [moreFor, setMoreFor] = useState<string | null>(null);
+  const more = moreFor === query;
+  const search = useSearch(query, more ? MANY : FEW);
 
   const add =
     input.mode === "add" && today
@@ -398,6 +409,9 @@ function PaletteBody({
   const kindMeta = add ? ADD_KINDS.find((k) => k.kind === add.kind)! : null;
   const results = search.data;
   const hasResults = !!results && GROUPS.some((g) => results[g.key].length > 0);
+  // A full group may have more behind it.
+  const canShowMore =
+    !more && !!results && GROUPS.some((g) => results[g.key].length >= FEW);
   const recentTasks = recent.filter((r) => r.type === "task");
   const stepTasks: { id: string; title: string; subtitle?: string | null }[] =
     add?.kind === "step" && add.taskQuery
@@ -432,6 +446,7 @@ function PaletteBody({
               ...GROUPS.flatMap(({ key }) =>
                 (results?.[key] ?? []).map((h) => `${key}-${h.id}`),
               ),
+              ...(canShowMore ? ["more"] : []),
               "as-task",
               "as-idea",
             ]
@@ -590,7 +605,11 @@ function PaletteBody({
                               : key === "events" && hit.subtitle && today
                                 ? describeDue(hit.subtitle, today, true).label
                                 : key === "ideas"
-                                  ? (space?.name ?? "Inbox")
+                                  ? hit.subtitle === "converted"
+                                    ? "Now a task"
+                                    : hit.subtitle === "archived"
+                                      ? "Archived"
+                                      : (space?.name ?? "Inbox")
                                   : (space?.name ?? hit.subtitle)
                         }
                       >
@@ -600,6 +619,15 @@ function PaletteBody({
                   })}
                 </Command.Group>
               ) : null,
+            )}
+            {canShowMore && fresh && (
+              <Item
+                value="more"
+                icon={ChevronDown}
+                onSelect={() => setMoreFor(query)}
+              >
+                Show more results
+              </Item>
             )}
             {!hasResults && (!fresh || search.isFetching) && (
               <div className="flex flex-col gap-1 p-1" aria-label="Searching">

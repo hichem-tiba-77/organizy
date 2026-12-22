@@ -1,3 +1,4 @@
+import { clearDrafts } from "@/lib/drafts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -133,6 +134,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  clearDrafts();
   vi.clearAllMocks();
   localStorage.clear();
   nav.pathname = "/";
@@ -220,6 +222,7 @@ describe("QuickAdd", () => {
     );
     await user.click(spaceChip("Studies"));
     await user.click(screen.getByRole("radio", { name: "Tomorrow" }));
+    await user.click(screen.getByRole("button", { name: /More options/ }));
     await user.click(screen.getByRole("radio", { name: "High" }));
     await user.click(addTask());
 
@@ -300,6 +303,7 @@ describe("QuickAdd", () => {
     );
     await user.click(spaceChip("Studies"));
     await user.click(screen.getByRole("radio", { name: "Today" }));
+    await user.click(screen.getByRole("button", { name: /More options/ }));
     await user.click(screen.getByRole("radio", { name: "Low" }));
     await user.type(title, "Read chapter 3");
     await user.click(addTask());

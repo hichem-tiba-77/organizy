@@ -15,8 +15,14 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("mb-6 flex items-start gap-3", className)}>
-      <div className="min-w-0 flex-1">
+    <header
+      className={cn(
+        "mb-6 flex flex-wrap items-start gap-x-3 gap-y-2",
+        className,
+      )}
+    >
+      {/* Basis: with large text the actions wrap under the title, not over it. */}
+      <div className="min-w-0 flex-[1_1_7rem]">
         <h1 className="text-title font-semibold tracking-tight lg:text-title-lg">
           {title}
         </h1>
@@ -24,7 +30,7 @@ export function PageHeader({
           <p className="mt-0.5 text-meta text-muted-text">{subtitle}</p>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex max-w-full flex-wrap items-center gap-1">
         {actions}
         {/* Phone: search and add-anything from every page (desktop: Ctrl+K). */}
         <SearchButton />
@@ -46,7 +52,8 @@ export function Page({
       className={cn(
         // Phone: pb-24 leaves room so a toast (it sits above the bottom bar)
         // doesn't cover the last card or button (user test polish).
-        "mx-auto w-full max-w-5xl px-4 pt-5 pb-24 lg:px-8 lg:pt-8 lg:pb-8",
+        // Desktop: every page starts at the same place beside the sidebar.
+        "mx-auto w-full max-w-5xl px-4 pt-5 pb-24 lg:mx-0 lg:px-8 lg:pt-8 lg:pb-8",
         className,
       )}
     >

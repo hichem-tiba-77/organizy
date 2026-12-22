@@ -246,7 +246,7 @@ function EventForm({
       </label>
 
       {/* Phone: the actions stay above the fold while the form scrolls. */}
-      <div className="sticky bottom-0 flex gap-2 bg-surface pt-2 max-lg:-mx-4 max-lg:-mb-4 max-lg:border-t max-lg:border-subtle max-lg:px-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 flex gap-2 bg-surface pt-2 max-lg:-bottom-4 max-lg:-mx-4 max-lg:-mb-4 max-lg:border-t max-lg:border-subtle max-lg:px-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
         {event && (
           <Button
             type="button"
@@ -284,6 +284,7 @@ export function EventDialog({
 }) {
   return (
     <ResponsiveDialog
+      guard
       open={open}
       onOpenChange={onOpenChange}
       title={event ? "Edit event" : "New event"}

@@ -32,9 +32,9 @@ export function Section({
     >
       <div
         className={cn(
-          "mb-3 flex items-center gap-2",
+          "flex items-center gap-2",
           // Only a row with an edit button needs the 48dp height.
-          onEdit && "min-h-12 lg:min-h-0",
+          onEdit ? "-mt-2 mb-1 min-h-12 lg:mt-0 lg:mb-3 lg:min-h-0" : "mb-3",
         )}
       >
         <h2 id={id} className="text-section font-semibold">
@@ -50,7 +50,7 @@ export function Section({
             size="icon"
             aria-label={editLabel ?? `Edit ${title.toLowerCase()}`}
             onClick={onEdit}
-            className="-my-2 -mr-2 text-muted-text"
+            className="-mr-2 text-muted-text lg:-my-2"
           >
             <Pencil />
           </Button>

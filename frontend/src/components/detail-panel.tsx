@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/sheet";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { ignoreToasts } from "@/lib/ignore-toasts";
+import { useReturnFocus } from "@/lib/return-focus";
 import { cn } from "@/lib/utils";
 
 /** Focus the panel itself on open (not its first button, which would show a ring). */
@@ -46,6 +47,7 @@ export function DetailPanel({
   description: string;
 }) {
   const isDesktop = useIsDesktop();
+  const onCloseAutoFocus = useReturnFocus(open);
   const body = (
     <>
       {header && (
@@ -71,6 +73,7 @@ export function DetailPanel({
           style={style}
           onInteractOutside={ignoreToasts}
           onOpenAutoFocus={focusPanel}
+          onCloseAutoFocus={onCloseAutoFocus}
           className="w-full gap-0 border-subtle bg-surface p-0 shadow-panel outline-none data-[side=right]:sm:max-w-[480px]"
           // A light veil without blur: the board behind stays readable.
           overlayClassName="bg-overlay/40 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
@@ -96,6 +99,7 @@ export function DetailPanel({
           style={style}
           onInteractOutside={ignoreToasts}
           onOpenAutoFocus={focusPanel}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             "fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col rounded-t-2xl border-t border-subtle bg-surface text-text shadow-panel outline-none",
           )}

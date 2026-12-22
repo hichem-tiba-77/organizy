@@ -3,6 +3,9 @@
 import {
   Archive,
   ArchiveRestore,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
   EllipsisVertical,
   Lightbulb,
   Palette,
@@ -48,6 +51,8 @@ import { useCreateIdea, useIdeas } from "@/features/ideas/api";
 import { usePeople } from "@/features/people/api";
 import {
   useArchiveSpace,
+  useReorderSpaces,
+  useSpaces,
   useDeleteSpace,
   useSpace,
   useSpaceDeletePreview,
@@ -56,6 +61,8 @@ import {
 import { useTasks } from "@/features/tasks/api";
 import { ApiError, type Space, type Task } from "@/lib/api";
 import { useOpenPanel } from "@/lib/panel";
+import { useOnline } from "@/lib/connection";
+import { useDraft } from "@/lib/drafts";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { describeRecurrence } from "@/lib/recurrence";
 import { spaceStyle } from "@/lib/spaces";
@@ -72,8 +79,18 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
   // The page's Ideas section shows open ones; the preview counts every idea.
   const openIdeas = useIdeas({ space_id: space.id, status: "open" }).data
     ?.length;
+  const online = useOnline();
   const archived = !!space.archived_at;
   const p = preview.data;
+  const order = (useSpaces(false).data ?? []).map((s) => s.id);
+  const reorder = useReorderSpaces();
+  const at = order.indexOf(space.id);
+  const moveBy = (by: -1 | 1) => {
+    const next = [...order];
+    [next[at], next[at + by]] = [next[at + by], next[at]];
+    reorder(next);
+    toast.success(by < 0 ? "Moved up" : "Moved down");
+  };
 
   return (
     <>
@@ -108,6 +125,17 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
             {archived ? <ArchiveRestore /> : <Archive />}
             {archived ? "Unarchive" : "Archive"}
           </DropdownMenuItem>
+          {/* The Spaces list sorts by dragging: the same without a drag. */}
+          {at > 0 && (
+            <DropdownMenuItem onSelect={() => moveBy(-1)}>
+              <ArrowUp /> Move up in Spaces
+            </DropdownMenuItem>
+          )}
+          {at >= 0 && at < order.length - 1 && (
+            <DropdownMenuItem onSelect={() => moveBy(1)}>
+              <ArrowDown /> Move down in Spaces
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -134,7 +162,7 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
                 ))}
               </ul>
             ) : (
-              <p>Counting what will be removed…</p>
+              online && <p>Counting what will be removed…</p>
             )}
           </div>
         }
@@ -150,6 +178,24 @@ function SpaceMenu({ space, onEdit }: { space: Space; onEdit: () => void }) {
         }
       />
     </>
+  );
+}
+
+/** Seen as soon as an archived space is opened, not only in its menu. */
+function UnarchiveButton({ id }: { id: string }) {
+  const archive = useArchiveSpace(id);
+  return (
+    <Button
+      variant="outline"
+      disabled={archive.isPending}
+      onClick={() =>
+        archive.mutate(false, {
+          onSuccess: () => toast.success("Space restored"),
+        })
+      }
+    >
+      <ArchiveRestore /> Unarchive
+    </Button>
   );
 }
 
@@ -197,7 +243,7 @@ function RecurringStrip({
 function SpaceIdeas({ spaceId }: { spaceId: string }) {
   const ideas = useIdeas({ space_id: spaceId, status: "open" });
   const create = useCreateIdea();
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`idea:${spaceId}`);
   return (
     <section aria-labelledby="h-ideas">
       <SectionHeader
@@ -221,11 +267,11 @@ function SpaceIdeas({ spaceId }: { spaceId: string }) {
         placeholder="Capture an idea for this space…"
         label="New idea for this space"
         onSubmit={(value) => {
-          create.mutate(
-            { text: value, space_id: spaceId },
-            { onSuccess: () => toast.success("Idea saved") },
-          );
           setText("");
+          create.mutateAsync({ text: value, space_id: spaceId }).then(
+            () => toast.success("Idea saved"),
+            () => setText((now) => now || value),
+          );
         }}
       />
       {ideas.isPending ? (
@@ -352,6 +398,17 @@ export function SpaceView({ id }: { id: string }) {
       <Page className="max-w-none">
         {/* Dark: 10% of the colour on near-black reads as grey; more tint and a
             hairline in the space colour keep it recognisable. */}
+        {/* Phone: a way back and search, like a person's page. */}
+        <div className="mb-3 flex items-center lg:hidden">
+          <Button variant="ghost" asChild className="-ml-3 text-muted-text">
+            <Link href="/spaces">
+              <ArrowLeft /> Spaces
+            </Link>
+          </Button>
+          <span className="ml-auto">
+            <SearchButton />
+          </span>
+        </div>
         <header className="mb-6 flex items-center gap-3 rounded-card border border-transparent bg-space/10 p-3 lg:p-4 dark:border-space/25 dark:bg-space/20">
           <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-surface text-2xl shadow-card">
             <SpaceIcon icon={s.icon} className="size-7 text-space" />
@@ -376,7 +433,7 @@ export function SpaceView({ id }: { id: string }) {
                   : " "}
             </p>
           </div>
-          {progress !== null && (
+          {!!progress && (
             <ProgressRing
               value={progress}
               size={52}
@@ -387,15 +444,13 @@ export function SpaceView({ id }: { id: string }) {
         </header>
 
         <div className="mb-6 flex flex-wrap gap-2">
+          {archived && <UnarchiveButton id={id} />}
           <Button onClick={() => openQuickAdd("task", id)}>
             <Plus /> Task
           </Button>
           <Button variant="secondary" onClick={() => openQuickAdd("idea", id)}>
             <Lightbulb /> Idea
           </Button>
-          <span className="ml-auto">
-            <SearchButton />
-          </span>
         </div>
 
         {tasks.isPending ? (

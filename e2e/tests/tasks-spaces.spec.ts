@@ -132,7 +132,7 @@ test.describe("tasks and spaces", () => {
     await expectProgress(page, taskTitle, 100);
     await expect(panel(page).getByRole("button", { name: "Status: Done. Change" })).toBeVisible();
     await expect(panel(page).getByRole("button", { name: "Reopen" })).toBeVisible();
-    await expect(page.getByText("Done 🎉")).toBeVisible();
+    await expect(page.getByText("Task done")).toBeVisible();
 
     const saved = await api(page).get(`/api/tasks/${task.id}`);
     expect(saved.status).toBe("done");
@@ -279,4 +279,22 @@ test.describe("tasks and spaces", () => {
     expect(kept.title).toBe(event.title);
     expect(kept.space_id).toBeNull();
   });
+});
+
+test("a tick on the board marks the task done, and Undo brings it back", { tag: "@desktop" }, async ({ page }) => {
+  const [space] = (await api(page).get("/api/spaces")) as { id: string }[];
+  const task = await api(page).post("/api/tasks", { space_id: space.id, title: uniq("Tick") });
+  const status = async () => (await api(page).get(`/api/tasks/${task.id}`)).status;
+  try {
+    await page.goto(`/spaces/${space.id}`);
+    await page.getByRole("checkbox", { name: `Mark done: ${task.title}` }).click();
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Done" });
+    await expect(toast).toBeVisible();
+    await expect.poll(status).toBe("done");
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(status).toBe("todo");
+    await expect(page.getByRole("checkbox", { name: `Mark done: ${task.title}` })).toBeVisible();
+  } finally {
+    await api(page).del(`/api/tasks/${task.id}`);
+  }
 });

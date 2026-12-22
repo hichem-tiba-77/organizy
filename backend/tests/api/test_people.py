@@ -351,3 +351,16 @@ def test_list_cards_carry_the_essentials(logged_in: TestClient, db_session):
     assert card["last_contacted"] == "2026-12-01"
     assert "contacts" not in card  # cards stay light
     assert date.fromisoformat(card["birthday"]["next"])
+
+
+def test_search_finds_people_by_tag(logged_in):
+    person = logged_in.post(
+        "/api/people",
+        json={
+            "full_name": "Rania Example",
+            "tags": [{"kind": "like", "value": "Espresso"}],
+        },
+        headers={"Origin": "http://localhost:3000"},
+    ).json()
+    found = logged_in.get("/api/people", params={"q": "espres"}).json()
+    assert [p["id"] for p in found] == [person["id"]]

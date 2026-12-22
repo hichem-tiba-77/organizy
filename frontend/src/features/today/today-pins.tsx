@@ -40,6 +40,7 @@ import {
 import { useSpaceMap } from "@/features/spaces/api";
 import { reorderIds } from "@/features/tasks/logic";
 import { type Pin, type Task } from "@/lib/api";
+import { sayNames } from "@/lib/dnd-announce";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
@@ -225,6 +226,9 @@ export function PinnedList({
       onDragStart={() => haptic(8)}
       onDragEnd={onDragEnd}
       accessibility={{
+        announcements: sayNames(
+          (id) => pins.find((p) => p.id === id)?.title ?? "item",
+        ),
         screenReaderInstructions: {
           draggable:
             "Press space or enter to pick up a pinned item, the arrow keys to move it, and space or enter again to drop it.",

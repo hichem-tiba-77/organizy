@@ -65,9 +65,12 @@ export function OfflineBanner() {
   return (
     // Always mounted: screen readers only announce text that appears INSIDE an
     // existing status region.
-    <div role="status" className="mx-auto w-full max-w-5xl px-4 lg:px-8">
+    <div
+      role="status"
+      className="sticky top-[env(safe-area-inset-top)] z-20 w-full max-w-5xl px-4 lg:px-8"
+    >
       {show && (
-        <p className="mt-3 flex items-center gap-2 rounded-card border border-subtle bg-surface-sunken px-3 py-2 text-meta text-muted-text">
+        <p className="mt-3 flex items-center gap-2 rounded-card border border-subtle bg-surface-sunken px-3 py-2 text-meta text-muted-text shadow-card">
           {signIn ? (
             <LogIn className="size-4 shrink-0" aria-hidden />
           ) : (

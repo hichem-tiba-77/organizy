@@ -84,13 +84,16 @@ export function useTodayPin(target: PinTarget) {
 export function useDoneWithUndo() {
   const complete = useCompleteTask();
   const reopen = useReopenTask();
+  // A promise, not mutate's onSuccess: the card is gone from its list before
+  // the answer comes, and TanStack drops the callbacks of unmounted components.
   return (taskId: string) =>
-    complete.mutate(taskId, {
-      onSuccess: () =>
+    void complete.mutateAsync(taskId).then(
+      () =>
         toast.success("Done", {
           action: { label: "Undo", onClick: () => reopen.mutate(taskId) },
         }),
-    });
+      () => {}, // the global error toast explains it
+    );
 }
 
 /** Open the task panel straight on its Move screen. */

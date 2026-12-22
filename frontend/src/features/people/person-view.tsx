@@ -1,6 +1,6 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { CloudOff, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToday } from "@/features/meta/api";
 import { ApiError } from "@/lib/api";
+import { useOnline } from "@/lib/connection";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { useDeletePerson, usePerson } from "./api";
 import { contactsInOrder } from "./logic";
@@ -32,7 +33,7 @@ import { NotesSection } from "./person-notes";
 
 export function PersonSkeleton() {
   return (
-    <Page className="max-w-3xl">
+    <Page className="max-w-5xl">
       <div className="mb-5 flex items-center gap-4 pt-14">
         <Skeleton className="size-24 rounded-full" />
         <div className="flex flex-1 flex-col gap-2">
@@ -62,6 +63,7 @@ export function PersonView({ id }: { id: string }) {
     id,
     query.error instanceof ApiError && query.error.status === 404,
   );
+  const online = useOnline();
   useRememberRecent(
     person
       ? {
@@ -73,10 +75,25 @@ export function PersonView({ id }: { id: string }) {
       : null,
   );
 
+  if (query.isPending && !online)
+    return (
+      <Page className="max-w-5xl">
+        <EmptyState
+          icon={CloudOff}
+          title="Not on this phone yet"
+          hint="This person loads when you’re back online."
+          action={
+            <Button variant="outline" asChild>
+              <Link href="/people">Back to People</Link>
+            </Button>
+          }
+        />
+      </Page>
+    );
   if (query.isPending) return <PersonSkeleton />;
   if (!person) {
     return (
-      <Page className="max-w-3xl">
+      <Page className="max-w-5xl">
         <EmptyState
           icon={Users}
           title={
@@ -96,7 +113,7 @@ export function PersonView({ id }: { id: string }) {
   }
 
   return (
-    <Page className="max-w-3xl">
+    <Page className="max-w-5xl">
       <Header
         person={person}
         today={today}
@@ -189,7 +206,7 @@ export function PersonView({ id }: { id: string }) {
         open={confirming}
         onOpenChange={setConfirming}
         title={`Delete ${person.full_name}?`}
-        description="Their tasks and events stay and only lose the link. A task waiting on them keeps the name as text. This can’t be undone."
+        description="Their notes, contacts and call log go with them. Tasks and events stay and only lose the link. A task waiting on them keeps the name as text. This can’t be undone."
         pending={remove.isPending}
         onConfirm={() => {
           setDeleting(true);

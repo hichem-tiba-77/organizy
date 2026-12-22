@@ -2,6 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import createClient, { type Middleware } from "openapi-fetch";
 
 import { probe, reportUnreachable } from "@/lib/connection";
+import { forgetDelete, isLeaving, noteDelete } from "@/lib/leaving";
 import {
   canWait,
   keep,
@@ -112,25 +113,28 @@ export async function trackedFetch(request: Request): Promise<Response> {
     return Response.json({ detail: NEEDS_CONNECTION }, { status: 503 });
   }
 
+  // First of all, before anything that waits: a reload stops the page at once.
+  const leaving = method === "DELETE" && isLeaving();
+  if (leaving) noteDelete(pathname + search);
+
   const body = method === "DELETE" ? null : await request.clone().text();
   const write = { method, path: pathname + search, body: body || null };
   if (!onlineManager.isOnline()) {
     await keep(write);
+    if (leaving) forgetDelete(write.path);
     return queuedAnswer();
   }
   let answer: Response | Kept;
   try {
-    // Leaving the page: nothing waits, so nothing can be overtaken.
-    const leaving =
-      method === "DELETE" &&
-      document.visibilityState === "hidden" &&
-      waiting() === 0;
-    answer = leaving
+    // Nothing waits, so nothing can be overtaken.
+    const direct = leaving && waiting() === 0;
+    answer = direct
       ? await sendAndStore(write, fetch(request))
       : await sendInTurn(write);
   } catch {
     return send(request); // can't store here (private mode): just send it
   }
+  if (leaving) forgetDelete(write.path); // answered, or in the outbox
   if (answer instanceof Response) return answer;
   // Asks the server again soon, then sends what waits.
   if (answer === "unreachable") reportUnreachable();

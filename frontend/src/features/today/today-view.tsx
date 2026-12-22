@@ -19,7 +19,7 @@ import { DayStrip, useViewedDate } from "./day-strip";
 
 export function TodaySkeleton() {
   return (
-    <Page className="max-w-2xl">
+    <Page className="max-w-5xl">
       <PageHeader title="Today" />
       <div className="mb-6 flex gap-2" aria-hidden>
         {Array.from({ length: 5 }, (_, i) => (
@@ -46,7 +46,7 @@ export function TodayView() {
   const { title, subtitle } = dayHeading(date, today);
 
   return (
-    <Page className="max-w-2xl">
+    <Page className="max-w-5xl">
       <PageHeader
         title={title}
         subtitle={subtitle}

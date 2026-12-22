@@ -36,6 +36,8 @@ export function deleteSummary(
   if (p.events_unlinked > 0)
     lines.push(`${plural(p.events_unlinked, "event")} kept, unlinked`);
   if (p.people_unlinked > 0)
-    lines.push(`${plural(p.people_unlinked, "person")} kept, unlinked`);
+    lines.push(
+      `${p.people_unlinked === 1 ? "1 person" : `${p.people_unlinked} people`} kept, unlinked`,
+    );
   return lines.length > 0 ? lines : ["Nothing inside: just the space"];
 }

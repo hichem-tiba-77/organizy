@@ -4,6 +4,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
 import {
   CalendarClock,
+  ChevronDown,
   Flag,
   Hourglass,
   Lightbulb,
@@ -17,7 +18,8 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { DateChips } from "@/components/date-chips";
-import { PRIORITY_META } from "@/components/pills";
+import { chipClass } from "@/components/chip";
+import { PRIORITY_META, PriorityPill, StatusPill } from "@/components/pills";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { SpacePicker } from "@/components/space-picker";
 import { Button } from "@/components/ui/button";
@@ -36,7 +38,9 @@ import { useCreateTask } from "@/features/tasks/api";
 import { useCreatePin } from "@/features/today/api";
 import { formatShortDate, formatWeekdayShort } from "@/lib/dates";
 import { useDebounced } from "@/hooks/use-debounced";
+import { putDraft, useDraft } from "@/lib/drafts";
 import { useOpenPanel } from "@/lib/panel";
+import { DepartmentChips } from "@/features/tasks/panel/move";
 import { WaitingBlock } from "@/features/tasks/panel/waiting";
 import {
   keepOpen,
@@ -63,14 +67,6 @@ const NOT_WAITING: Waiting = {
   nudge_on: null,
 };
 const PRIORITY_CHOICES: Priority[] = ["low", "medium", "high"];
-
-const chip = (selected: boolean) =>
-  cn(
-    "inline-flex h-12 items-center gap-1.5 rounded-full border px-3 text-meta font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-10",
-    selected
-      ? "border-transparent bg-primary-soft text-primary-soft-fg"
-      : "border-subtle bg-surface text-muted-text hover:text-text",
-  );
 
 /** A whole-row switch: the label is the 48dp target. */
 function SwitchRow({
@@ -135,7 +131,8 @@ function QuickAddForm({
   const { data: spaces = [] } = useSpaces();
   const { data: people, isPending: peopleLoading } = usePeople();
   const [kind, setKind] = useState(initialKind);
-  const [text, setText] = useState("");
+  // Closed by accident (a tap outside): the text is still there next time.
+  const [text, setText] = useDraft(`quick-add:${kind}`);
   const [spaceId, setSpaceId] = useState<string | null>(
     initialSpace ?? page.spaceId ?? null,
   );
@@ -156,6 +153,12 @@ function QuickAddForm({
   const [due, setDue] = useState<string | null>(null);
   const [priority, setPriority] = useState<Priority>("medium");
   const [waiting, setWaiting] = useState(false);
+  // Folded: most tasks only need a title, a space and a date.
+  const [more, setMore] = useState(false);
+  const [department, setDepartment] = useState<{
+    space: string;
+    id: string | null;
+  } | null>(null);
   const [waitingOn, setWaitingOn] = useState<Waiting>(NOT_WAITING);
   // Turning "Waiting on someone" on opens fields below the fold on a phone:
   // bring them into view so the switch visibly did something.
@@ -185,6 +188,10 @@ function QuickAddForm({
   const parsed = kind === "task" ? parseQuickAdd("task", text, ctx) : null;
   const space = parsed?.spaceId ?? taskSpace;
   const level = parsed?.priority ?? priority;
+  // A department belongs to the space it was picked in.
+  const departments = spaces.find((s) => s.id === space)?.departments ?? [];
+  const departmentId =
+    department && department.space === space ? department.id : null;
   const title = parsed ? parsed.title : text.trim();
   const errors = parsed?.errors ?? [];
   // An @name can't be read before People loads: wait rather than save it as text.
@@ -211,7 +218,7 @@ function QuickAddForm({
 
   // Picking a chip drops the matching word from the text, so the chip wins.
   const pick = (field: "spaceId" | "priority") =>
-    setText((t) => dropTokens(t, field, ctx));
+    setText(dropTokens(text, field, ctx));
 
   // `problem`: saved, but something after it failed (shown as an error).
   const added = (message: string, taskId?: string, problem = false) => {
@@ -226,6 +233,7 @@ function QuickAddForm({
         }
       : undefined;
     if (!keep) {
+      setText("");
       notify(message, { action });
       closeQuickAdd();
       return;
@@ -258,6 +266,7 @@ function QuickAddForm({
           .mutateAsync({
             title,
             space_id: space,
+            ...(departmentId ? { department_id: departmentId } : {}),
             due_date: due,
             priority: level,
             ...(waiting ? { status: "waiting" as const, ...waitingOn } : {}),
@@ -310,6 +319,11 @@ function QuickAddForm({
             role="radio"
             aria-checked={kind === k}
             onClick={() => {
+              // What is typed comes along to the other kind.
+              if (k !== kind && text) {
+                putDraft(`quick-add:${k}`, text);
+                setText("");
+              }
               setKind(k);
               input.current?.focus();
             }}
@@ -395,32 +409,6 @@ function QuickAddForm({
             <span className="text-meta font-medium text-muted-text">Due</span>
             <DateChips value={due} onChange={setDue} today={today} />
           </div>
-          <div className="flex flex-col gap-2">
-            <span className="text-meta font-medium text-muted-text">
-              Priority
-            </span>
-            <div role="radiogroup" aria-label="Priority" className="flex gap-2">
-              {PRIORITY_CHOICES.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={level === p}
-                  onClick={() => {
-                    pick("priority");
-                    setPriority(p);
-                  }}
-                  className={chip(level === p)}
-                >
-                  <Flag
-                    className={cn("size-3.5", p === "high" && "fill-current")}
-                    aria-hidden
-                  />
-                  {PRIORITY_META[p].label}
-                </button>
-              ))}
-            </div>
-          </div>
           {pinDate && (
             <SwitchRow checked={pinOn} onChange={setPinOn} icon={CalendarClock}>
               Pin to {pinLabel}
@@ -440,20 +428,98 @@ function QuickAddForm({
               </Button>
             </div>
           )}
-          <div ref={waitingRef} className="flex flex-col gap-2">
-            <SwitchRow checked={waiting} onChange={setWaiting} icon={Hourglass}>
-              Waiting on someone
-            </SwitchRow>
-            {waiting && (
-              <WaitingBlock
-                key={round}
-                live
-                task={waitingOn}
-                today={today}
-                onChange={(patch) => setWaitingOn((w) => ({ ...w, ...patch }))}
-              />
+          <button
+            type="button"
+            aria-expanded={more}
+            onClick={() => setMore((v) => !v)}
+            className="-mx-2 flex min-h-12 items-center gap-2 rounded-lg px-2 text-left text-meta font-medium text-muted-text hover:text-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+          >
+            <ChevronDown
+              className={cn(
+                "size-4 shrink-0 transition-transform",
+                !more && "-rotate-90",
+              )}
+              aria-hidden
+            />
+            More options
+            {/* Folded, what is set in there still shows. */}
+            {!more && level !== "medium" && <PriorityPill priority={level} />}
+            {!more && departmentId && (
+              <span className="max-w-32 truncate rounded-full bg-surface-sunken px-2 py-1 text-micro">
+                {departments.find((d) => d.id === departmentId)?.name}
+              </span>
             )}
-          </div>
+            {!more && waiting && <StatusPill status="waiting" />}
+          </button>
+          {more && (
+            <>
+              {space && departments.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-meta font-medium text-muted-text">
+                    Department
+                  </span>
+                  <DepartmentChips
+                    spaceId={space}
+                    value={departmentId}
+                    onChange={(id) => setDepartment({ space, id })}
+                  />
+                </div>
+              )}
+              <div className="flex flex-col gap-2">
+                <span className="text-meta font-medium text-muted-text">
+                  Priority
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label="Priority"
+                  className="flex gap-2"
+                >
+                  {PRIORITY_CHOICES.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      role="radio"
+                      aria-checked={level === p}
+                      onClick={() => {
+                        pick("priority");
+                        setPriority(p);
+                      }}
+                      className={chipClass(level === p)}
+                    >
+                      <Flag
+                        className={cn(
+                          "size-3.5",
+                          p === "high" && "fill-current",
+                        )}
+                        aria-hidden
+                      />
+                      {PRIORITY_META[p].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div ref={waitingRef} className="flex flex-col gap-2">
+                <SwitchRow
+                  checked={waiting}
+                  onChange={setWaiting}
+                  icon={Hourglass}
+                >
+                  Waiting on someone
+                </SwitchRow>
+                {waiting && (
+                  <WaitingBlock
+                    key={round}
+                    live
+                    task={waitingOn}
+                    today={today}
+                    onChange={(patch) =>
+                      setWaitingOn((w) => ({ ...w, ...patch }))
+                    }
+                  />
+                )}
+              </div>
+            </>
+          )}
         </>
       )}
       <div className="sticky -bottom-4 -mx-4 -mb-4 flex flex-col gap-1 border-t border-subtle bg-popover px-4 pt-1 pb-4 lg:static lg:mx-0 lg:mb-0 lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0">

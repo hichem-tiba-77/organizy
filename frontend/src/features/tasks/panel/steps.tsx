@@ -18,6 +18,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  ArrowDown,
+  ArrowUp,
   CalendarCheck,
   CalendarDays,
   CalendarPlus,
@@ -55,6 +57,8 @@ import {
 import { useTodayPin } from "@/features/tasks/card-actions";
 import { nextWeight, reorderIds } from "@/features/tasks/logic";
 import type { Step, StepMutation, TaskDetail } from "@/lib/api";
+import { sayNames } from "@/lib/dnd-announce";
+import { useDraft } from "@/lib/drafts";
 import { qk } from "@/lib/query";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -65,13 +69,19 @@ type StepActions = {
   onWeight: (step: Step) => void;
   onDue: (step: Step, due: string | null) => void;
   onDelete: (step: Step) => void;
+  /** One place up (-1) or down (1): sorting without dragging. */
+  onMove: (step: Step, by: -1 | 1) => void;
 };
 
 function StepRow({
   step,
   today,
   actions,
+  first,
+  last,
 }: {
+  first: boolean;
+  last: boolean;
   step: Step;
   today: string | undefined;
   actions: StepActions;
@@ -218,6 +228,22 @@ function StepRow({
               )}
             </DropdownMenuItem>
           )}
+          {!first && (
+            <DropdownMenuItem
+              className="min-h-12 lg:min-h-8"
+              onSelect={() => actions.onMove(step, -1)}
+            >
+              <ArrowUp /> Move up
+            </DropdownMenuItem>
+          )}
+          {!last && (
+            <DropdownMenuItem
+              className="min-h-12 lg:min-h-8"
+              onSelect={() => actions.onMove(step, 1)}
+            >
+              <ArrowDown /> Move down
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -246,8 +272,14 @@ function StepRow({
  * "Add a step": Enter or the Add button saves and keeps the field ready for
  * the next one, like the other add fields (the button waits for text).
  */
-function AddStep({ onAdd }: { onAdd: (title: string) => void }) {
-  const [text, setText] = useState("");
+function AddStep({
+  taskId,
+  onAdd,
+}: {
+  taskId: string;
+  onAdd: (title: string) => Promise<unknown>;
+}) {
+  const [text, setText] = useDraft(`step:${taskId}`);
   const ref = useRef<HTMLInputElement>(null);
   return (
     <form
@@ -256,8 +288,8 @@ function AddStep({ onAdd }: { onAdd: (title: string) => void }) {
         e.preventDefault();
         const title = text.trim();
         if (!title) return;
-        onAdd(title);
         setText("");
+        onAdd(title).catch(() => setText((now) => now || title));
         ref.current?.focus();
       }}
     >
@@ -358,6 +390,11 @@ export function StepsSection({
   };
 
   const actions: StepActions = {
+    onMove: (step, by) => {
+      const other = ids[ids.indexOf(step.id) + by];
+      if (!other || ids.some(isTempId)) return;
+      reorder.mutate(reorderIds(ids, step.id, other));
+    },
     onCheck: (step, done) => {
       haptic(done ? 12 : 6);
       setDone.mutate(
@@ -408,6 +445,9 @@ export function StepsSection({
         collisionDetection={closestCenter}
         onDragEnd={onDragEnd}
         accessibility={{
+          announcements: sayNames(
+            (id) => sorted.find((s) => s.id === id)?.title ?? "step",
+          ),
           screenReaderInstructions: {
             draggable:
               "To reorder a step, press space or enter on its handle, use the arrow keys, then press space or enter again.",
@@ -416,14 +456,24 @@ export function StepsSection({
       >
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           <ul className="-ml-2 flex flex-col lg:-ml-1">
-            {sorted.map((s) => (
-              <StepRow key={s.id} step={s} today={today} actions={actions} />
+            {sorted.map((s, i) => (
+              <StepRow
+                key={s.id}
+                step={s}
+                today={today}
+                actions={actions}
+                first={i === 0}
+                last={i === sorted.length - 1}
+              />
             ))}
           </ul>
         </SortableContext>
       </DndContext>
       <div className="-ml-2 lg:-ml-1">
-        <AddStep onAdd={(title) => add.mutate({ title, weight: 1 })} />
+        <AddStep
+          taskId={taskId}
+          onAdd={(title) => add.mutateAsync({ title, weight: 1 })}
+        />
       </div>
     </section>
   );

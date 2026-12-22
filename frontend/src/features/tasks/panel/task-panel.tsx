@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CalendarPlus,
   CircleCheck,
+  CloudOff,
   Repeat,
   RotateCcw,
   SearchX,
@@ -23,6 +24,7 @@ import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMeta, useToday } from "@/features/meta/api";
+import { useAgenda, useSetOccurrence } from "@/features/today/api";
 import { useForgetIfMissing, useRememberRecent } from "@/lib/recent";
 import { useSpaceMap, useSpace } from "@/features/spaces/api";
 import {
@@ -40,6 +42,7 @@ import {
 import { useTodayPin } from "@/features/tasks/card-actions";
 import { isAutoDone, movedLabel } from "@/features/tasks/logic";
 import { ApiError, type StepMutation, type TaskDetail } from "@/lib/api";
+import { useOnline } from "@/lib/connection";
 import { haptic } from "@/lib/haptics";
 import {
   clearPanelView,
@@ -374,6 +377,11 @@ function TaskFooter({
   const complete = useCompleteTask();
   const reopen = useReopenTask();
   const pin = useTodayPin({ task_id: task.id });
+  const today = useToday();
+  const routine = useAgenda(today).data?.routine.find(
+    (r) => r.task_id === task.id,
+  );
+  const setOccurrence = useSetOccurrence(today ?? "");
   const done = task.status === "done";
 
   return (
@@ -389,6 +397,28 @@ function TaskFooter({
           }
           disabled={reopen.isPending}
         />
+      ) : task.is_recurring ? (
+        // "Done" on a routine means today's one, not the end of the routine
+        // (that is "Stop repeating", or the status menu).
+        routine && (
+          <FooterButton
+            icon={routine.done ? RotateCcw : CircleCheck}
+            label={routine.done ? "Undo today" : "Done today"}
+            className="text-success-soft-fg hover:text-success-soft-fg"
+            disabled={setOccurrence.isPending}
+            onClick={() => {
+              const next = !routine.done;
+              if (next) celebrate();
+              setOccurrence.mutate(
+                { taskId: task.id, done: next },
+                {
+                  onSuccess: () =>
+                    toast.success(next ? "Done for today" : "Not done today"),
+                },
+              );
+            }}
+          />
+        )
       ) : (
         <FooterButton
           icon={CircleCheck}
@@ -464,6 +494,8 @@ export function TaskPanelHost() {
   const task = useTask(gone ? null : shownId);
   const spaces = useSpaceMap();
   const remove = useDeleteTask();
+  const reopen = useReopenTask();
+  const online = useOnline();
   const [burst, setBurst] = useState(0);
   const [prevId, setPrevId] = useState(shownId);
   if (shownId !== prevId) {
@@ -499,7 +531,14 @@ export function TaskPanelHost() {
     const before = data?.status ?? "todo";
     if (res && isAutoDone(before, res.task.status)) {
       celebrate();
-      toast.success("Done 🎉");
+      toast.success("Task done");
+    } else if (res && before === "done" && !res.step.done) {
+      // Decision 8: unchecking never reopens a task by itself. Say so, with
+      // the way to do it.
+      const { id } = res.task;
+      toast("The task is still marked done", {
+        action: { label: "Reopen", onClick: () => reopen.mutate(id) },
+      });
     }
   };
 
@@ -556,6 +595,12 @@ export function TaskPanelHost() {
             burst={burst}
             onChecked={onChecked}
             celebrate={celebrate}
+          />
+        ) : task.isPending && !online ? (
+          <EmptyState
+            icon={CloudOff}
+            title="Not on this phone yet"
+            hint="This task loads when you’re back online."
           />
         ) : task.isError ? (
           <EmptyState

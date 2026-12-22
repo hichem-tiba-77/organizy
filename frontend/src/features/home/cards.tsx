@@ -9,7 +9,8 @@ import { Card } from "@/components/card";
 import { CheckButton } from "@/components/check-button";
 import { DueChip, PriorityPill, StatusPill } from "@/components/pills";
 import { ProgressBar, ProgressRing } from "@/components/progress";
-import { SpaceIcon } from "@/components/space";
+import { SpaceIcon, SpaceName } from "@/components/space";
+import { nudgeLabel } from "@/features/tasks/panel/waiting";
 import type {
   DueItem,
   Space,
@@ -19,26 +20,19 @@ import type {
   WaitingItem,
 } from "@/lib/api";
 import type { components } from "@/lib/api/schema";
-import {
-  describeDue,
-  formatShortDate,
-  formatTime,
-  formatWeekdayShort,
-} from "@/lib/dates";
+import { formatShortDate, formatTime, formatWeekdayShort } from "@/lib/dates";
 import { spaceStyle } from "@/lib/spaces";
 import { cn } from "@/lib/utils";
 
 type TodayPreview = components["schemas"]["TodayPreview"];
 
-/** Shared row layout: space colour bar, content, optional trailing slot. */
+/** Shared row layout: optional check, then the content (its space is named). */
 function RowCard({
-  space,
   onOpen,
   leading,
   children,
   className,
 }: {
-  space?: Space;
   onOpen: () => void;
   leading?: React.ReactNode;
   children: React.ReactNode;
@@ -46,13 +40,11 @@ function RowCard({
 }) {
   return (
     <Card
-      style={spaceStyle(space?.color)}
       className={cn(
-        "relative flex items-start gap-3 overflow-hidden py-3 pr-3 pl-4 transition-shadow hover:shadow-panel",
+        "relative flex items-start gap-3 py-3 pr-3 pl-4 transition-shadow hover:shadow-panel",
         className,
       )}
     >
-      <span className="absolute inset-y-0 left-0 w-1 bg-space" aria-hidden />
       {leading}
       <button
         type="button"
@@ -92,7 +84,6 @@ export function DueItemCard({
   };
   return (
     <RowCard
-      space={space}
       onOpen={onOpen}
       leading={
         canDone ? (
@@ -126,12 +117,7 @@ export function DueItemCard({
         <DueChip due={item.due_date} today={today} />
         {item.priority === "high" && <PriorityPill priority="high" />}
         {item.status === "waiting" && <StatusPill status="waiting" />}
-        {space && (
-          <span className="inline-flex items-center gap-1 text-micro text-muted-text">
-            <SpaceIcon icon={space.icon} className="text-xs" />
-            {space.name}
-          </span>
-        )}
+        <SpaceName space={space} />
         {!isStep && item.progress > 0 && (
           <span className="ml-auto text-micro text-muted-text tabular-nums">
             {item.progress}%
@@ -153,10 +139,10 @@ export function ImportantTaskCard({
   onOpen: () => void;
 }) {
   return (
-    <RowCard space={space} onOpen={onOpen}>
+    <RowCard onOpen={onOpen}>
       <span className="line-clamp-2 font-medium">{task.title}</span>
       <span className="flex flex-wrap items-center gap-1.5 text-micro text-muted-text">
-        {space && <span className="truncate">{space.name}</span>}
+        <SpaceName space={space} />
         {task.steps_total > 0 && (
           <span className="ml-auto tabular-nums">
             {task.steps_total} {task.steps_total === 1 ? "step" : "steps"}
@@ -180,17 +166,20 @@ export function ActiveTaskCard({
   onOpen: () => void;
 }) {
   return (
-    <RowCard space={space} onOpen={onOpen}>
+    <RowCard onOpen={onOpen}>
       <span className="flex items-start gap-2">
         <span className="min-w-0 flex-1 font-medium">{task.title}</span>
         <span className="text-micro font-medium text-muted-text tabular-nums">
           {task.progress}%
         </span>
       </span>
-      <ProgressBar value={task.progress} label={`${task.title} progress`} />
+      <span className="flex" style={spaceStyle(space?.color)}>
+        <ProgressBar value={task.progress} label={`${task.title} progress`} />
+      </span>
       <span className="flex flex-wrap items-center gap-1.5">
         <StatusPill status={task.status} />
         {task.due_date && <DueChip due={task.due_date} today={today} />}
+        <SpaceName space={space} />
         {task.steps_total > 0 && (
           <span className="ml-auto text-micro text-muted-text tabular-nums">
             {task.steps_done}/{task.steps_total} steps
@@ -213,10 +202,8 @@ export function WaitingCard({
   today: string;
   onOpen: () => void;
 }) {
-  const nudge = item.nudge_on ? describeDue(item.nudge_on, today) : null;
   return (
     <RowCard
-      space={space}
       onOpen={onOpen}
       className={cn(item.is_late && "ring-1 ring-danger/40")}
     >
@@ -226,7 +213,7 @@ export function WaitingCard({
           <Hourglass className="size-3.5" aria-hidden />
           {item.waiting_on_name ?? "Someone"}
         </span>
-        {nudge && (
+        {item.nudge_on && (
           <span
             className={cn(
               "inline-flex items-center gap-1",
@@ -234,11 +221,10 @@ export function WaitingCard({
             )}
           >
             <CalendarClock className="size-3.5" aria-hidden />
-            {item.is_late
-              ? `Nudge was due ${nudge.label.toLowerCase()}`
-              : `Nudge ${nudge.label}`}
+            {nudgeLabel(item.nudge_on, today)}
           </span>
         )}
+        <SpaceName space={space} />
       </span>
     </RowCard>
   );

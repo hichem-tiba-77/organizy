@@ -100,6 +100,7 @@ export function SortableTask({
           task={task}
           today={today}
           onOpen={() => onOpen(task.id)}
+          onDone={() => done(task.id)}
           dragHandle={
             <button
               type="button"
@@ -108,7 +109,7 @@ export function SortableTask({
               {...attributes}
               {...listeners}
               aria-label={`Drag ${task.title}`}
-              className="relative z-10 -my-3 -ml-2 grid w-12 shrink-0 cursor-grab touch-none place-items-center self-stretch rounded-md text-faint hover:text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing lg:-my-1 lg:w-8"
+              className="relative z-10 -my-3 -mr-3 grid w-12 shrink-0 cursor-grab touch-none place-items-center self-stretch rounded-md text-faint hover:text-muted-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing lg:w-8"
             >
               <GripVertical className="size-4" aria-hidden />
             </button>

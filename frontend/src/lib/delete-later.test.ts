@@ -41,7 +41,7 @@ describe("deleteLater (decision 27)", () => {
   it("waits for the Undo window, then sends", async () => {
     const s = setup(() => Promise.resolve());
     expect(toasts.shown[0].msg).toBe("Task deleted");
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(8000);
     expect(s.send).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1000);
     expect(s.send).toHaveBeenCalledOnce();
@@ -52,21 +52,21 @@ describe("deleteLater (decision 27)", () => {
   it("Undo cancels the send and refreshes", async () => {
     const s = setup(() => Promise.resolve());
     toasts.shown[0].undo!();
-    await vi.advanceTimersByTimeAsync(7000);
+    await vi.advanceTimersByTimeAsync(9000);
     expect(s.send).not.toHaveBeenCalled();
     expect(s.refresh).toHaveBeenCalledOnce();
   });
 
   it("an item already gone (404) counts as deleted", async () => {
     const s = setup(() => Promise.reject(new ApiError(404, null)));
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
     expect(s.onSent).toHaveBeenCalledOnce();
     expect(toasts.errors).toEqual([]);
   });
 
   it("a failed send says so and brings the item back", async () => {
     const s = setup(() => Promise.reject(new ApiError(500, null)));
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
     expect(s.onSent).not.toHaveBeenCalled();
     expect(toasts.errors[0]).toMatch(/^Couldn’t delete the task/);
     expect(s.refresh).toHaveBeenCalledOnce();

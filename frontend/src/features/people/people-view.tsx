@@ -18,7 +18,8 @@ import { toast } from "sonner";
 import { Avatar } from "@/components/avatar";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { Page, PageHeader } from "@/components/shell/page-header";
-import { SpaceDot } from "@/components/space";
+import { chipClass } from "@/components/chip";
+import { SpaceDot, SpaceName } from "@/components/space";
 import { TagChip } from "@/components/tag-chip";
 import { EmptyState, SkeletonCard } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,9 @@ function useSetParams() {
 
 // --- Toolbar ---
 
+const filterSelect =
+  "h-12 min-w-0 flex-1 rounded-full border-subtle px-3 text-meta font-medium text-muted-text sm:max-w-52 sm:flex-none lg:h-9";
+
 /** Filter by a hobby, like or dislike that someone in the book has. */
 function TagFilter({ filter }: { filter: PeopleFilter }) {
   const setParams = useSetParams();
@@ -91,11 +95,8 @@ function TagFilter({ filter }: { filter: PeopleFilter }) {
         setParams({ kind: v.slice(0, at) || null, tag: v.slice(at + 1) });
       }}
       className={cn(
-        // lg: the height of the bordered Sort group beside it.
-        "h-12 max-w-48 shrink-0 rounded-full border-subtle px-3 text-meta font-medium lg:h-[34px]",
-        value
-          ? "border-transparent bg-primary-soft text-primary-soft-fg"
-          : "text-muted-text",
+        filterSelect,
+        value && "border-transparent bg-primary-soft text-primary-soft-fg",
       )}
     >
       <option value="">Any tag</option>
@@ -165,7 +166,7 @@ function SearchBox({ value }: { value: string }) {
         type="search"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Search names, companies, roles"
+        placeholder="Search names, companies, tags"
         aria-label="Search people"
         enterKeyHint="search"
         className="pl-9 text-text"
@@ -175,9 +176,9 @@ function SearchBox({ value }: { value: string }) {
 }
 
 const SORTS: { value: PeopleSort; label: string }[] = [
-  { value: "name", label: "Name" },
-  { value: "birthday", label: "Birthday" },
-  { value: "last_contacted", label: "Last contact" },
+  { value: "name", label: "Sort: name" },
+  { value: "birthday", label: "Sort: next birthday" },
+  { value: "last_contacted", label: "Sort: last contact" },
 ];
 
 function Toolbar({ filter }: { filter: PeopleFilter }) {
@@ -196,12 +197,7 @@ function Toolbar({ filter }: { filter: PeopleFilter }) {
       type="button"
       aria-pressed={pressed}
       onClick={() => setParams({ space })}
-      className={cn(
-        "flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-3 text-meta font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9",
-        pressed
-          ? "border-transparent bg-primary-soft text-primary-soft-fg"
-          : "border-subtle bg-surface text-muted-text hover:text-text",
-      )}
+      className={chipClass(pressed)}
     >
       {label}
     </button>
@@ -228,31 +224,23 @@ function Toolbar({ filter }: { filter: PeopleFilter }) {
       </div>
       {/* The tag filter sits with Sort, not at the end of the scrolling space
           chips, where a phone never showed it. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
+      <div className="flex items-center gap-2">
+        <Select
           aria-label="Sort by"
-          className="flex rounded-full border border-subtle bg-surface"
+          value={filter.sort}
+          onChange={(e) =>
+            setParams({
+              sort: e.target.value === "name" ? null : e.target.value,
+            })
+          }
+          className={filterSelect}
         >
-          {SORTS.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              aria-pressed={filter.sort === s.value}
-              onClick={() =>
-                setParams({ sort: s.value === "name" ? null : s.value })
-              }
-              className={cn(
-                "h-12 rounded-full px-4 text-meta font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-8",
-                filter.sort === s.value
-                  ? "bg-primary text-primary-fg"
-                  : "text-muted-text hover:text-text",
-              )}
-            >
-              {s.label}
-            </button>
+          {SORTS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
           ))}
-        </div>
+        </Select>
         <TagFilter filter={filter} />
       </div>
     </div>
@@ -299,6 +287,7 @@ function PersonCardView({
 }) {
   const tags = tagsForCard(person.tags, filter);
   const spaces = useSpaceMap();
+  const inSpaces = person.space_ids.flatMap((id) => spaces.get(id) ?? []);
   const links = contactLinks(person);
   const name = person.nickname || person.full_name;
   // Instagram before email: it's how most of the book is reached (user test).
@@ -323,10 +312,11 @@ function PersonCardView({
     daysBetween(today, person.birthday.next) < 7;
   return (
     <li className="flex min-w-0 flex-col rounded-card border border-subtle bg-surface shadow-card">
-      <div className="flex items-center">
+      {/* Wraps: with large text the buttons go under the name. */}
+      <div className="flex flex-wrap items-center">
         <Link
           href={`/people/${person.id}`}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-card p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex min-w-0 flex-[1_1_9rem] items-center gap-3 rounded-card p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <Avatar
             name={person.full_name}
@@ -354,22 +344,9 @@ function PersonCardView({
                 </span>
               </span>
             )}
-            <span className="mt-1 flex items-center gap-1">
-              {person.space_ids.length === 0 ? (
-                <span className="text-micro text-muted-text">Personal</span>
-              ) : (
-                person.space_ids.map((id) => (
-                  <SpaceDot
-                    key={id}
-                    color={spaces.get(id)?.color}
-                    label={spaces.get(id)?.name}
-                  />
-                ))
-              )}
-            </span>
           </span>
         </Link>
-        <div className="flex shrink-0 items-center pr-1">
+        <div className="ml-auto flex shrink-0 items-center pr-1">
           {actions.map((a, i) => (
             <ContactButton
               key={a.label}
@@ -381,27 +358,41 @@ function PersonCardView({
           ))}
         </div>
       </div>
-      {(soon || person.last_contacted || person.tags.length > 0) && (
-        <div className="-mt-1 flex flex-col gap-1 px-3 pb-3 text-meta text-muted-text">
-          {soon && (
-            <span
-              className={cn(
-                "flex items-center gap-1.5 self-start",
-                near &&
-                  "rounded-full bg-primary-soft px-2 py-0.5 font-medium text-primary-soft-fg",
-              )}
-            >
-              <Cake className="size-3.5 shrink-0 text-primary" aria-hidden />
-              {soon}
-            </span>
-          )}
-          {person.last_contacted && today && (
-            <span>Last contact {formatAgo(person.last_contacted, today)}</span>
-          )}
-          {person.tags.length > 0 && (
-            <ul className="mt-1 flex flex-wrap gap-1" aria-label="Tags">
+      {(soon ||
+        person.last_contacted ||
+        inSpaces.length > 0 ||
+        tags.length > 0) && (
+        // Lined up with the name: 12 padding + 56 photo + 12 gap.
+        <div className="-mt-1 flex flex-col gap-2 pr-3 pb-3 pl-20 text-meta text-muted-text">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {soon && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5",
+                  near &&
+                    "rounded-full bg-primary-soft px-2 py-0.5 font-medium text-primary-soft-fg",
+                )}
+              >
+                <Cake className="size-3.5 shrink-0 text-primary" aria-hidden />
+                {soon}
+              </span>
+            )}
+            {person.last_contacted && today && (
+              <span>
+                Last contact {formatAgo(person.last_contacted, today)}
+              </span>
+            )}
+            {inSpaces.map((s) => (
+              <SpaceName key={s.id} space={s} className="text-meta" />
+            ))}
+          </div>
+          {tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1" aria-label="Tags">
               {tags.slice(0, 4).map((t) => (
-                <li key={`${t.kind}-${t.value}`}>
+                <li
+                  key={`${t.kind}-${t.value}`}
+                  className="max-w-full min-w-0 overflow-hidden"
+                >
                   <TagChip
                     kind={t.kind}
                     value={t.value}
@@ -409,10 +400,8 @@ function PersonCardView({
                   />
                 </li>
               ))}
-              {person.tags.length > 4 && (
-                <li className="px-1 py-0.5 text-micro">
-                  +{person.tags.length - 4}
-                </li>
+              {tags.length > 4 && (
+                <li className="px-1 py-0.5 text-micro">+{tags.length - 4}</li>
               )}
             </ul>
           )}
@@ -540,7 +529,7 @@ function AddPersonForm({ onDone }: { onDone: () => void }) {
         </span>
         <SpacesToggle value={spaceIds} onChange={setSpaceIds} />
       </div>
-      <div className="sticky bottom-0 flex bg-surface pt-2 max-lg:-mx-4 max-lg:-mb-4 max-lg:border-t max-lg:border-subtle max-lg:px-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 flex bg-surface pt-2 max-lg:-bottom-4 max-lg:-mx-4 max-lg:-mb-4 max-lg:border-t max-lg:border-subtle max-lg:px-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Button
           type="submit"
           size="lg"
@@ -559,7 +548,7 @@ function AddPersonForm({ onDone }: { onDone: () => void }) {
 function PeopleGridSkeleton() {
   return (
     <div
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      className="grid grid-cols-1 gap-3 md:grid-cols-2"
       role="status"
       aria-label="Loading"
     >
@@ -650,7 +639,7 @@ export function PeopleView() {
           />
         )
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
           {people.data.map((p) => (
             <PersonCardView
               key={p.id}
@@ -663,6 +652,7 @@ export function PeopleView() {
       )}
 
       <ResponsiveDialog
+        guard
         open={adding}
         onOpenChange={setAdding}
         title="New person"

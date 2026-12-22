@@ -1,5 +1,6 @@
 "use client";
 
+import { UNDO_MS } from "@/lib/deferred";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useEffect, useState } from "react";
 
@@ -22,6 +23,7 @@ function AppToaster() {
   const isDesktop = useIsDesktop();
   return (
     <Toaster
+      duration={UNDO_MS}
       position={sheetOpen && !isDesktop ? "top-center" : "bottom-center"}
       offset={{ bottom: 24 }}
       mobileOffset={{

@@ -404,6 +404,7 @@ def list_people(
                         PersonJob.role.ilike(pattern, escape="\\"),
                     )
                 ),
+                Person.tags.any(PersonTag.value.ilike(pattern, escape="\\")),
             )
         )
     if space_id is not None:

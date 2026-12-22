@@ -19,20 +19,28 @@ import { searchSaved } from "./saved-search";
 export type SearchHit = components["schemas"]["SearchHit"];
 export type SearchOut = components["schemas"]["SearchOut"];
 
+/** Hits per group: a few at first, then as many as the server gives. */
+export const FEW = 5;
+export const MANY = 20;
+
 /** Grouped search (tasks, spaces, people, ideas, events); fuzzy on the server,
  * a simple one over the saved data offline. */
-export function useSearch(q: string) {
+export function useSearch(q: string, limit = FEW) {
   const queryClient = useQueryClient();
   const online = useOnline();
   const query = q.trim();
   // The client is where the saved data is, not part of what is searched.
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
   return useQuery({
-    queryKey: online ? qk.search(query) : ["search", "saved", query],
+    queryKey: online
+      ? [...qk.search(query), limit]
+      : ["search", "saved", query, limit],
     queryFn: () =>
       online
-        ? unwrap(api.GET("/api/search", { params: { query: { q: query } } }))
-        : searchSaved(queryClient, query),
+        ? unwrap(
+            api.GET("/api/search", { params: { query: { q: query, limit } } }),
+          )
+        : searchSaved(queryClient, query, limit),
     networkMode: online ? "online" : "always",
     enabled: query.length >= 2,
     placeholderData: keepPreviousData,

@@ -384,6 +384,7 @@ export function ContactLogSection({
         </ol>
       )}
       <ResponsiveDialog
+        guard
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
         title="Edit entry"

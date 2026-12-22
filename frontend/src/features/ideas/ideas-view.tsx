@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { Page, PageHeader } from "@/components/shell/page-header";
+import { chipClass } from "@/components/chip";
 import { SpaceDot } from "@/components/space";
 import { SpacePicker } from "@/components/space-picker";
 import { EmptyState } from "@/components/states";
@@ -236,12 +237,7 @@ function FilterChips({ value }: { value: IdeaFilter }) {
       type="button"
       aria-pressed={pressed}
       onClick={() => go(query)}
-      className={cn(
-        "flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-meta font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9",
-        pressed
-          ? "border-transparent bg-primary-soft text-primary-soft-fg"
-          : "border-subtle bg-surface text-muted-text hover:text-text",
-      )}
+      className={chipClass(pressed)}
     >
       {label}
     </button>
@@ -304,10 +300,7 @@ function IdeaCard({ idea, actions }: { idea: Idea; actions: CardActions }) {
       style={space ? spaceStyle(space.color) : undefined}
       className={cn(
         "relative rounded-card border shadow-card",
-        // A space-colour edge (like the Spaces list) keeps close tints apart.
-        space
-          ? "border-l-4 border-space/30 border-l-space bg-space/10"
-          : "border-subtle bg-surface",
+        space ? "border-space/30 bg-space/10" : "border-subtle bg-surface",
       )}
     >
       <button
@@ -593,7 +586,7 @@ type DialogState = { mode: "edit" | "convert"; idea: Idea } | null;
 
 export function IdeasSkeleton() {
   return (
-    <Page className="max-w-4xl">
+    <Page className="max-w-5xl">
       <PageHeader title="Ideas" />
       <MasonrySkeleton />
     </Page>
@@ -686,7 +679,7 @@ export function IdeasView() {
   const isAll = filter.status === "open" && !filter.space_id && !filter.inbox;
 
   return (
-    <Page className="max-w-4xl">
+    <Page className="max-w-5xl">
       {/* Phone: Ideas opens from the Spaces tab (which stays highlighted), so
           the way back says so (user test polish). Desktop has the sidebar. */}
       <Button
@@ -755,6 +748,7 @@ export function IdeasView() {
       )}
 
       <ResponsiveDialog
+        guard
         open={open}
         onOpenChange={setOpen}
         title={dialog?.mode === "convert" ? "Make it a task" : "Edit idea"}

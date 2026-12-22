@@ -40,11 +40,14 @@ export function ContactsEditor({
   const prefix = useMeta().data?.phone_prefix;
   // The country-code hint is for numbers typed now, not every saved one.
   const [typed, setTyped] = useState<Set<number>>(new Set());
+  // The row just added: its field takes the focus.
+  const [fresh, setFresh] = useState(-1);
   const set = (i: number, patch: Partial<ContactDraft>) => {
     if (patch.value !== undefined) setTyped((t) => new Set(t).add(i));
     onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   };
-  const add = (kind: ContactKind) =>
+  const add = (kind: ContactKind) => {
+    setFresh(value.length);
     onChange([
       ...value,
       {
@@ -55,6 +58,7 @@ export function ContactsEditor({
         is_main: !value.some((c) => c.kind === kind),
       },
     ]);
+  };
   return (
     <div className="flex flex-col gap-3">
       {value.map((c, i) => {
@@ -88,6 +92,7 @@ export function ContactsEditor({
                   aria-hidden
                 />
                 <Input
+                  autoFocus={i === fresh}
                   aria-label={meta.label}
                   type={meta.type}
                   inputMode={meta.type === "text" ? undefined : meta.type}
@@ -220,6 +225,7 @@ export function FamilyEditor({
   const people = (usePeople().data ?? []).filter((p) => p.id !== selfId);
   // The row whose name field has focus: it shows people from the book to link.
   const [typing, setTyping] = useState<number | null>(null);
+  const [fresh, setFresh] = useState(-1);
   const set = (i: number, patch: Partial<FamilyEntry>) =>
     onChange(value.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const suggestions = (f: FamilyEntry) => {
@@ -240,6 +246,7 @@ export function FamilyEditor({
         <div key={i} className={rowCard}>
           <div className="flex items-center gap-2">
             <Input
+              autoFocus={i === fresh}
               aria-label="Name"
               placeholder="Name, or someone in your book"
               maxLength={120}
@@ -326,12 +333,13 @@ export function FamilyEditor({
         type="button"
         variant="outline"
         className="self-start"
-        onClick={() =>
+        onClick={() => {
+          setFresh(value.length);
           onChange([
             ...value,
             { name: "", relation: "friend", note: null, person_id: null },
-          ])
-        }
+          ]);
+        }}
       >
         <Plus /> Add someone
       </Button>
