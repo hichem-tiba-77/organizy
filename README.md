@@ -131,6 +131,13 @@ flowchart LR
 
 - **Install** (once, as a normal user in the `docker` group): `bash homelab/install.sh https://<machine>.<tailnet>.ts.net`. It clones this repo into `~/organizy/app`, makes `~/organizy/.env` with a random database password, starts the published images and turns the timers on.
 - **HTTPS for the phone:** `sudo tailscale serve --bg 3000` (needs HTTPS certificates enabled in the Tailscale admin page). The login cookie is `Secure`, so plain http doesn't work.
+- **Without a VPN (optional):** a Cloudflare Tunnel with Cloudflare Access, a login page that stands in front of the whole app. In this order, so the app is never open to everyone:
+  1. `cloudflared tunnel route dns <tunnel> organizy.example.com` (the address answers 404 for now).
+  2. Cloudflare dashboard, Zero Trust > Access controls > Applications: a self-hosted app for that hostname, policy *Allow* with only your email, session 1 month.
+  3. A second one for the paths `manifest.webmanifest` and `icons/*`, policy *Bypass* for everyone: Chrome reads the app's name and icons without a login when it installs it.
+  4. `ssh -t <server> '~/organizy/app/homelab/tunnel.sh organizy.example.com'`. It refuses if the login page isn't there.
+
+  When that login expires, the app keeps working on its saved data, says so and offers "Log in"; changes made meanwhile are sent afterwards.
 - **Password:** `ssh -t <server> '~/organizy/app/homelab/set-password.sh'`. Until then nobody can log in.
 - **Deploys itself:** the server *asks* for new versions, so this public repo holds no key to it. `deploy.sh` waits until CI has published both images of a commit, backs up, starts them and checks `/health`. If they don't start it goes back to the previous version and sends an alert.
 - **Backups:** every night, 14 kept, database and photos, each one checked. Prove one restores: `homelab/restore-check.sh` (also on the 1st of each month, or `/restore-check` in Claude Code). `pwsh -File scripts\pull-backups.ps1 -Server <user@host> -Install` copies them to the PC every day.

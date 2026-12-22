@@ -11,6 +11,7 @@ const PAGES = "organizy-pages-v2";
 const OFFLINE_URL = "/offline.html";
 const PAGE_WAIT_MS = 3000;
 const NO_COPY_WAIT_MS = 10000;
+const SIGN_IN_WAIT_MS = 30000;
 const MAX_STATIC = 500;
 const MAX_PAGES = 150;
 
@@ -75,7 +76,10 @@ const storable = (response) =>
 const after = (ms, value) =>
   new Promise((resolve) => setTimeout(() => resolve(value()), ms));
 
-async function networkFirst(event, key, fallback) {
+/** The banner's "Log in": the next page must come from the network. */
+let signingIn = false;
+
+async function networkFirst(event, key, fallback, wait = PAGE_WAIT_MS) {
   const cache = await caches.open(PAGES);
   const network = fetch(event.request).then(async (response) => {
     // A proxy answering for a server that is down: same as no answer.
@@ -91,7 +95,7 @@ async function networkFirst(event, key, fallback) {
   if (stored)
     return Promise.race([
       network.catch(() => stored),
-      after(PAGE_WAIT_MS, () => stored),
+      after(wait, () => stored),
     ]);
   return Promise.race([
     network.catch(fallback),
@@ -107,9 +111,14 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
   } else if (request.mode === "navigate" && url.pathname !== "/login") {
     // The query (?task=...) is read in the browser: one copy per path is enough.
+    const wait = signingIn ? SIGN_IN_WAIT_MS : PAGE_WAIT_MS;
+    signingIn = false;
     event.respondWith(
-      networkFirst(event, pageKey(url.pathname), () =>
-        caches.match(OFFLINE_URL),
+      networkFirst(
+        event,
+        pageKey(url.pathname),
+        () => caches.match(OFFLINE_URL),
+        wait,
       ),
     );
   } else if (url.searchParams.has("_rsc")) {
@@ -145,6 +154,7 @@ async function warm(pages, assets) {
 }
 
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "sign-in") signingIn = true;
   if (event.data?.type !== "warm") return;
   event.waitUntil(warm(event.data.pages, event.data.assets).catch(() => {}));
 });

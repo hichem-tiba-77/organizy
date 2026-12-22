@@ -1,9 +1,14 @@
 import { onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { probe, reportUnreachable, watchConnection } from "./connection";
+import {
+  needsSignIn,
+  probe,
+  reportUnreachable,
+  watchConnection,
+} from "./connection";
 
-const health = vi.fn<() => Promise<Response>>();
+const health = vi.fn<typeof fetch>();
 const up = () => Promise.resolve(new Response("{}", { status: 200 }));
 const down = () => Promise.reject(new TypeError("Failed to fetch"));
 let stop: () => void;
@@ -59,5 +64,30 @@ describe("connection", () => {
     health.mockResolvedValue(new Response("{}", { status: 503 }));
     await probe();
     expect(onlineManager.isOnline()).toBe(false);
+  });
+
+  it("a login page in front of the server (Cloudflare Access) is not an outage: it asks to log in", async () => {
+    // What fetch gives for a redirect with `redirect: "manual"`.
+    const redirect = { type: "opaqueredirect", ok: false, status: 0 };
+    health.mockResolvedValue(redirect as Response);
+    await probe();
+    expect(health).toHaveBeenLastCalledWith(
+      "/health",
+      expect.objectContaining({ redirect: "manual" }),
+    );
+    expect(onlineManager.isOnline()).toBe(false);
+    expect(needsSignIn()).toBe(true);
+
+    // No network any more: that is what matters now.
+    health.mockImplementation(down);
+    await probe();
+    expect(needsSignIn()).toBe(false);
+
+    health.mockResolvedValue(redirect as Response);
+    await probe();
+    health.mockImplementation(up);
+    await probe();
+    expect(needsSignIn()).toBe(false);
+    expect(onlineManager.isOnline()).toBe(true);
   });
 });
