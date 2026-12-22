@@ -37,11 +37,11 @@ Hichem's own part: about 1 h spread out. Ranges depend on the homelab (unknown h
 - (B10 `VALIDATE CONSTRAINT` moves to Phase D: it needs the real DB, after a backup)
 
 ## Phase B: "step 6", Claude Code GitHub Actions (~1 h)
-- [ ] B0. Faster CI (added 2026-12-20, PR #76 took ~6 min for one checkbox): `changes` job with `dorny/paths-filter`, each job runs only if its files changed (skipped = passes the required check), push to `main` runs all; verify with a docs-only PR. Also: checkbox ticks ride along in the next real PR, no PR just for a tick
-- [ ] B1. Read the current `anthropics/claude-code-action` README (Context7)
-- [ ] B2. Add `.github/workflows/claude.yml`: `@claude` in PR/issue comments, least-privilege permissions, pinned version
-- [ ] B3. Document it in CLAUDE.md (CI section) + README
-- [ ] B4. *Hichem:* install the Claude GitHub App / `/install-github-app`, add the secret (uses API credit or his subscription token)
+- [x] B0. Faster CI (added 2026-12-20, PR #76 took ~6 min for one checkbox): `changes` job with `dorny/paths-filter`, each job runs only if its files changed (skipped = passes the required check), push to `main` runs all; verify with a docs-only PR. Also: checkbox ticks ride along in the next real PR, no PR just for a tick (done: docs-only PRs #81 and #82 skipped the heavy jobs, ~20 s)
+- [x] B1. Read the current `anthropics/claude-code-action` README (Context7)
+- [x] B2. Add `.github/workflows/claude.yml`: `@claude` in PR/issue comments, least-privilege permissions, pinned version
+- [x] B3. Document it in CLAUDE.md (CI section) + README
+- [ ] B4. *Hichem:* `claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN` (no GitHub App: the run's own token posts the answers)
 - [ ] B5. Test: tiny docs PR + comment `@claude review this`
 - [ ] B6. Phase B recap + stop
 
